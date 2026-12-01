@@ -44,4 +44,6 @@ Run the commands from the repository root.
 
 The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
 
+The settings module is built from `settings.toml` by the `settings-from-toml` skill in [`.agents/skills/settings-from-toml/`](.agents/skills/settings-from-toml/), linked for Claude Code from `.claude/skills/`.
+
 Pipelines are built on [yapypl](https://github.com/lissdx/yapypl), taken from its tag `v0.1.0` (see `[tool.uv.sources]` in [`pyproject.toml`](pyproject.toml)).

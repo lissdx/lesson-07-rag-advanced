@@ -11,6 +11,12 @@ lesson-07-rag-advanced/
 ├── .python-version
 ├── .gitignore
 ├── .env.example
+├── .agents/
+│   └── skills/
+│       └── settings-from-toml/
+├── .claude/
+│   └── skills/
+│       └── settings-from-toml  -> ../../.agents/skills/settings-from-toml
 ├── devenv/
 │   └── docker/
 │       └── compose.yaml
@@ -38,6 +44,8 @@ lesson-07-rag-advanced/
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
 | `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
 | `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
+| `.agents/skills/settings-from-toml/` | The skill that builds the settings module and its tests from `settings.toml` | Run after every change to `settings.toml`; read by Codex |
+| `.claude/skills/settings-from-toml` | A link to the same skill | Lets Claude Code find it |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
 | `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category | What the eval of exercise 2 runs |

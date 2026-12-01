@@ -46,6 +46,8 @@ how to work here.
   (`uv run pytest -m integration`) run only on Yuri's explicit word.
 - **Secrets.** Never read, print or copy `.env`; the names of the secrets are in
   `.env.example`.
+- **Settings.** A change to `settings.toml` is followed by the `settings-from-toml`
+  skill, which updates the settings module and its tests.
 - **Lab code is read-only.** The course lab
   (`practice/lessons/lesson-07-rag-advanced/original/code/` in the course repository)
   may be read for reference, never changed.
