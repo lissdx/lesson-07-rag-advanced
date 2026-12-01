@@ -63,11 +63,10 @@ Out of scope:
 3. THE db module SHALL close the client when the caller's work with it ends, also when that work ends with an error.
 4. THE db module SHALL NOT return or expose the client or any other object of `weaviate-client`; its operations take and return values of the project.
 5. In this stage THE db module SHALL hold these operations, and no others:
-   1. check that Weaviate answers over REST;
-   2. check that Weaviate answers over gRPC;
-   3. check the collection: return the collection state, `missing`, `matching` or `differing` with each difference;
-   4. create the collection from the definition;
-   5. delete the collection.
+   1. open the connection, which checks that Weaviate answers over REST and then over gRPC;
+   2. check the collection: return the collection state, `missing`, `matching` or `differing` with each difference;
+   3. create the collection from the definition;
+   4. delete the collection.
 6. THE setup and the doctor SHALL take the collection state only from the collection check: the doctor reports it and the setup acts on it. Neither command calls the other, and neither compares the collection with the definition itself.
 7. THE collection state SHALL carry a message that names the collection and its state and, for `differing`, each difference. The setup and the doctor show this message as it is, each adding only what to run.
 8. WHEN Weaviate does not answer, THE db module SHALL raise an error of the db module that names the protocol, the host and the port it tried.
@@ -127,7 +126,7 @@ Out of scope:
    | `weaviate-grpc` | Weaviate answers over gRPC at `host`:`grpc_port` | the host and port tried, and to run `make weaviate-up` |
    | `collection` | the collection state is `matching` | for `missing`, the collection name and to run `make migrate`; for `differing`, each difference, and that `uv run migrate --recreate`, run by hand, deletes the collection with its chunks and creates it anew |
 
-2. WHEN a check fails, THE doctor SHALL report every check that depends on it as `skipped`, naming the failed check: `secrets`, `weaviate-rest` and `weaviate-grpc` depend on `settings`; `collection` depends on `weaviate-rest` and `weaviate-grpc`.
+2. WHEN a check fails, THE doctor SHALL report every check that depends on it as `skipped`, naming the failed check: `secrets` and `weaviate-rest` depend on `settings`; `weaviate-grpc` depends on `weaviate-rest`; `collection` depends on `weaviate-grpc`.
 3. WHEN every check passes, THE doctor SHALL end with the line `ready` and exit with code 0; otherwise it SHALL end with the line `not ready` and exit with a non-zero code.
 4. THE doctor SHALL change nothing: it creates, changes and deletes nothing in Weaviate and writes no file.
 5. THE doctor SHALL call no model and SHALL print the name of a secret, never its value.

@@ -30,10 +30,52 @@
       ],
       "recommended": "A pytest marker weaviate, left out of uv run pytest, run against the local Weaviate on a test collection of its own",
       "answer": "Option 2 for this stage: no tests against Weaviate; the setup and the doctor are tested with a stub, and make setup checks the real Weaviate. From stage 2 on, a test that needs the local Weaviate runs only when the collection check returns matching; otherwise it fails with the collection check's message."
+    },
+    {
+      "id": "D1-grpc-after-rest",
+      "title": "weaviate-client has no public gRPC check: connect() reads REST first, then pings gRPC. How are the REST and gRPC checks done?",
+      "options": [
+        "Opening ChunkDatabase checks REST, then gRPC; weaviate-grpc depends on weaviate-rest; Requirements 2.5 and 5.2 change accordingly",
+        "A separate gRPC health check with grpcio and grpcio-health-checking, outside weaviate-client, so weaviate-grpc depends only on settings"
+      ],
+      "recommended": "Opening ChunkDatabase checks REST, then gRPC; weaviate-grpc depends on weaviate-rest; Requirements 2.5 and 5.2 change accordingly",
+      "answer": "Opening ChunkDatabase checks REST, then gRPC; weaviate-grpc depends on weaviate-rest; Requirements 2.5 and 5.2 change accordingly"
+    },
+    {
+      "id": "D2-entry-point-places",
+      "title": "Where do the commands migrate and doctor live?",
+      "options": [
+        "src/rag_advanced/migrate/main.py and src/rag_advanced/doctor/main.py, as ingest/main.py",
+        "One folder src/rag_advanced/setup/ with migrate.py and doctor.py",
+        "Two modules at the package root: src/rag_advanced/migrate.py and src/rag_advanced/doctor.py"
+      ],
+      "recommended": "src/rag_advanced/migrate/main.py and src/rag_advanced/doctor/main.py, as ingest/main.py",
+      "answer": "src/rag_advanced/migrate/main.py and src/rag_advanced/doctor/main.py, as ingest/main.py"
+    },
+    {
+      "id": "D3-ready-url-source",
+      "title": "Where does scripts/weaviate-ready.sh take Weaviate's address from?",
+      "options": [
+        "From Docker Compose: docker compose -f devenv/docker/compose.yaml port weaviate 8080; no host or port written in the script or the Makefile",
+        "As an argument the Makefile passes, http://127.0.0.1:8080: a third copy of host and port",
+        "Read host and http_port from settings.toml with grep and sed"
+      ],
+      "recommended": "From Docker Compose: docker compose -f devenv/docker/compose.yaml port weaviate 8080; no host or port written in the script or the Makefile",
+      "answer": "From the settings module, one line: uv run python -c 'from rag_advanced.settings import load_settings; w = load_settings().weaviate; print(f\"{w.host}:{w.http_port}\")'. The settings module stays the only reader of settings.toml; the script keeps no copy of the address."
+    },
+    {
+      "id": "build-place",
+      "title": "Where does the build of stage 1 run?",
+      "options": [
+        "A Worktrunk worktree on the branch stage-1-setup (wt switch --create stage-1-setup --no-cd), after the spec is committed on main",
+        "On main in this repository"
+      ],
+      "recommended": "A Worktrunk worktree on the branch stage-1-setup (wt switch --create stage-1-setup --no-cd), after the spec is committed on main",
+      "answer": null
     }
   ],
-  "blocking": "Waiting for the review and approval of requirements.md.",
+  "blocking": "Waiting for the review of tasks.md and the answer to build-place.",
   "context": {
-    "template": "Lesson 06 CorpusIndex as docs/HOMEWORK_BRIEF.md describes it (the resource stays inside the module); the settings-from-toml template for settings.py"
+    "template": "Lesson 06 CorpusIndex as docs/HOMEWORK_BRIEF.md describes it (the resource stays inside the module); ingest/main.py of docs/PROJECT_MAP.md for the command folders; the settings-from-toml template for settings.py"
   }
 }
