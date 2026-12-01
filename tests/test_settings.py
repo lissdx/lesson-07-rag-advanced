@@ -46,6 +46,11 @@ def settings_data() -> dict:
                     "include_delim": "prev",
                 },
             },
+            "tagging": {
+                "model": "gpt-6-luna",
+                "reasoning_effort": "xhigh",
+                "instructions": "Pick one to three subjects from the list you are given.",
+            },
         },
         "query": {
             "defaults": {
@@ -60,6 +65,7 @@ def settings_data() -> dict:
         "evals": {
             "defaults": {"questions": "evals/eval_questions.jsonl", "results": "evals/results"},
         },
+        "embedding": {"model": "text-embedding-3-large"},
         "subjects": {"names": ["pay_and_benefits", "time_off_and_leave"]},
         "weaviate": {"host": "127.0.0.1", "http_port": 8080, "grpc_port": 50051, "collection": "NovaOpsChunk"},
     }
@@ -271,6 +277,27 @@ def test_build_settings_refuses_planner_max_subjects(tmp_path, value):
     data["query"]["defaults"]["planner_max_subjects"] = value
     with pytest.raises(ValidationError, match="planner_max_subjects"):
         build_settings(data, tmp_path)
+
+
+@pytest.mark.parametrize("value", ["none", "low", "medium", "high", "xhigh", "max"])
+def test_build_settings_accepts_reasoning_effort(tmp_path, value):
+    data = settings_data()
+    data["ingest"]["tagging"]["reasoning_effort"] = value
+    assert build_settings(data, tmp_path).ingest.tagging.reasoning_effort == value
+
+
+@pytest.mark.parametrize("value", ["minimal", "highest", ""])
+def test_build_settings_refuses_reasoning_effort(tmp_path, value):
+    data = settings_data()
+    data["ingest"]["tagging"]["reasoning_effort"] = value
+    with pytest.raises(ValidationError, match="reasoning_effort"):
+        build_settings(data, tmp_path)
+
+
+def test_apply_parameters_sets_the_shared_embedding_model(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "query", {"embedding_model": "text-embedding-3-small"})
+    assert applied.embedding.model == "text-embedding-3-small"
 
 
 def test_apply_parameters_returns_a_relative_path_parameter_under_the_current_folder(tmp_path, monkeypatch):

@@ -8,6 +8,7 @@ weaviate-client; `chunk_database` turns them into the client's classes.
 """
 
 from dataclasses import dataclass, fields
+from datetime import date
 from enum import StrEnum
 
 
@@ -83,6 +84,26 @@ CHUNK_COLLECTION_DEFINITION = CollectionDefinition(
     # embedding model is chosen without a change here.
     vectors=(VectorDefinition("default", vectorizer="none", distance="cosine"),),
 )
+
+
+class Audience(StrEnum):
+    """The values of the `audience` property: who may read a chunk."""
+
+    ALL = "all"
+    MANAGER = "manager"
+
+
+@dataclass(frozen=True)
+class ChunkRecord:
+    """One chunk as the collection holds it: the properties of the definition, in its order, and the vector."""
+
+    text: str
+    source: str  # "<corpus>/<file>"
+    corpus: str
+    audience: Audience
+    last_updated: date
+    subjects: tuple[str, ...]
+    vector: tuple[float, ...]
 
 
 def compare_collection(collection_name: str, found: CollectionDefinition | None) -> CollectionState:

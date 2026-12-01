@@ -4,12 +4,12 @@
 # folder of this file.
 #
 # Tables are grouped by owner: [ingest...] belongs to ingest, [query...] to
-# query, [evals...] to the eval; [subjects] and [weaviate] are shared.
+# query, [evals...] to the eval; [embedding], [subjects] and [weaviate] are shared.
 # Each table maps to a model of the settings module, built by the
 # settings-from-toml skill; changing a key changes that model in the same edit.
 #
-# Not here yet, added when chosen: the OpenAI models of the embeddings and of
-# every LLM role, with their prices.
+# Not here yet, added when chosen: the OpenAI models of the other LLM roles,
+# with their prices.
 
 # --- Ingest ------------------------------------------------------------------
 # Defaults of ingest command-line parameters; a key is named like its
@@ -39,6 +39,17 @@ approximate = false                # approximate size counting (--approximate)
 delim = [". ", "! ", "? ", "\n"]   # sentence delimiters (--delim)
 include_delim = "prev"             # delimiter stays with the previous sentence (--include-delim)
 
+# The subject tagger: one call per document, which picks one to three names of [subjects].
+[ingest.tagging]
+model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
+reasoning_effort = "xhigh"   # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You tag a company document with the subjects it is about. \
+Pick one to three subjects from the list you are given: \
+the subjects under which a reader would look for this document. \
+Pick fewer when fewer fit. \
+Use only names from the list, each name once."""
+
 # --- Query -------------------------------------------------------------------
 # Defaults of query command-line parameters; a key is named like its
 # parameter (top_k -> --top-k). retrieve_n and top_k start from the lab's values.
@@ -67,6 +78,11 @@ questions = "evals/eval_questions.jsonl"   # the labelled test set
 results = "evals/results"                  # one file of results per run
 
 # --- Shared --------------------------------------------------------------------
+# The embedding model of the chunks (ingest) and of the question (query): one
+# model for the whole homework. Another model needs a new ingest.
+[embedding]
+model = "text-embedding-3-large"   # USD 0.13 / 1M tokens, 3072 dimensions (developers.openai.com, checked 2026-12-01)
+
 # The subjects a document can be tagged with and a question can be planned
 # for: one list for the tagger and the planner. The lab's nine broad subjects
 # are the starting point.

@@ -1,0 +1,77 @@
+"""ChunkReplacementCollectorHandler, which replaces all chunks of the collection with the chunks of the run."""
+
+from dataclasses import dataclass
+
+from yapypl import CollectorHandler
+
+from rag_advanced.db.chunk_database import ChunkDatabase
+from rag_advanced.db.collection_definition import ChunkRecord
+from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
+from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message import EmbeddedChunkMessage
+
+_RUN_AGAIN = 'The collection may be incomplete; run "uv run ingest" again.'
+
+
+@dataclass(frozen=True)
+class DocumentReport:
+    """What the run wrote for one document."""
+
+    metadata: DocumentMetadata
+    subjects: tuple[str, ...]
+    chunk_count: int
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    """The result of a run: its documents in the order of their sources, and the chunks the collection holds."""
+
+    documents: tuple[DocumentReport, ...]
+    chunk_count: int  # read back from the collection after the replacement
+
+
+class ChunkReplacementError(Exception):
+    """The replacement of the chunks failed or left another number of chunks than was written."""
+
+
+class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, IngestResult]):
+    """Keeps every chunk of the run and, once the input has ended, replaces the chunks of the collection with them.
+
+    yapypl calls `finish` only when every message has passed every step, never after a failure, so a run
+    that fails before the end leaves the collection as it was.
+    """
+
+    def __init__(self, chunk_database: ChunkDatabase) -> None:
+        super().__init__(name="chunk-replacement", description="replaces the chunks of the collection with the run's")
+        self._chunk_database = chunk_database
+        self._records: list[ChunkRecord] = []
+        self._documents: dict[str, DocumentReport] = {}  # by source, in the order the chunks came
+
+    def handle(self, message: EmbeddedChunkMessage) -> None:
+        chunk = message.chunk
+        metadata = chunk.metadata
+        self._records.append(
+            ChunkRecord(
+                text=chunk.text,
+                source=metadata.source,
+                corpus=metadata.corpus,
+                audience=metadata.audience,
+                last_updated=metadata.last_updated,
+                subjects=chunk.subjects,
+                vector=message.vector,
+            )
+        )
+        known = self._documents.get(metadata.source)
+        chunk_count = known.chunk_count + 1 if known is not None else 1
+        self._documents[metadata.source] = DocumentReport(metadata, chunk.subjects, chunk_count)
+
+    def finish(self) -> IngestResult:
+        try:
+            self._chunk_database.replace_chunks(self._records)
+            stored_count = self._chunk_database.count_chunks()
+        except Exception as error:
+            raise ChunkReplacementError(f"the chunks were not fully replaced: {error}. {_RUN_AGAIN}") from error
+        if stored_count != len(self._records):
+            raise ChunkReplacementError(
+                f"the collection holds {stored_count} chunks, but {len(self._records)} were written. {_RUN_AGAIN}"
+            )
+        return IngestResult(documents=tuple(self._documents.values()), chunk_count=stored_count)

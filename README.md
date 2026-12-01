@@ -44,8 +44,15 @@ Run the commands from the repository root.
 | Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` |
 | Stop the local Weaviate; its data stays | `make weaviate-down` |
 | Set up the environment | `uv sync` |
+| Fill the collection from `data/`: tag, chunk and embed every document, then replace all chunks of the collection; calls OpenAI (cost below) | `uv run ingest` |
+| Ingest with the other chunking strategy, or other values of its keys; `uv run ingest --help` lists the parameters | `uv run ingest --strategy sentence_packing`, `uv run ingest --chunk-size 300` |
 | Run the tests | `uv run pytest` |
+| Run the tests against the local Weaviate, on a collection of their own; no model call | `uv run pytest -m weaviate` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
+
+`uv run ingest` takes `--source`, `--strategy` and the keys of the chosen strategy's table in `settings.toml`; a parameter left out keeps its value from `settings.toml`. It runs only when the doctor's `collection` check would pass, and it changes the collection only after every document has been tagged, chunked and embedded.
+
+One run of `uv run ingest` costs about USD 0.11 to 0.35. It makes one `gpt-6-luna` call per document at `reasoning_effort = "xhigh"`, whose reasoning tokens are paid as output, and one `text-embedding-3-large` call per chunk. The range assumes 32 documents of 78,324 words, 1.3 tokens per word, 5,000 to 20,000 reasoning tokens per document, the default `fixed_size` chunking, and the prices of `settings.toml`, checked on 2026-12-01; the real reasoning tokens show in OpenAI's usage after the first run. The calculation is in "Cost of one run" of [`.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/design.md`](.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/design.md).
 
 The settings module is built from `settings.toml` by the `settings-from-toml` skill in [`.agents/skills/settings-from-toml/`](.agents/skills/settings-from-toml/), linked for Claude Code from `.claude/skills/`.
 

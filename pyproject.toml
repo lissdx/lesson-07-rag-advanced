@@ -8,6 +8,8 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "anyio>=4.16.0",
+    "chonkie==1.7.0",
     "openai>=3.61.0",
     "pydantic>=2.14.3",
     "python-dotenv>=1.2.4",
@@ -18,6 +20,7 @@ dependencies = [
 [project.scripts]
 migrate = "rag_advanced.migrate.main:main"
 doctor = "rag_advanced.doctor.main:main"
+ingest = "rag_advanced.ingest.main:main"
 
 [build-system]
 requires = ["uv_build>=0.11.16,<0.12.0"]
@@ -33,5 +36,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: calls the real OpenAI API; runs only on Yuri's word"]
-addopts = '-m "not integration"'
+markers = [
+    "integration: calls the real OpenAI API; runs only on Yuri's word",
+    "weaviate: needs the local Weaviate of make setup; runs with uv run pytest -m weaviate",
+]
+addopts = '-m "not integration and not weaviate"'

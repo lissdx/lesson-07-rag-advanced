@@ -1,11 +1,13 @@
 """Tests of the collection definition, the collection state and their comparison."""
 
-from dataclasses import replace
+from dataclasses import fields, replace
 
 import pytest
 
 from rag_advanced.db.collection_definition import (
     CHUNK_COLLECTION_DEFINITION,
+    Audience,
+    ChunkRecord,
     CollectionDefinition,
     CollectionState,
     CollectionStateKind,
@@ -60,6 +62,17 @@ def test_chunk_collection_definition_holds_only_the_six_properties_in_order():
 
 def test_chunk_collection_definition_holds_one_vector_without_a_vectorizer():
     assert CHUNK_COLLECTION_DEFINITION.vectors == (VectorDefinition("default", "none", "cosine"),)
+
+
+def test_chunk_record_holds_the_property_names_of_the_definition_and_the_vector():
+    # A write passes the fields of ChunkRecord as the properties, so a property
+    # added to the definition without the record, or the other way round, fails here.
+    names = [field.name for field in fields(ChunkRecord)]
+    assert names == [*(prop.name for prop in CHUNK_COLLECTION_DEFINITION.properties), "vector"]
+
+
+def test_audience_holds_all_and_manager():
+    assert [audience.value for audience in Audience] == ["all", "manager"]
 
 
 def test_compare_collection_returns_missing_for_no_collection():

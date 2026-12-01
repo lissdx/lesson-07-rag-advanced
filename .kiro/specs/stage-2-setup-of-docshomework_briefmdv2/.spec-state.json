@@ -8,7 +8,7 @@
         "A Worktrunk worktree on the branch stage-2-ingest (wt switch --create stage-2-ingest --no-cd)"
       ],
       "recommended": "On main in this repository, without a worktree, as stage 1",
-      "answer": null
+      "answer": "On main in this repository, without a worktree; tasks.md approved."
     },
     {
       "id": "reingest-mode",
@@ -84,7 +84,7 @@
       "answer": "Yuri's structure and names. Chunking and splitting are two handlers: the chunking processor calls the chunking strategy and returns the document with all its chunks (empty or whitespace-only chunks dropped there); a splitter with no strategy sends one message per chunk, with the document's metadata and subjects; embedding stays after the splitter, one request per chunk. Order: feeder/corpus_feeder_handler.py CorpusFeederHandler -> DocumentMessage; processors/tagging/subject_tagging_processor_handler.py SubjectTaggingProcessorHandler -> TaggedDocumentMessage; processors/chunking/chunking_processor_handler.py ChunkingProcessorHandler -> ChunkedDocumentMessage; splitters/exploding/chunk_exploding_splitter_handler.py ChunkExplodingSplitterHandler -> ChunkMessage, one per chunk; processors/embedding/embedding_processor_handler.py EmbeddingProcessorHandler -> EmbeddedChunkMessage; collector/chunk_replacement_collector_handler.py ChunkReplacementCollectorHandler. Strategies in strategy/ beside their handler: SubjectTaggingStrategy, OpenAISubjectTaggingStrategy, SubjectTaggingStrategyFactory; ChunkingStrategy, FixedSizeChunkingStrategy, SentencePackingChunkingStrategy, ChunkingStrategyFactory; EmbeddingStrategy, OpenAIEmbeddingStrategy, EmbeddingStrategyFactory. Messages in shared/messages/: DocumentMessage, TaggedDocumentMessage, ChunkedDocumentMessage, ChunkMessage, EmbeddedChunkMessage; the value DocumentMetadata. A new step is named the same way: the handler <what it does><Feeder|Processor|Splitter|Collector>Handler, in a module of the same name in snake_case, in the folder of its role and area; its strategy is the interface <Area>Strategy, one <Kind><Area>Strategy per implementation and <Area>StrategyFactory; its message is <What>Message. Requirement 10.1 updated to this order."
     }
   ],
-  "blocking": "Yuri's review of tasks.md and his answer to build-place.",
+  "blocking": "Task 15 runs the OpenAI acceptance only on Yuri's explicit word; tasks 1 to 14 are done.",
   "context": {
     "template": "The stage 1 spec (requirements format; ChunkDatabase as the one owner of the Weaviate client); the Lesson 06 ingest as docs/HOMEWORK_BRIEF.md describes it; the yapypl v0.1.0 handler classes (FeederHandler, ProcessorHandler, SplitterHandler, CollectorHandler with finish)"
   }

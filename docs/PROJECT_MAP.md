@@ -50,9 +50,22 @@ lesson-07-rag-advanced/
 │       │   ├── main.py
 │       │   └── ingest_pipeline/
 │       │       ├── feeder/
+│       │       │   └── corpus_feeder_handler.py
 │       │       ├── processors/
+│       │       │   ├── tagging/
+│       │       │   │   ├── subject_tagging_processor_handler.py
+│       │       │   │   └── strategy/
+│       │       │   ├── chunking/
+│       │       │   │   ├── chunking_processor_handler.py
+│       │       │   │   └── strategy/
+│       │       │   └── embedding/
+│       │       │       ├── embedding_processor_handler.py
+│       │       │       └── strategy/
 │       │       ├── splitters/
+│       │       │   └── exploding/
+│       │       │       └── chunk_exploding_splitter_handler.py
 │       │       ├── collector/
+│       │       │   └── chunk_replacement_collector_handler.py
 │       │       └── shared/messages/
 │       └── query/
 │           ├── main.py
@@ -65,10 +78,11 @@ lesson-07-rag-advanced/
     ├── CLAUDE.md
     ├── db/
     ├── migrate/
-    └── doctor/
+    ├── doctor/
+    └── ingest/
 ```
 
-Decided but not yet created: everything under `ingest/` and `query/`, and the eval code and results in `evals/`.
+Decided but not yet created: everything under `query/`, and the eval code and results in `evals/`.
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
@@ -76,7 +90,7 @@ Decided but not yet created: everything under `ingest/` and `query/`, and the ev
 | `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
 | `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down` | Prepare the project and check that it is ready, before ingest |
 | `pyproject.toml` | The Python package, its dependencies and the pytest settings | Install and run everything with `uv` |
-| `settings.toml` | The non-secret settings of ingest, query and the eval, and the shared subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
+| `settings.toml` | The non-secret settings of ingest, query and the eval, and the shared embedding model, subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
 | `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
@@ -101,4 +115,4 @@ Decided but not yet created: everything under `ingest/` and `query/`, and the ev
 | `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
 | `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_pipeline` |
 | `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/` | A new step is a new handler in the folder of its role |
-| `tests/` | The tests; their folders mirror `src/rag_advanced/`; no `__init__.py` | Run them with `uv run pytest` |
+| `tests/` | The tests; their folders mirror `src/rag_advanced/`; no `__init__.py`. Tests marked `integration` call OpenAI; tests marked `weaviate` need the local Weaviate and work on a collection of their own, `Test` + the collection of `settings.toml` | Run them with `uv run pytest`, which leaves out both markers |

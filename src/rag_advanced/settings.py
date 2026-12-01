@@ -106,11 +106,18 @@ class IngestChunking(Table):
     sentence_packing: IngestChunkingSentencePacking
 
 
+class IngestTagging(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
+
+
 class Ingest(Component):
     option_groups = {"strategy": "chunking"}
 
     defaults: IngestDefaults
     chunking: IngestChunking
+    tagging: IngestTagging
 
 
 class QueryDefaults(Table):
@@ -139,6 +146,10 @@ class Evals(Component):
     defaults: EvalsDefaults
 
 
+class Embedding(Table):
+    model: str
+
+
 class Subjects(Table):
     names: tuple[str, ...]
 
@@ -156,6 +167,7 @@ class Settings(Root):
     ingest: Ingest
     query: Query
     evals: Evals
+    embedding: Embedding
     subjects: Subjects
     weaviate: Weaviate
 

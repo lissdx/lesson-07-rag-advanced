@@ -6,17 +6,28 @@ weaviate-client stay inside this module: the operations take and return
 values of the project.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Self
+from dataclasses import fields
+from datetime import UTC, date, datetime
+from enum import Enum
+from typing import Any, Self
 
 import weaviate
 from weaviate.classes.config import Configure, DataType, Property, Tokenization, VectorDistances
-from weaviate.exceptions import WeaviateConnectionError, WeaviateGRPCUnavailableError, WeaviateStartUpError
+from weaviate.classes.data import DataObject
+from weaviate.classes.query import Filter
+from weaviate.exceptions import (
+    WeaviateConnectionError,
+    WeaviateGRPCUnavailableError,
+    WeaviateInsertManyAllFailedError,
+    WeaviateStartUpError,
+)
 from weaviate.outputs.config import CollectionConfig
 
 from rag_advanced.db.collection_definition import (
     CHUNK_COLLECTION_DEFINITION,
+    ChunkRecord,
     CollectionDefinition,
     CollectionState,
     PropertyDefinition,
@@ -24,6 +35,11 @@ from rag_advanced.db.collection_definition import (
     compare_collection,
 )
 from rag_advanced.settings import Weaviate
+
+# Every chunk has a source, so this filter matches every object of the collection.
+_EVERY_CHUNK = Filter.by_property("source").like("*")
+# The one vector of the definition, under which a chunk's vector is written.
+_VECTOR_NAME = CHUNK_COLLECTION_DEFINITION.vectors[0].name
 
 
 class DatabaseUnavailableError(Exception):
@@ -34,6 +50,15 @@ class DatabaseUnavailableError(Exception):
         self.protocol = protocol  # "REST" or "gRPC"
         self.host = host
         self.port = port
+
+
+class ChunksRefusedError(Exception):
+    """Weaviate refused one or more chunks of a write."""
+
+    def __init__(self, refused_count: int, chunk_count: int, first_reason: str) -> None:
+        super().__init__(f"Weaviate refused {refused_count} of {chunk_count} chunks; the first reason: {first_reason}")
+        self.refused_count = refused_count
+        self.first_reason = first_reason
 
 
 class ChunkDatabase:
@@ -96,6 +121,32 @@ class ChunkDatabase:
         with self._rest_errors():
             client.collections.delete(self._weaviate_settings.collection)
 
+    def replace_chunks(self, chunks: Sequence[ChunkRecord]) -> None:
+        """Replace all chunks of the collection with `chunks`; the collection itself stays."""
+        client = self._opened_client()
+        with self._rest_errors():
+            collection = client.collections.use(self._weaviate_settings.collection)
+            # Weaviate deletes at most QUERY_MAXIMUM_RESULTS objects per call, so delete until nothing matches.
+            while (deleted := collection.data.delete_many(where=_EVERY_CHUNK)).matches > 0:
+                if deleted.successful == 0:
+                    raise RuntimeError(f"Weaviate matched {deleted.matches} chunks but deleted none")
+            if not chunks:
+                return
+            try:
+                result = collection.data.insert_many([_data_object_of(chunk) for chunk in chunks])
+            except WeaviateInsertManyAllFailedError as error:
+                raise ChunksRefusedError(len(chunks), len(chunks), error.message) from error
+            if result.errors:
+                first_error = result.errors[min(result.errors)]
+                raise ChunksRefusedError(len(result.errors), len(chunks), first_error.message)
+
+    def count_chunks(self) -> int:
+        """Return the number of chunks the collection holds."""
+        client = self._opened_client()
+        with self._rest_errors():
+            collection = client.collections.use(self._weaviate_settings.collection)
+            return collection.aggregate.over_all(total_count=True).total_count or 0
+
     def _opened_client(self) -> weaviate.WeaviateClient:
         if self._client is None:
             raise RuntimeError("ChunkDatabase is used outside its with block")
@@ -120,6 +171,25 @@ def _property_of(definition: PropertyDefinition) -> Property:
         index_searchable=definition.searchable,
         index_range_filters=definition.range_filterable,
     )
+
+
+def _data_object_of(chunk: ChunkRecord) -> DataObject:
+    """The object Weaviate stores for a chunk: every field of ChunkRecord but the vector as a property."""
+    properties = {
+        field.name: _property_value(getattr(chunk, field.name)) for field in fields(chunk) if field.name != "vector"
+    }
+    return DataObject(properties=properties, vector={_VECTOR_NAME: list(chunk.vector)})
+
+
+def _property_value(value: object) -> Any:
+    """A value of ChunkRecord in the form Weaviate takes: a date as midnight UTC, an enum as its value."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return datetime(value.year, value.month, value.day, tzinfo=UTC)
+    if isinstance(value, tuple):
+        return list(value)
+    return value
 
 
 def _vector_config_of(definition: VectorDefinition):
