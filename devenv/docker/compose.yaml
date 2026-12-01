@@ -18,6 +18,7 @@ services:
       AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
       PERSISTENCE_DATA_PATH: /var/lib/weaviate
       DEFAULT_VECTORIZER_MODULE: none
+      API_BASED_MODULES_DISABLED: "true"   # no external API modules; our code calls OpenAI itself
       CLUSTER_HOSTNAME: node1
       QUERY_DEFAULTS_LIMIT: 25
     volumes:
