@@ -1,0 +1,91 @@
+{
+  "decisions": [
+    {
+      "id": "build-place",
+      "title": "Where does the build of stage 2 run?",
+      "options": [
+        "On main in this repository, without a worktree, as stage 1",
+        "A Worktrunk worktree on the branch stage-2-ingest (wt switch --create stage-2-ingest --no-cd)"
+      ],
+      "recommended": "On main in this repository, without a worktree, as stage 1",
+      "answer": null
+    },
+    {
+      "id": "reingest-mode",
+      "title": "What does a second ingest run do with the chunks already in the collection?",
+      "options": [
+        "Every run replaces all chunks of the collection with the chunks of this run, only after every document is tagged, chunked and embedded; an error before that leaves the collection as it was",
+        "Per document: delete the chunks with the document's source, then write its new chunks; chunks of documents that are no longer in data/ stay",
+        "Incremental: skip the documents that did not change, which needs a content hash kept with the chunks or in a file"
+      ],
+      "recommended": "Every run replaces all chunks of the collection with the chunks of this run, only after every document is tagged, chunked and embedded; an error before that leaves the collection as it was",
+      "answer": "Option 1. Every ingest run replaces all chunks of the collection with the chunks of this run, only after every document is tagged, chunked and embedded; an error before that leaves the collection as it was. Ingest deletes chunks only: it never deletes or recreates the collection itself, which stays with migrate. No cache of subjects: every run tags every document anew, as Requirement 3.2 says."
+    },
+    {
+      "id": "ingest-record",
+      "title": "Does the collection keep a record of the ingest that filled it (strategy with its keys, embedding model, tagging model)?",
+      "options": [
+        "No, not in stage 2: the ingest prints its parameters in the report; query takes the embedding model from the same shared setting; stage 4 decides how the eval names the chunk configuration",
+        "Yes: ingest stores its parameters with the collection, the doctor shows them, query refuses another embedding model, and the eval records the chunk configuration the collection holds"
+      ],
+      "recommended": "No, not in stage 2: the ingest prints its parameters in the report; query takes the embedding model from the same shared setting; stage 4 decides how the eval names the chunk configuration",
+      "answer": "Option 1. The collection keeps no record of the ingest in stage 2; the ingest prints its parameters in its report. We assume one embedding model for the whole homework, named once in settings.toml and shared by ingest and query (Requirement 5.2)."
+    },
+    {
+      "id": "weaviate-tests-collection",
+      "title": "Which collection do the stage 2 tests against the local Weaviate write to?",
+      "options": [
+        "A collection of their own, created from the definition and deleted at their end, under a pytest marker weaviate left out of uv run pytest; NovaOpsChunk is never touched",
+        "The real collection NovaOpsChunk: the tests delete its chunks, and ingest has to run again after them",
+        "No tests against Weaviate in stage 2: stub tests only, and the first real uv run ingest proves the writing"
+      ],
+      "recommended": "A collection of their own, created from the definition and deleted at their end, under a pytest marker weaviate left out of uv run pytest; NovaOpsChunk is never touched",
+      "answer": "Option 1. The test collection is named as the collection in settings.toml with \"Test\" in front: TestNovaOpsChunk."
+    },
+    {
+      "id": "D1-models",
+      "title": "Which OpenAI models do the embeddings and the subject tagging use?",
+      "options": [
+        "text-embedding-3-small (USD 0.02 / 1M tokens) and gpt-5.4-nano (USD 0.20 / 1.25 per 1M input / output tokens); one full ingest under USD 0.07",
+        "text-embedding-3-small and gpt-5.4-mini (USD 0.75 / 4.50 per 1M); one full ingest about USD 0.25",
+        "text-embedding-3-large (USD 0.13 / 1M, 3072 dimensions) and gpt-5.4-nano"
+      ],
+      "recommended": "text-embedding-3-small (USD 0.02 / 1M tokens) and gpt-5.4-nano (USD 0.20 / 1.25 per 1M input / output tokens); one full ingest under USD 0.07",
+      "answer": "None of the options; Yuri chose the models: [ingest.tagging] model = \"gpt-6-luna\" (USD 0.10 / 1M input, 0.50 / 1M output tokens, developers.openai.com, checked 2026-12-01) with reasoning_effort = \"xhigh\" (none, low, medium, high, xhigh or max; reasoning tokens paid as output); [embedding] model = \"text-embedding-3-large\" (USD 0.13 / 1M tokens, 3072 dimensions). gpt-5.4-nano is not an option: deprecated 2026-10-01, shut down 2027-04-01, replaced by gpt-6-luna. The cost of one ingest counts the reasoning tokens as output."
+    },
+    {
+      "id": "D2-chunking-default",
+      "title": "Which chunking strategy is the default?",
+      "options": [
+        "sentence_packing (characters, 2048, whole sentences, no overlap); fixed_size stays the lever of exercise 2",
+        "fixed_size (words, 250, overlap 50), the lab's configuration; sentence_packing stays the lever"
+      ],
+      "recommended": "sentence_packing (characters, 2048, whole sentences, no overlap); fixed_size stays the lever of exercise 2",
+      "answer": "Option 2. The default chunking strategy is fixed_size (words, 250 per chunk, overlap 50), as settings.toml already has it. Reason: the two tied in the Lesson 06 study, so fixed_size is one of its winners, and it is the configuration of the course lab, so the baseline compares directly with the lab. Both strategies are implemented and chosen with --strategy (Requirements 4.1 and 4.2): sentence_packing is the lever of exercise 2, and we will compare the two."
+    },
+    {
+      "id": "D3-embedding-requests",
+      "title": "A yapypl processor takes one message and returns one, so the embedding processor after the chunking splitter cannot batch chunks. How are the chunks embedded?",
+      "options": [
+        "One embedding request per chunk; the structure of Requirement 10.1 stays; Requirements 5.3 and 6.3 change to one request per chunk; same cost, more requests",
+        "Chunking becomes a processor that returns a document with all its chunks, embedded in one request per document; Requirement 10.1 and the brief's Structure change"
+      ],
+      "recommended": "One embedding request per chunk; the structure of Requirement 10.1 stays; Requirements 5.3 and 6.3 change to one request per chunk; same cost, more requests",
+      "answer": "Option 1. One embedding request per chunk; the structure of Requirement 10.1 stays, and Requirements 5.3 and 6.3 change to one request per chunk, as the design proposes. Batching the embeddings is left for a later version, not this stage."
+    },
+    {
+      "id": "D4-names",
+      "title": "What are the names of the ingest pipeline's handlers, strategies and messages?",
+      "options": [
+        "The design's proposal (feeder DocumentFeederHandler)",
+        "Yuri's names"
+      ],
+      "recommended": "The design's proposal (feeder DocumentFeederHandler)",
+      "answer": "Yuri's structure and names. Chunking and splitting are two handlers: the chunking processor calls the chunking strategy and returns the document with all its chunks (empty or whitespace-only chunks dropped there); a splitter with no strategy sends one message per chunk, with the document's metadata and subjects; embedding stays after the splitter, one request per chunk. Order: feeder/corpus_feeder_handler.py CorpusFeederHandler -> DocumentMessage; processors/tagging/subject_tagging_processor_handler.py SubjectTaggingProcessorHandler -> TaggedDocumentMessage; processors/chunking/chunking_processor_handler.py ChunkingProcessorHandler -> ChunkedDocumentMessage; splitters/exploding/chunk_exploding_splitter_handler.py ChunkExplodingSplitterHandler -> ChunkMessage, one per chunk; processors/embedding/embedding_processor_handler.py EmbeddingProcessorHandler -> EmbeddedChunkMessage; collector/chunk_replacement_collector_handler.py ChunkReplacementCollectorHandler. Strategies in strategy/ beside their handler: SubjectTaggingStrategy, OpenAISubjectTaggingStrategy, SubjectTaggingStrategyFactory; ChunkingStrategy, FixedSizeChunkingStrategy, SentencePackingChunkingStrategy, ChunkingStrategyFactory; EmbeddingStrategy, OpenAIEmbeddingStrategy, EmbeddingStrategyFactory. Messages in shared/messages/: DocumentMessage, TaggedDocumentMessage, ChunkedDocumentMessage, ChunkMessage, EmbeddedChunkMessage; the value DocumentMetadata. A new step is named the same way: the handler <what it does><Feeder|Processor|Splitter|Collector>Handler, in a module of the same name in snake_case, in the folder of its role and area; its strategy is the interface <Area>Strategy, one <Kind><Area>Strategy per implementation and <Area>StrategyFactory; its message is <What>Message. Requirement 10.1 updated to this order."
+    }
+  ],
+  "blocking": "Yuri's review of tasks.md and his answer to build-place.",
+  "context": {
+    "template": "The stage 1 spec (requirements format; ChunkDatabase as the one owner of the Weaviate client); the Lesson 06 ingest as docs/HOMEWORK_BRIEF.md describes it; the yapypl v0.1.0 handler classes (FeederHandler, ProcessorHandler, SplitterHandler, CollectorHandler with finish)"
+  }
+}
