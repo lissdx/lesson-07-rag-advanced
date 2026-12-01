@@ -76,7 +76,8 @@ The build runs on `main` in this repository, without a worktree. Every path belo
   - The report of `src/CLAUDE.md`: what changed, one line per new module with its responsibility and consumers (`collection_definition.py`, `chunk_database.py`, `migrate/main.py`, `doctor/main.py`, `scripts/weaviate-ready.sh`), the commands run in tasks 1 to 10 with what each showed, the checks not run (the fresh clone of task 12), problems outside the task, and open decisions.
   - _Requirements: all_
 
-- [ ] 12. Check a fresh clone (Yuri)
+- [x] 12. Check a fresh clone (Yuri)
   - After Yuri commits the work on `main`: clone the repository into a new folder, copy `.env` there, and run `make setup` from its root; it ends with the doctor's `ready` and exit 0.
   - The agent does not run this task: it needs a commit and a copy of `.env`, which only Yuri makes.
+  - Closed by Yuri's decision without a fresh clone: `make setup` was checked in the main checkout and ends with `ready`. The work is committed on `main` (ad14239).
   - _Requirements: 7.1_
