@@ -26,14 +26,33 @@ lesson-07-rag-advanced/
 ├── evals/
 │   └── eval_questions.jsonl
 ├── docs/
-│   └── PROJECT_MAP.md
+│   ├── PROJECT_MAP.md
+│   └── HOMEWORK_BRIEF.md
 ├── src/
 │   ├── CLAUDE.md
 │   └── rag_advanced/
-│       └── __init__.py
+│       ├── __init__.py
+│       ├── settings.py
+│       ├── ingest/
+│       │   ├── main.py
+│       │   └── ingest_pipeline/
+│       │       ├── feeder/
+│       │       ├── processors/
+│       │       ├── splitters/
+│       │       ├── collector/
+│       │       └── shared/messages/
+│       └── query/
+│           ├── main.py
+│           └── query_pipeline/
+│               ├── feeder/
+│               ├── processors/
+│               ├── collector/
+│               └── shared/messages/
 └── tests/
     └── CLAUDE.md
 ```
+
+Decided but not yet created: `settings.py`, everything under `ingest/` and `query/`, and the eval code and results in `evals/`.
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
@@ -48,8 +67,15 @@ lesson-07-rag-advanced/
 | `.claude/skills/settings-from-toml` | A link to the same skill | Lets Claude Code find it |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
-| `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category | What the eval of exercise 2 runs |
+| `evals/` | The test set, the eval that runs the query pipeline over it with the three judges and Recall@k/MRR, and the eval results | Proves each change with numbers (exercises 2–4) |
+| `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category | What the eval runs |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
+| `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
-| `src/rag_advanced/` | The pipeline package | The code of the four exercises |
-| `tests/` | The tests; no `__init__.py` | Run them with `uv run pytest` |
+| `src/rag_advanced/` | The application package: the settings and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
+| `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
+| `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest` | Builds the Weaviate collection from `data/` |
+| `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
+| `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, and `create_query_pipeline` | Answers a question for a role; `evals/` builds its pipeline with `create_query_pipeline` |
+| `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/` | A new step is a new handler in the folder of its role |
+| `tests/` | The tests; their folders mirror `src/rag_advanced/`; no `__init__.py` | Run them with `uv run pytest` |
