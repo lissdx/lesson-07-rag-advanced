@@ -33,6 +33,12 @@ The judges run only in the eval; a user's answer never waits for them.
 | Pipelines are built on yapypl `v0.1.0`, taken from its git tag; only its public names (`from yapypl import ...`). | `pyproject.toml`, `[tool.uv.sources]`; [yapypl](https://github.com/lissdx/yapypl) |
 | The package is `src/rag_advanced/` with two applications, ingest and query, laid out as in Lesson 06. | "Structure" below |
 | The vector store is Weaviate 1.40.5, one local node in Docker, ports bound to `127.0.0.1`, with no vectorizer module: our code computes the vectors and passes them in. Weaviate also gives BM25 and property filters. | `devenv/docker/compose.yaml` |
+| All chunks of both corpora are in one Weaviate collection; the access filter is a filter on its `audience` property. The assignment asks for one index and keeps the `audience` filter on both searches of exercise 3. | Assignment `homework/README.md:32-33` and `:86` |
+| Everything about the database lives in `src/rag_advanced/db/`: the properties of the collection and what each holds, and the creation of the collection. Ingest, query, the setup and the doctor take them from there; no other place repeats them. The connection, host and ports, and the collection name are settings in `[weaviate]` of `settings.toml`. | `src/rag_advanced/db/`, `settings.toml` |
+| The driver of the database is the official Weaviate Python client, `weaviate-client`. A public module of the project in `src/rag_advanced/db/` opens it with the connection from the settings and gives it to ingest, query, the setup and the doctor; none of them opens its own (one owner, `src/CLAUDE.md` rule 2). Its version, compatible with Weaviate 1.40.5, is chosen in the spec. | `src/rag_advanced/db/`, `pyproject.toml` |
+| Preparing the database is a step of its own, akin to a migration, and a task of the spec: a setup command creates the collection from the definition in `src/rag_advanced/db/` before the first ingest. How the setup works is designed in the spec ("Database setup" below). | `src/rag_advanced/db/`, `Makefile` |
+| A doctor command says whether everything is ready to run, and changes nothing. It reads the Weaviate connection and the collection name from the settings, connects with the same client and settings that ingest and query use, REST and gRPC, and checks that Weaviate answers and that the collection exists with the properties defined in `src/rag_advanced/db/`. It reports each check; on a failure it says what is wrong and what to run. It calls no model. | `Makefile` |
+| A `Makefile` runs the developer's commands, `make setup` and `make doctor`. Each target is one call of a command of our application through `uv run`; the logic stays in Python, so the collection's properties are written in one place only. | `Makefile` |
 | OpenAI for the embeddings and for every LLM call: subject tagging, subject planning, reranking, answering, query rewriting and the judges. The key comes from `OPENAI_API_KEY`. The budget is a USD 100 OpenAI credit. | `.env.example` |
 | No model call without Yuri's word; integration tests that call OpenAI run only when he says so. | `CLAUDE.md`, `pyproject.toml` (`integration` marker) |
 | Ingest = the Lesson 06 ingest plus three changes: Weaviate instead of FAISS; OpenAI embeddings instead of Titan; metadata on every chunk: `audience` and `last_updated` from the document's frontmatter, `corpus`, `source` (the file), and `subjects`, one to three labels an LLM picks per document from a fixed vocabulary. The frontmatter is stripped before chunking. | — |
@@ -61,8 +67,10 @@ Why it is cut this way:
 - **Recency filter.** How a question states recency, and what the filter does with it.
 - **Retrieval numbers.** retrieve-N, the rerank cut (a fixed top-k or a score threshold) and the planner's breadth.
 - **Hybrid fusion.** Exercise 3 asks for reciprocal-rank fusion: Weaviate's own hybrid query, or two result lists fused by our code.
-- **Weaviate schema.** The collection and its properties, and how a re-ingest replaces the chunks of a changed document.
-- **Entry points and the eval report.** The commands for ingest, query and eval (Lesson 06 had `ingest` and `query` scripts), and where eval results are kept (Lesson 06: `evals/results/` and `evals/RESULTS.md`).
+- **Weaviate schema.** The properties of the collection and their types, and how a re-ingest replaces the chunks of a changed document.
+- **Database setup.** Versioned migrations that record the applied version, or one command that creates the collection anew, as the lab's `code/02-filtering/create_index.py` does; and whether `make setup` starts Weaviate first or expects it running.
+- **The database client module.** Its interface: what it gives to ingest, query, the setup and the doctor, and how it opens and closes the client; and whether the interface is made extensible, for example with a Strategy pattern.
+- **Entry points and the eval report.** The commands for ingest, query, eval, setup and doctor (Lesson 06 had `ingest` and `query` scripts), and where eval results are kept (Lesson 06: `evals/results/` and `evals/RESULTS.md`).
 
 ## Reference only
 

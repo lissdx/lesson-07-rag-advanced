@@ -1,0 +1,91 @@
+# settings.toml - non-secret settings of the application.
+# The only list of settings and values. Secrets live in .env.
+# Every value is checked at startup. A relative path is relative to the
+# folder of this file.
+#
+# Tables are grouped by owner: [ingest...] belongs to ingest, [query...] to
+# query, [evals...] to the eval; [subjects] and [weaviate] are shared.
+# Each table maps to a model of the settings module, built by the
+# settings-from-toml skill; changing a key changes that model in the same edit.
+#
+# Not here yet, added when chosen: the OpenAI models of the embeddings and of
+# every LLM role, with their prices.
+
+# --- Ingest ------------------------------------------------------------------
+# Defaults of ingest command-line parameters; a key is named like its
+# parameter (source -> --source).
+[ingest.defaults]
+source = "data"           # folder with the corpora (--source)
+strategy = "fixed_size"   # chunking strategy, a table below (--strategy)
+
+# The two strategies that tied in the Lesson 06 study, with the values it ran.
+# Keys and values follow Chonkie 1.7.0. The keys of the chosen strategy are
+# command-line parameters too.
+
+# Chonkie TokenChunker: the lab's 250/50 words.
+[ingest.chunking.fixed_size]
+tokenizer = "word"   # size unit (--tokenizer)
+chunk_size = 250     # window size, in units (--chunk-size)
+chunk_overlap = 50   # units repeated in the next window (--chunk-overlap)
+
+# Chonkie SentenceChunker.
+[ingest.chunking.sentence_packing]
+tokenizer = "character"            # size unit (--tokenizer)
+chunk_size = 2048                  # size limit, in units (--chunk-size)
+chunk_overlap = 0                  # units of whole sentences repeated (--chunk-overlap)
+min_sentences_per_chunk = 1        # may push a chunk over chunk_size (--min-sentences-per-chunk)
+min_characters_per_sentence = 12   # shorter sentences are joined (--min-characters-per-sentence)
+approximate = false                # approximate size counting (--approximate)
+delim = [". ", "! ", "? ", "\n"]   # sentence delimiters (--delim)
+include_delim = "prev"             # delimiter stays with the previous sentence (--include-delim)
+
+# --- Query -------------------------------------------------------------------
+# Defaults of query command-line parameters; a key is named like its
+# parameter (top_k -> --top-k). retrieve_n and top_k start from the lab's values.
+[query.defaults]
+role = "employee"    # who asks: employee or manager; the access filter follows it (--role)
+search = "vector"    # vector, or hybrid with BM25 (exercise 3) (--search)
+rewriting = false    # rewrite the question before retrieval (exercise 4) (--rewriting)
+retrieve_n = 10      # candidates retrieved for the reranker (--retrieve-n)
+top_k = 3            # chunks the reranker keeps for the answer (--top-k)
+
+# What the answering LLM is told; the documents and the question follow it.
+[query.answering]
+instructions = """\
+You answer questions about the company's documents. \
+Answer only from the documents given to you; \
+do not use any other knowledge. \
+After each fact you state, put the name of the document it came from \
+in square brackets, exactly as the name is written \
+in the header line of that document. \
+If the documents do not answer the question, \
+say that the documents do not answer it."""
+
+# --- Evals -------------------------------------------------------------------
+[evals.defaults]
+questions = "evals/eval_questions.jsonl"   # the labelled test set
+results = "evals/results"                  # one file of results per run
+
+# --- Shared --------------------------------------------------------------------
+# The subjects a document can be tagged with and a question can be planned
+# for: one list for the tagger and the planner. The lab's nine broad subjects
+# are the starting point.
+[subjects]
+names = [
+    "pay_and_benefits",
+    "time_off_and_leave",
+    "severance_and_termination",
+    "hiring_and_onboarding",
+    "careers_titles_and_promotions",
+    "performance_and_feedback",
+    "managing_people",
+    "devices_security_and_systems",
+    "company_culture_and_norms",
+]
+
+# The local Weaviate of devenv/docker/compose.yaml.
+[weaviate]
+host = "127.0.0.1"
+http_port = 8080
+grpc_port = 50051
+collection = "NovaOpsChunk"   # one object per chunk, with its vector and metadata
