@@ -22,6 +22,8 @@ lesson-07-rag-advanced/
 ├── devenv/
 │   └── docker/
 │       └── compose.yaml
+├── scripts/
+│   └── weaviate-ready.sh
 ├── data/
 │   ├── handbook/
 │   └── manager_playbook/
@@ -55,7 +57,7 @@ lesson-07-rag-advanced/
     └── CLAUDE.md
 ```
 
-Decided but not yet created: `Makefile`, `settings.py`, `db/`, everything under `ingest/` and `query/`, and the eval code and results in `evals/`.
+Decided but not yet created: `Makefile`, `scripts/`, `settings.py`, `db/`, everything under `ingest/` and `query/`, and the eval code and results in `evals/`.
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
@@ -71,6 +73,7 @@ Decided but not yet created: `Makefile`, `settings.py`, `db/`, everything under 
 | `.agents/skills/settings-from-toml/` | The skill that builds the settings module and its tests from `settings.toml` | Run after every change to `settings.toml`; read by Codex |
 | `.claude/skills/settings-from-toml` | A link to the same skill | Lets Claude Code find it |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
+| `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
 | `evals/` | The test set, the eval that runs the query pipeline over it with the three judges and Recall@k/MRR, and the eval results | Proves each change with numbers (exercises 2–4) |
 | `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category | What the eval runs |

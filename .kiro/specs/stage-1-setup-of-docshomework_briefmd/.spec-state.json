@@ -1,0 +1,39 @@
+{
+  "decisions": [
+    {
+      "id": "setup-mode",
+      "title": "How does the database setup (migrate) treat an existing collection?",
+      "options": [
+        "Create when missing; keep it when it matches the definition; on a mismatch change nothing, fail and point to migrate --recreate, which deletes and creates it anew",
+        "Versioned migrations that record the applied version",
+        "Delete and create the collection on every run, as the lab's create_index.py"
+      ],
+      "recommended": "Create when missing; keep it when it matches the definition; on a mismatch change nothing, fail and point to migrate --recreate, which deletes and creates it anew",
+      "answer": "Option 1. One collection check in the db module returns the state of the collection: missing, matching the definition, or differing with each difference. The setup creates a missing collection, leaves a matching one, and never changes a differing one: it fails with the differences, and what to do is the developer's decision (migrate --recreate is run only by hand). The doctor reports the same state; neither calls the other."
+    },
+    {
+      "id": "doctor-secrets",
+      "title": "Does the doctor check that every secret named in .env.example is set (names only, no model call)?",
+      "options": [
+        "Yes: a missing OPENAI_API_KEY makes the doctor report not ready",
+        "No: stage 1 needs no secret; ingest and query check it when they start"
+      ],
+      "recommended": "Yes: a missing OPENAI_API_KEY makes the doctor report not ready",
+      "answer": "Yes, through load_secrets of the settings module: it checks only that each name in .env.example is set, an empty value counts as missing, and the report shows the name, never the value"
+    },
+    {
+      "id": "weaviate-tests",
+      "title": "How are the db module's real calls to Weaviate tested?",
+      "options": [
+        "A pytest marker weaviate, left out of uv run pytest, run against the local Weaviate on a test collection of its own",
+        "No tests against Weaviate: ordinary tests with a stub, plus make setup by hand"
+      ],
+      "recommended": "A pytest marker weaviate, left out of uv run pytest, run against the local Weaviate on a test collection of its own",
+      "answer": "Option 2 for this stage: no tests against Weaviate; the setup and the doctor are tested with a stub, and make setup checks the real Weaviate. From stage 2 on, a test that needs the local Weaviate runs only when the collection check returns matching; otherwise it fails with the collection check's message."
+    }
+  ],
+  "blocking": "Waiting for the review and approval of requirements.md.",
+  "context": {
+    "template": "Lesson 06 CorpusIndex as docs/HOMEWORK_BRIEF.md describes it (the resource stays inside the module); the settings-from-toml template for settings.py"
+  }
+}
