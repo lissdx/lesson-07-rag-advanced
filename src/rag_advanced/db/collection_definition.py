@@ -1,0 +1,120 @@
+"""The definition of the chunk collection, the collection state and their comparison.
+
+The definition is the one list of the collection's properties and vectors:
+the setup creates the collection from it and the collection check compares
+the collection with it. Its values are written with Weaviate's own names
+("text", "field", "cosine"), so this module needs no import of
+weaviate-client; `chunk_database` turns them into the client's classes.
+"""
+
+from dataclasses import dataclass, fields
+from enum import StrEnum
+
+
+@dataclass(frozen=True)
+class PropertyDefinition:
+    """One property of the collection and how Weaviate indexes it."""
+
+    name: str
+    data_type: str  # Weaviate's name: "text", "text[]", "date"
+    tokenization: str | None  # "word" or "field"; None for "date"
+    filterable: bool
+    searchable: bool  # BM25
+    range_filterable: bool
+
+
+@dataclass(frozen=True)
+class VectorDefinition:
+    """One named vector of the collection."""
+
+    name: str
+    vectorizer: str  # "none": the project's code passes the vectors
+    distance: str
+
+
+@dataclass(frozen=True)
+class CollectionDefinition:
+    """The properties and the vectors of a collection."""
+
+    properties: tuple[PropertyDefinition, ...]
+    vectors: tuple[VectorDefinition, ...]
+
+
+class CollectionStateKind(StrEnum):
+    MISSING = "missing"
+    MATCHING = "matching"
+    DIFFERING = "differing"
+
+
+@dataclass(frozen=True)
+class CollectionState:
+    """What the collection check found: the collection is missing, matches the definition, or differs from it."""
+
+    collection_name: str
+    kind: CollectionStateKind
+    differences: tuple[str, ...]
+
+    @property
+    def message(self) -> str:
+        """The state in words; the setup, the doctor and the tests show it as it is."""
+        match self.kind:
+            case CollectionStateKind.MISSING:
+                return f"collection {self.collection_name} is missing"
+            case CollectionStateKind.MATCHING:
+                return f"collection {self.collection_name} matches the definition"
+            case CollectionStateKind.DIFFERING:
+                lines = "".join(f"\n  - {difference}" for difference in self.differences)
+                return f"collection {self.collection_name} differs from the definition:{lines}"
+
+
+# One object per chunk. Only `text` is searchable, so BM25 scores the chunk text
+# and nothing else; "field" tokenization keeps each metadata value whole, so the
+# access, subject and source filters match exact values.
+CHUNK_COLLECTION_DEFINITION = CollectionDefinition(
+    properties=(
+        PropertyDefinition("text", "text", "word", filterable=False, searchable=True, range_filterable=False),
+        PropertyDefinition("source", "text", "field", filterable=True, searchable=False, range_filterable=False),
+        PropertyDefinition("corpus", "text", "field", filterable=True, searchable=False, range_filterable=False),
+        PropertyDefinition("audience", "text", "field", filterable=True, searchable=False, range_filterable=False),
+        PropertyDefinition("last_updated", "date", None, filterable=True, searchable=False, range_filterable=True),
+        PropertyDefinition("subjects", "text[]", "field", filterable=True, searchable=False, range_filterable=False),
+    ),
+    # No dimension: Weaviate takes it from the first vector written, so the
+    # embedding model is chosen without a change here.
+    vectors=(VectorDefinition("default", vectorizer="none", distance="cosine"),),
+)
+
+
+def compare_collection(collection_name: str, found: CollectionDefinition | None) -> CollectionState:
+    """Return the state of a collection: `found` is what Weaviate holds, None when it has no such collection."""
+    if found is None:
+        return CollectionState(collection_name, CollectionStateKind.MISSING, ())
+    differences = (
+        *_differences("property", CHUNK_COLLECTION_DEFINITION.properties, found.properties),
+        *_differences("vector", CHUNK_COLLECTION_DEFINITION.vectors, found.vectors),
+    )
+    kind = CollectionStateKind.DIFFERING if differences else CollectionStateKind.MATCHING
+    return CollectionState(collection_name, kind, differences)
+
+
+def _differences(
+    item_kind: str,
+    expected: tuple[PropertyDefinition, ...] | tuple[VectorDefinition, ...],
+    found: tuple[PropertyDefinition, ...] | tuple[VectorDefinition, ...],
+) -> list[str]:
+    """One line per difference: the definition's items in its order, then the extra items by name."""
+    found_by_name = {item.name: item for item in found}
+    expected_names = {item.name for item in expected}
+    lines = []
+    for item in expected:
+        actual = found_by_name.get(item.name)
+        if actual is None:
+            lines.append(f"{item_kind} {item.name!r} is missing")
+            continue
+        for field in fields(item):
+            wanted, got = getattr(item, field.name), getattr(actual, field.name)
+            if got != wanted:
+                lines.append(f"{item_kind} {item.name!r}: {field.name} is {got!r}, the definition has {wanted!r}")
+    for name in sorted(found_by_name.keys() - expected_names):
+        lines.append(f"{item_kind} {name!r} is not in the definition")
+    return lines

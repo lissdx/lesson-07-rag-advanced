@@ -32,17 +32,20 @@ Two fields are added to every question:
 
 ## Development
 
+Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running.
+
+The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; before the first `make setup`, copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
+
 Run the commands from the repository root.
 
 | Operation | Command |
 | --- | --- |
+| Bring the project into working order: install, start Weaviate, wait until it is ready, create the collection, run the doctor | `make setup` |
+| Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` |
+| Stop the local Weaviate; its data stays | `make weaviate-down` |
 | Set up the environment | `uv sync` |
-| Start the local Weaviate | `docker compose -f devenv/docker/compose.yaml up -d` |
-| Stop it; the data stays | `docker compose -f devenv/docker/compose.yaml down` |
 | Run the tests | `uv run pytest` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
-
-The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
 
 The settings module is built from `settings.toml` by the `settings-from-toml` skill in [`.agents/skills/settings-from-toml/`](.agents/skills/settings-from-toml/), linked for Claude Code from `.claude/skills/`.
 

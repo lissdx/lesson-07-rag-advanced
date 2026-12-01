@@ -72,9 +72,20 @@
       ],
       "recommended": "A Worktrunk worktree on the branch stage-1-setup (wt switch --create stage-1-setup --no-cd), after the spec is committed on main",
       "answer": "Option 2: build on main in this repository, no worktree. .env is already in place as a link."
+    },
+    {
+      "id": "planner-max-subjects-type",
+      "title": "Which type does planner_max_subjects (\"all\", or a number to narrow) get in the settings module?",
+      "options": [
+        "Literal[\"all\"] | int",
+        "str | int",
+        "str"
+      ],
+      "recommended": "Literal[\"all\"] | int",
+      "answer": "Literal[\"all\"] | PositiveInt: \"all\", or a whole number from 1; 0 and negative numbers are refused when the settings load."
     }
   ],
-  "blocking": "Waiting for the approval of tasks.md.",
+  "blocking": "Task 12 is Yuri's: after he commits the work on main, a fresh clone with .env and make setup ending ready.",
   "context": {
     "template": "Lesson 06 CorpusIndex as docs/HOMEWORK_BRIEF.md describes it (the resource stays inside the module); ingest/main.py of docs/PROJECT_MAP.md for the command folders; the settings-from-toml template for settings.py"
   }

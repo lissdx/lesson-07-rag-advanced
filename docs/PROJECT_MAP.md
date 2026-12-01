@@ -40,6 +40,12 @@ lesson-07-rag-advanced/
 │       ├── __init__.py
 │       ├── settings.py
 │       ├── db/
+│       │   ├── collection_definition.py
+│       │   └── chunk_database.py
+│       ├── migrate/
+│       │   └── main.py
+│       ├── doctor/
+│       │   └── main.py
 │       ├── ingest/
 │       │   ├── main.py
 │       │   └── ingest_pipeline/
@@ -56,10 +62,13 @@ lesson-07-rag-advanced/
 │               ├── collector/
 │               └── shared/messages/
 └── tests/
-    └── CLAUDE.md
+    ├── CLAUDE.md
+    ├── db/
+    ├── migrate/
+    └── doctor/
 ```
 
-Decided but not yet created: `Makefile`, `scripts/`, `settings.py`, `db/`, everything under `ingest/` and `query/`, and the eval code and results in `evals/`.
+Decided but not yet created: everything under `ingest/` and `query/`, and the eval code and results in `evals/`.
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
@@ -83,9 +92,11 @@ Decided but not yet created: `Makefile`, `scripts/`, `settings.py`, `db/`, every
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
-| `src/rag_advanced/` | The application package: the settings, the database and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
+| `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
 | `src/rag_advanced/db/` | The one Weaviate client, opened with the connection from the settings, and the operations on the database built on it; the definition of the collection, its properties and what each holds, and its creation | The one place that knows the database; ingest, query, the setup and the doctor take it from here |
+| `src/rag_advanced/migrate/` | The database setup; `main.py` holds its entry point, the command `migrate`: it creates a missing chunk collection from the definition in `db/`, leaves a matching one and never changes a differing one; `--recreate`, run by hand only, deletes the collection with its chunks and creates it anew | Run by `make migrate` and `make setup` before the first ingest |
+| `src/rag_advanced/doctor/` | The doctor; `main.py` holds its entry point, the command `doctor`: it checks the settings, the secrets, Weaviate over REST and gRPC, and the state of the collection, and says what to run | Run by `make doctor` and at the end of `make setup`; changes nothing |
 | `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest` | Fills the Weaviate collection with the chunks of `data/` |
 | `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
 | `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_pipeline` |

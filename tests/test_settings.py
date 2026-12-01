@@ -1,0 +1,280 @@
+"""Tests of the settings module."""
+
+import os
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from rag_advanced.settings import (
+    Component,
+    Root,
+    Settings,
+    Table,
+    apply_parameters,
+    build_settings,
+    find_settings_file,
+    load_secrets,
+    load_settings,
+)
+
+SECRET = "SETTINGS_TEST_SECRET"
+
+
+@pytest.fixture
+def no_secret(monkeypatch):
+    # Set before deleting, so monkeypatch also removes the value load_dotenv sets.
+    monkeypatch.setenv(SECRET, "")
+    monkeypatch.delenv(SECRET)
+
+
+def settings_data() -> dict:
+    """Explicit, valid values for every key of settings.toml."""
+    return {
+        "ingest": {
+            "defaults": {"source": "data", "strategy": "fixed_size"},
+            "chunking": {
+                "fixed_size": {"tokenizer": "word", "chunk_size": 250, "chunk_overlap": 50},
+                "sentence_packing": {
+                    "tokenizer": "character",
+                    "chunk_size": 2048,
+                    "chunk_overlap": 0,
+                    "min_sentences_per_chunk": 1,
+                    "min_characters_per_sentence": 12,
+                    "approximate": False,
+                    "delim": [". ", "! ", "? ", "\n"],
+                    "include_delim": "prev",
+                },
+            },
+        },
+        "query": {
+            "defaults": {
+                "search": "vector",
+                "rewriting": False,
+                "planner_max_subjects": "all",
+                "retrieve_n": 10,
+                "top_k": 3,
+            },
+            "answering": {"instructions": "Answer only from the documents given to you."},
+        },
+        "evals": {
+            "defaults": {"questions": "evals/eval_questions.jsonl", "results": "evals/results"},
+        },
+        "subjects": {"names": ["pay_and_benefits", "time_off_and_leave"]},
+        "weaviate": {"host": "127.0.0.1", "http_port": 8080, "grpc_port": 50051, "collection": "NovaOpsChunk"},
+    }
+
+
+def first_table(data: dict) -> dict:
+    return next(value for value in data.values() if isinstance(value, dict))
+
+
+def test_real_settings_file_loads():
+    # A key that no model has, or a field that the file lacks, fails here.
+    settings = load_settings(Path(__file__).parent)
+    assert isinstance(settings, Settings)
+    assert settings.base_dir.is_absolute()
+
+
+def test_explicit_values_build(tmp_path):
+    assert build_settings(settings_data(), tmp_path).base_dir == tmp_path
+
+
+def test_settings_are_frozen(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="frozen"):
+        settings.base_dir = Path("elsewhere")
+
+
+def test_unknown_key_is_refused(tmp_path):
+    data = settings_data()
+    first_table(data)["unknown_key"] = 1
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        build_settings(data, tmp_path)
+
+
+def test_missing_key_is_refused(tmp_path):
+    data = settings_data()
+    table = first_table(data)
+    del table[next(iter(table))]
+    with pytest.raises(ValidationError, match="Field required"):
+        build_settings(data, tmp_path)
+
+
+def test_settings_file_is_found_upward(tmp_path):
+    (tmp_path / "settings.toml").write_text("")
+    start = tmp_path / "a" / "b"
+    start.mkdir(parents=True)
+    assert find_settings_file(start) == (tmp_path / "settings.toml").resolve()
+
+
+def test_missing_settings_file_is_an_error(tmp_path):
+    with pytest.raises(FileNotFoundError, match="settings.toml was not found"):
+        find_settings_file(tmp_path)
+
+
+def test_missing_secret_is_an_error(tmp_path, no_secret):
+    (tmp_path / ".env.example").write_text(f"{SECRET}=\n")
+    with pytest.raises(RuntimeError, match=SECRET):
+        load_secrets(tmp_path)
+
+
+def test_secret_is_read_from_env_file(tmp_path, no_secret):
+    (tmp_path / ".env.example").write_text(f"{SECRET}=\n")
+    (tmp_path / ".env").write_text(f"{SECRET}=from-file\n")
+    load_secrets(tmp_path)
+    assert os.environ[SECRET] == "from-file"
+
+
+def test_environment_wins_over_env_file(tmp_path, monkeypatch):
+    monkeypatch.setenv(SECRET, "from-environment")
+    (tmp_path / ".env.example").write_text(f"{SECRET}=\n")
+    (tmp_path / ".env").write_text(f"{SECRET}=from-file\n")
+    load_secrets(tmp_path)
+    assert os.environ[SECRET] == "from-environment"
+
+
+class _Fast(Table):
+    size: int
+
+
+class _Slow(Table):
+    size: int
+
+
+class _Modes(Table):
+    fast: _Fast
+    slow: _Slow
+
+
+class _ToolDefaults(Table):
+    mode: str
+    size: int  # also a key of the options
+
+
+class _Tool(Component):
+    option_groups = {"mode": "modes"}
+    defaults: _ToolDefaults
+    modes: _Modes
+
+
+class _Root(Root):
+    tool: _Tool
+
+
+class _PlainDefaults(Table):
+    mode: str
+
+
+class _PlainTool(Component):
+    option_groups = {"mode": "modes"}
+    defaults: _PlainDefaults
+    modes: _Modes
+
+
+class _PlainRoot(Root):
+    tool: _PlainTool
+
+
+MODES = {"fast": {"size": 2}, "slow": {"size": 3}}
+
+
+def test_parameter_name_in_two_places_is_refused():
+    data = {"base_dir": "/project", "tool": {"defaults": {"mode": "fast", "size": 1}, "modes": MODES}}
+    with pytest.raises(ValidationError, match="parameter names used in more than one place: size"):
+        _Root.model_validate(data)
+
+
+def test_same_key_in_options_of_one_group_is_one_parameter():
+    # Only the chosen option applies, so `size` in both options does not clash.
+    _PlainRoot.model_validate({"base_dir": "/project", "tool": {"defaults": {"mode": "fast"}, "modes": MODES}})
+
+
+# The project's own tests.
+
+
+def test_apply_parameters_sets_a_defaults_key(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "query", {"top_k": 5})
+    assert applied.query.defaults.top_k == 5
+
+
+def test_apply_parameters_chooses_another_option_with_its_key(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "ingest", {"strategy": "sentence_packing", "min_sentences_per_chunk": 2})
+    assert applied.ingest.defaults.strategy == "sentence_packing"
+    assert applied.ingest.chunking.sentence_packing.min_sentences_per_chunk == 2
+
+
+def test_apply_parameters_sets_a_shared_key(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "ingest", {"weaviate_http_port": 9090})
+    assert applied.weaviate.http_port == 9090
+
+
+def test_apply_parameters_keeps_a_parameter_not_given(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "query", {"top_k": 5})
+    assert applied.query.defaults.retrieve_n == 10
+    assert applied.weaviate.collection == "NovaOpsChunk"
+
+
+def test_apply_parameters_refuses_a_key_of_an_option_not_chosen(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        apply_parameters(settings, "ingest", {"min_sentences_per_chunk": 2})
+
+
+def test_apply_parameters_refuses_an_invalid_value(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError):
+        apply_parameters(settings, "query", {"top_k": "many"})
+
+
+def test_apply_parameters_leaves_the_original_settings_unchanged(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    apply_parameters(settings, "ingest", {"strategy": "sentence_packing", "weaviate_http_port": 9090})
+    assert settings.ingest.defaults.strategy == "fixed_size"
+    assert settings.weaviate.http_port == 8080
+
+
+def test_build_settings_refuses_an_option_key_naming_no_option(tmp_path):
+    data = settings_data()
+    data["ingest"]["defaults"]["strategy"] = "semantic"
+    with pytest.raises(ValidationError, match="not an option of chunking"):
+        build_settings(data, tmp_path)
+
+
+def test_build_settings_returns_a_relative_path_absolute_under_base_dir(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    assert settings.ingest.defaults.source == tmp_path / "data"
+    assert settings.evals.defaults.questions == tmp_path / "evals" / "eval_questions.jsonl"
+
+
+def test_build_settings_keeps_an_absolute_path(tmp_path):
+    data = settings_data()
+    data["evals"]["defaults"]["results"] = "/var/results"
+    settings = build_settings(data, tmp_path)
+    assert settings.evals.defaults.results == Path("/var/results")
+
+
+@pytest.mark.parametrize("value", ["all", 1, 9])
+def test_build_settings_accepts_planner_max_subjects(tmp_path, value):
+    data = settings_data()
+    data["query"]["defaults"]["planner_max_subjects"] = value
+    assert build_settings(data, tmp_path).query.defaults.planner_max_subjects == value
+
+
+@pytest.mark.parametrize("value", [0, -1, "some", 1.5])
+def test_build_settings_refuses_planner_max_subjects(tmp_path, value):
+    data = settings_data()
+    data["query"]["defaults"]["planner_max_subjects"] = value
+    with pytest.raises(ValidationError, match="planner_max_subjects"):
+        build_settings(data, tmp_path)
+
+
+def test_apply_parameters_returns_a_relative_path_parameter_under_the_current_folder(tmp_path, monkeypatch):
+    settings = build_settings(settings_data(), tmp_path / "project")
+    monkeypatch.chdir(tmp_path)
+    applied = apply_parameters(settings, "ingest", {"source": "other"})
+    assert applied.ingest.defaults.source == tmp_path / "other"

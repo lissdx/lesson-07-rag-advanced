@@ -15,6 +15,10 @@ dependencies = [
     "yapypl",
 ]
 
+[project.scripts]
+migrate = "rag_advanced.migrate.main:main"
+doctor = "rag_advanced.doctor.main:main"
+
 [build-system]
 requires = ["uv_build>=0.11.16,<0.12.0"]
 build-backend = "uv_build"
