@@ -1,0 +1,49 @@
+{
+  "decisions": [
+    {
+      "id": "recency-filter",
+      "title": "How does a question state recency, and what does the recency filter do?",
+      "options": [
+        "The planner's one call per search query also returns an 'updated on or after' date when the search query states a time bound; retrieval keeps the chunks with last_updated on or after it; no bound, no filter; it fails open like the subject filter",
+        "A run parameter updated_after in [query.defaults], a date or none by default; the question is not read for recency",
+        "Both: the run parameter when the request gives it, otherwise the planner's date"
+      ],
+      "recommended": "The planner's one call per search query also returns an 'updated on or after' date when the search query states a time bound; retrieval keeps the chunks with last_updated on or after it; no bound, no filter; it fails open like the subject filter",
+      "answer": "None of the options, Yuri's decision. The bounds come from the request, as in the lab (02-filtering/search.py: 'a cutoff the USER picks'): an optional field updated, an object with optional from and to (YYYY-MM-DD); request data in the message's metadata, not a run parameter. Retrieval filters every search of every search query by last_updated: from alone, on or after; to alone, on or before; both, between, ends included; without updated, no filter. A from later than to, a future date or an empty range is not refused: it finds no chunk and the answer says the documents do not answer. The planner returns no date. Period in the report: from <date>, to <date>, from <date> to <date>, or none, one range per request. Recorded in docs/HOMEWORK_BRIEF.md, Already decided; written into Requirements 1, 5, 6, 8, 11, 13, 14 and 15."
+    },
+    {
+      "id": "query-output",
+      "title": "What does uv run query print?",
+      "options": [
+        "One indented JSON object, the response built from the final message, shaped like an API response to the JSON request",
+        "A readable report, as ingest prints: the parameters, each search query with its subjects and candidates, the kept chunks, the answer and the citations"
+      ],
+      "recommended": "One indented JSON object, the response built from the final message, shaped like an API response to the JSON request",
+      "answer": "Option 2, Yuri's choice: a readable plain-text report, labelled field by field, sections Question, Access level (with groups), Period; Answer; Sources (cited sources with last_updated and the start of each kept chunk, in the reranker's order; unknown citations apart); How it was found (search queries with subjects or why none, candidates with ranks, reranker kept K of N, every repair). The Answer says plainly when the documents do not answer; the other sections still show. No JSON is printed; the eval reads the final message through its own collector. Standard library only. Written into Requirement 11."
+    },
+    {
+      "id": "model-answer-form",
+      "title": "Does a model answer of the rewriting or the reranking that breaks the form stop the query?",
+      "options": [
+        "Yes: the query reports the answer and exits with a non-zero code",
+        "No: the rewriting keeps one to rewriting_max_queries (a run parameter, 5 by default) non-empty search queries, or the original question; the reranking uses an enum of the candidate ids, drops repeats, keeps at most top_k, and falls back to the first top_k in retrieval order; the response says so; a failed API call still stops the query"
+      ],
+      "recommended": "Yes: the query reports the answer and exits with a non-zero code",
+      "answer": "Option 2, Yuri's change of Requirements 4 and 9."
+    },
+    {
+      "id": "requirements-approval",
+      "title": "Are the requirements approved?",
+      "options": [
+        "Approved as written",
+        "Approved with changes"
+      ],
+      "recommended": "Approved as written",
+      "answer": "Approved with one addition, Yuri's word: when retrieval searches again without the subject filter (Requirement 8.5), the final message records for that search query the planned subjects with which the search found no candidate and the number of candidates the search again found, a quality signal for the eval of stage 4; the report shows it under the search query ('subjects: <names> -> 0 candidates' / 'searched again without the subject filter -> <N> candidates'). Written into Requirements 8.5, 11.1.4 and 11.3.6."
+    }
+  ],
+  "blocking": "Yuri's word to start Phase 2 (Design).",
+  "context": {
+    "template": "The stage 2 spec (.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/) and the ingest application in src/rag_advanced/ingest/"
+  }
+}
