@@ -111,7 +111,8 @@ The build runs on `main` in this repository, without a worktree. Every path belo
   - The report of `src/CLAUDE.md`: what changed; one line per new module with its responsibility and consumers (the six handlers, the three strategy families with their factories, the messages, `ChunkRecord`, `replace_chunks` and `count_chunks`, `ingest/main.py`); the commands run in tasks 1 to 13 with what each showed; the checks not run (task 15, which needs Yuri's word); problems outside the task (the hints of a collection state without a single owner, design "Known behaviour"; the brief's "Structure" still naming chunking a splitter); open decisions.
   - _Requirements: all_
 
-- [ ] 15. Run the acceptance with OpenAI (on Yuri's word)
+- [x] 15. Run the acceptance with OpenAI (on Yuri's word)
+  - Passed, as Yuri reported: `uv run pytest -m integration` 2 passed; `uv run ingest` exit 0, 32 documents (15 `all`, 17 `manager`), each with one to three subjects and at least one chunk, `wrote 388 chunks of 32 documents to NovaOpsChunk`; `make doctor` `ready`; the second `uv run ingest`, run by Yuri, 388 chunks with the same count per document. The subjects of 11 documents differ between the two runs, the expected effect of tagging anew. The real reasoning tokens were not read, so "Cost of one run" stays an estimate.
   - The agent runs this task only when Yuri says so, each step at a time; each step spends money under the conditions of design "Cost of one run".
   - `uv run pytest -m integration`: the tagging and embedding tests pass. Cost: under USD 0.02.
   - `uv run ingest`: exit 0; the report lists 32 documents, the 15 of `handbook/` with `all` and the 17 of `manager_playbook/` with `manager`, each with one to three subjects and at least one chunk; the last line's count equals the sum of the documents' chunks. Cost: about USD 0.11 to 0.35, by the reasoning tokens.
