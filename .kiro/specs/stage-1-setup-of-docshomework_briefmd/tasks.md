@@ -7,13 +7,7 @@ The tasks build [`design.md`](design.md) in order; each task starts when the one
 - No commit, push or merge until Yuri asks.
 - A unit with tests gets its tests first: run them, see them fail for the missing code, then write the code until they pass.
 
-The build runs in a Worktrunk worktree on the branch `stage-1-setup`. Every path below is relative to the worktree's root.
-
-- [ ] 0. Prepare the worktree
-  - Precondition: Yuri has committed `requirements.md`, `design.md` and `tasks.md` of this spec on `main`, so the worktree holds them.
-  - From the repository, run `wt switch --create stage-1-setup --no-cd` and work in the path it prints.
-  - Check that `.kiro/specs/stage-1-setup-of-docshomework_briefmd/design.md` is there and that `git status --short` is clean.
-  - _Requirements: none (place of the work)_
+The build runs on `main` in this repository, without a worktree. Every path below is relative to the repository root.
 
 - [ ] 1. Build the settings module
   - Run the `settings-from-toml` skill, **Create**, on `settings.toml` as it is. It copies its template to `src/rag_advanced/settings.py` and `tests/test_settings.py`, writes a model for every table and key, and adds `pydantic` and `python-dotenv` with `uv add`.
@@ -70,7 +64,7 @@ The build runs in a Worktrunk worktree on the branch `stage-1-setup`. Every path
   - _Requirements: 9.1, 9.2_
 
 - [ ] 10. Check the stage on the real Weaviate
-  - Precondition: Yuri has created `.env` in the worktree from `.env.example`. The agent checks only that the file exists (`test -f .env`) and asks Yuri when it does not.
+  - Precondition: `.env` is in place, a link Yuri set up. The agent checks only that it points to a file (`test -f .env`) and asks Yuri when it does not.
   - Run `uv run pytest` with Weaviate stopped: it passes.
   - Run `make setup`: `migrate` reports `created collection NovaOpsChunk` (or that it matches), and the doctor ends with `ready`, exit 0. When `migrate` reports `differing`, stop and report it to Yuri; never run `migrate --recreate`.
   - Run `make setup` again: `migrate` reports that the collection matches and nothing is done, and the doctor ends with `ready`.
@@ -83,6 +77,6 @@ The build runs in a Worktrunk worktree on the branch `stage-1-setup`. Every path
   - _Requirements: all_
 
 - [ ] 12. Check a fresh clone (Yuri)
-  - After Yuri commits the branch: clone it into a new folder, copy `.env` there, and run `make setup` from its root; it ends with the doctor's `ready` and exit 0.
+  - After Yuri commits the work on `main`: clone the repository into a new folder, copy `.env` there, and run `make setup` from its root; it ends with the doctor's `ready` and exit 0.
   - The agent does not run this task: it needs a commit and a copy of `.env`, which only Yuri makes.
   - _Requirements: 7.1_
