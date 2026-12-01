@@ -1,0 +1,43 @@
+# Project map
+
+Where everything in this project lives and what each place is for. This map is the only description of the project structure; other documents link here. Update it in the same change that adds, moves or removes a place. A place is listed only when it exists or is decided.
+
+```text
+lesson-07-rag-advanced/
+├── README.md
+├── CLAUDE.md
+├── pyproject.toml
+├── uv.lock
+├── .python-version
+├── .gitignore
+├── .env.example
+├── data/
+│   ├── handbook/
+│   ├── manager_playbook/
+│   └── eval_questions.jsonl
+├── docs/
+│   └── PROJECT_MAP.md
+├── src/
+│   ├── CLAUDE.md
+│   └── rag_advanced/
+│       ├── __init__.py
+│       └── py.typed
+└── tests/
+    └── CLAUDE.md
+```
+
+| Path | Holds | Purpose |
+| --- | --- | --- |
+| `README.md` | What the project is, the four exercises, where the data comes from and the development commands | Entry point for a person or an agent |
+| `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
+| `pyproject.toml` | The Python package, its dependencies and the pytest settings | Install and run everything with `uv` |
+| `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
+| `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
+| `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
+| `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
+| `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
+| `data/eval_questions.jsonl` | The question set of the course lab | Grows into the labelled test set of exercise 2 |
+| `docs/PROJECT_MAP.md` | This map | Where everything lives |
+| `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
+| `src/rag_advanced/` | The pipeline package | The code of the four exercises |
+| `tests/` | The tests; no `__init__.py` | Run them with `uv run pytest` |

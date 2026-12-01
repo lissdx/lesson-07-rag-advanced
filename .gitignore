@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+
+# Secrets and local environment
+.env
+.env.*
+.env_*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info
+.pytest_cache/
+.ruff_cache/
+
+# Local vector stores: ingest builds them again
+store/
