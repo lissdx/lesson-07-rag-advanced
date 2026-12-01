@@ -16,7 +16,8 @@ lesson-07-rag-advanced/
 │       └── compose.yaml
 ├── data/
 │   ├── handbook/
-│   ├── manager_playbook/
+│   └── manager_playbook/
+├── evals/
 │   └── eval_questions.jsonl
 ├── docs/
 │   └── PROJECT_MAP.md
@@ -39,7 +40,7 @@ lesson-07-rag-advanced/
 | `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
-| `data/eval_questions.jsonl` | The question set of the course lab | Grows into the labelled test set of exercise 2 |
+| `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category | What the eval of exercise 2 runs |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
 | `src/rag_advanced/` | The pipeline package | The code of the four exercises |
