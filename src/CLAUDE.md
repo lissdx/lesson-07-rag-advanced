@@ -17,9 +17,6 @@ in the root `CLAUDE.md`, "Names".
 
 ## Implementation Agent Rules
 
-Copied from the Lesson 06 homework's `src/CLAUDE.md` on 2026-12-01; from
-then on this copy is the project's own.
-
 Apply these rules within the authorized task. Settled task/design decisions need no new approval. When a new decision is required, pause only the affected change, explain the constraint and viable options, and ask. Continue independent, authorized work.
 
 ### Rules

@@ -43,9 +43,9 @@ include_delim = "prev"             # delimiter stays with the previous sentence 
 # Defaults of query command-line parameters; a key is named like its
 # parameter (top_k -> --top-k). retrieve_n and top_k start from the lab's values.
 [query.defaults]
-role = "employee"    # who asks: employee or manager; the access filter follows it (--role)
 search = "vector"    # vector, or hybrid with BM25 (exercise 3) (--search)
 rewriting = false    # rewrite the question before retrieval (exercise 4) (--rewriting)
+planner_max_subjects = "all"   # subjects the planner may pick: "all", or a number to narrow (--planner-max-subjects)
 retrieve_n = 10      # candidates retrieved for the reranker (--retrieve-n)
 top_k = 3            # chunks the reranker keeps for the answer (--top-k)
 

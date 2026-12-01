@@ -61,7 +61,7 @@ Decided but not yet created: `Makefile`, `settings.py`, `db/`, everything under 
 | --- | --- | --- |
 | `README.md` | What the project is, the four exercises, where the data comes from and the development commands | Entry point for a person or an agent |
 | `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
-| `Makefile` | The developer's commands, `make setup` and `make doctor`; each is one call of a command of the application | Prepare the database and check that it is ready, before ingest |
+| `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down` | Prepare the project and check that it is ready, before ingest |
 | `pyproject.toml` | The Python package, its dependencies and the pytest settings | Install and run everything with `uv` |
 | `settings.toml` | The non-secret settings of ingest, query and the eval, and the shared subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
@@ -79,9 +79,9 @@ Decided but not yet created: `Makefile`, `settings.py`, `db/`, everything under 
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
 | `src/rag_advanced/` | The application package: the settings, the database and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
-| `src/rag_advanced/db/` | The one Weaviate client, opened with the connection from the settings; the definition of the collection, its properties and what each holds, and its creation | The one place that knows the database; ingest, query, the setup and the doctor take it from here |
+| `src/rag_advanced/db/` | The one Weaviate client, opened with the connection from the settings, and the operations on the database built on it; the definition of the collection, its properties and what each holds, and its creation | The one place that knows the database; ingest, query, the setup and the doctor take it from here |
 | `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest` | Fills the Weaviate collection with the chunks of `data/` |
 | `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
-| `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, and `create_query_pipeline` | Answers a question for a role; `evals/` builds its pipeline with `create_query_pipeline` |
+| `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_pipeline` |
 | `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/` | A new step is a new handler in the folder of its role |
 | `tests/` | The tests; their folders mirror `src/rag_advanced/`; no `__init__.py` | Run them with `uv run pytest` |
