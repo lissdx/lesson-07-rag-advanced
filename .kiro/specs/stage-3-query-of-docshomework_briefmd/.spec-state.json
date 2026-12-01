@@ -125,7 +125,7 @@
       "answer": "On main in this repository, without a worktree, as stages 1 and 2; Yuri's choice. tasks.md already says so."
     }
   ],
-  "blocking": "Tasks 1 to 15 are done; task 16, the acceptance with OpenAI, waits for Yuri's word, and the run of uv run pytest with Weaviate stopped (task 14) is left to Yuri because docker is refused in the agent's sandbox.",
+  "blocking": null,
   "context": {
     "template": "The stage 2 spec (.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/) and the ingest application in src/rag_advanced/ingest/"
   }

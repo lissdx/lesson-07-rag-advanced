@@ -264,7 +264,8 @@ The build runs on `main` in this repository, without a worktree, as stages 1 and
   - Open decisions.
   - _Requirements: all_
 
-- [ ] 16. Run the acceptance with OpenAI (on Yuri's word)
+- [x] 16. Run the acceptance with OpenAI (on Yuri's word)
+  - Passed, run by Athena on Yuri's word: `uv run pytest -m integration tests/query` 5 passed; the four requests each exit 0, and each report shows the access level with its groups, the planned subjects, the candidates, the kept chunks under `Reranker:` and the cited answer. `L6_PROMO`, vector and hybrid: every candidate and kept chunk under `handbook/`; `handbook/making-a-career.md` kept and cited. `REWRITE_SIDE_JOB_LAPTOP`: two search queries; `handbook/moonlighting.md` and `handbook/managing-work-devices.md` both kept and cited. `PROMO_REPORT_MANAGER`: `manager_playbook/promotion.md` is not among the candidates, so neither kept nor cited (issue #1, for stage 4). Before them, task 14's run with Weaviate stopped: `uv run pytest` 317 passed; `uv run pytest -m weaviate` 17 passed; `make doctor` `ready`. The real reasoning tokens were not read, so "Cost of one request" stays an estimate.
   - The agent runs this task only when Yuri says so, each step at a time; each step spends money under the conditions of design "Cost of one request".
   - **Integration tests:** `uv run pytest -m integration tests/query`. The five query strategy tests pass. Cost: under USD 0.01. The ingest `integration` tests are left out, because they cost under USD 0.02 more and were run in stage 2.
   - **The two requests of the first acceptance point.** Each exits with 0 and its report shows the access level with its groups, the planned subjects, the candidates, the kept chunks under `Reranker:`, and the answer with its citations. Cost: about USD 0.002 to 0.005 each.
