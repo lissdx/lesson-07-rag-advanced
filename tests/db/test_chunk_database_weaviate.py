@@ -9,6 +9,7 @@ because only the db module imports weaviate-client.
 """
 
 import json
+import math
 import urllib.request
 from collections.abc import Iterator
 from datetime import date
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from rag_advanced.db.chunk_database import ChunkDatabase, ChunksRefusedError
+from rag_advanced.db.chunk_database import ChunkDatabase, ChunkFilter, ChunksRefusedError, RecencyRange
 from rag_advanced.db.collection_definition import Audience, ChunkRecord, CollectionStateKind
 from rag_advanced.settings import Weaviate, load_settings
 
@@ -145,3 +146,130 @@ def test_chunk_database_replace_chunks_raises_chunks_refused_error_for_a_vector_
     with pytest.raises(ChunksRefusedError, match="refused 1 of 3 chunks") as caught:
         test_database.replace_chunks(chunks)
     assert caught.value.refused_count == 1
+
+
+# --- Searches (stage 3) ----------------------------------------------------------
+# Under cosine distance every vector of one constant value points the same way, so
+# the search chunks get vectors at an angle in the plane of the first two elements:
+# the smaller the angle to the query vector, the nearer the chunk.
+
+
+def direction_vector(degrees: float, size: int = VECTOR_SIZE) -> tuple[float, ...]:
+    angle = math.radians(degrees)
+    return (math.cos(angle), math.sin(angle)) + (0.0,) * (size - 2)
+
+
+def search_record(source: str, text: str, degrees: float, last_updated: date, subjects: tuple[str, ...]) -> ChunkRecord:
+    corpus = source.split("/")[0]
+    audience = Audience.MANAGER if corpus == "manager_playbook" else Audience.ALL
+    return ChunkRecord(
+        text=text,
+        source=source,
+        corpus=corpus,
+        audience=audience,
+        last_updated=last_updated,
+        subjects=subjects,
+        vector=direction_vector(degrees),
+    )
+
+
+SEARCH_CHUNKS = (
+    search_record(
+        "manager_playbook/promotion.md",
+        "Promotion cycles run twice per year.",
+        0,
+        date(2024, 8, 5),
+        ("careers_titles_and_promotions", "performance_and_feedback"),
+    ),
+    search_record(
+        "handbook/titles-for-ops.md",
+        "An O4 makes sure the decision exists after the meeting.",
+        30,
+        date(2026, 2, 1),
+        ("careers_titles_and_promotions",),
+    ),
+    search_record("handbook/severance.md", "Severance depends on tenure.", 60, date(2024, 1, 29), ("severance_and_termination",)),
+    search_record(
+        "handbook/benefits-and-perks.md",
+        "Benefits start on the first day.",
+        80,
+        date(2025, 3, 7),
+        ("pay_and_benefits", "time_off_and_leave"),
+    ),
+)
+QUERY_VECTOR = direction_vector(0)
+BOTH_GROUPS = (Audience.ALL, Audience.MANAGER)
+
+
+def every_group_filter(**changes) -> ChunkFilter:
+    return ChunkFilter(**{"groups": BOTH_GROUPS, "subjects": (), "recency_range": None, **changes})
+
+
+@pytest.fixture
+def search_database(test_database) -> ChunkDatabase:
+    test_database.replace_chunks(SEARCH_CHUNKS)
+    return test_database
+
+
+def sources_of(found_chunks) -> list[str]:
+    return [chunk.source for chunk in found_chunks]
+
+
+def test_chunk_database_search_by_vector_returns_the_nearest_chunk_first(search_database):
+    found = search_database.search_by_vector(QUERY_VECTOR, every_group_filter(), limit=10)
+    assert sources_of(found) == [chunk.source for chunk in SEARCH_CHUNKS]
+    assert [chunk.rank for chunk in found] == [1, 2, 3, 4]
+    first = found[0]
+    assert first.chunk_id
+    assert (first.text, first.corpus, first.audience) == (SEARCH_CHUNKS[0].text, "manager_playbook", Audience.MANAGER)
+    assert (first.last_updated, first.subjects) == (date(2024, 8, 5), SEARCH_CHUNKS[0].subjects)
+
+
+def test_chunk_database_search_by_vector_with_the_group_all_finds_no_manager_chunk_even_the_nearest(search_database):
+    found = search_database.search_by_vector(QUERY_VECTOR, every_group_filter(groups=(Audience.ALL,)), limit=10)
+    assert sources_of(found) == ["handbook/titles-for-ops.md", "handbook/severance.md", "handbook/benefits-and-perks.md"]
+    assert {chunk.audience for chunk in found} == {Audience.ALL}
+
+
+def test_chunk_database_search_by_vector_with_both_groups_finds_both(search_database):
+    found = search_database.search_by_vector(QUERY_VECTOR, every_group_filter(), limit=10)
+    assert {chunk.audience for chunk in found} == {Audience.ALL, Audience.MANAGER}
+
+
+def test_chunk_database_search_by_vector_with_no_group_finds_none(search_database):
+    assert search_database.search_by_vector(QUERY_VECTOR, every_group_filter(groups=()), limit=10) == []
+
+
+def test_chunk_database_search_by_vector_finds_the_chunks_that_hold_any_of_the_subjects(search_database):
+    chunk_filter = every_group_filter(subjects=("severance_and_termination", "pay_and_benefits"))
+    found = search_database.search_by_vector(QUERY_VECTOR, chunk_filter, limit=10)
+    assert sources_of(found) == ["handbook/severance.md", "handbook/benefits-and-perks.md"]
+
+
+@pytest.mark.parametrize(
+    ("recency_range", "sources"),
+    [
+        (RecencyRange(date(2025, 1, 1), None), ["handbook/titles-for-ops.md", "handbook/benefits-and-perks.md"]),
+        (RecencyRange(None, date(2024, 8, 5)), ["manager_playbook/promotion.md", "handbook/severance.md"]),
+        (
+            RecencyRange(date(2024, 1, 29), date(2025, 3, 7)),
+            ["manager_playbook/promotion.md", "handbook/severance.md", "handbook/benefits-and-perks.md"],
+        ),
+        (RecencyRange(date(2025, 1, 1), date(2024, 1, 1)), []),
+    ],
+    ids=["from-alone", "to-alone-end-included", "both-ends-included", "from-later-than-to"],
+)
+def test_chunk_database_search_by_vector_finds_the_chunks_in_the_recency_range(search_database, recency_range, sources):
+    found = search_database.search_by_vector(QUERY_VECTOR, every_group_filter(recency_range=recency_range), limit=10)
+    assert sources_of(found) == sources
+
+
+def test_chunk_database_search_by_keywords_finds_a_chunk_by_an_exact_term(search_database):
+    found = search_database.search_by_keywords("O4", every_group_filter(), limit=10)
+    assert sources_of(found)[:1] == ["handbook/titles-for-ops.md"]
+    assert found[0].rank == 1
+
+
+def test_chunk_database_search_by_keywords_carries_the_access_filter(search_database):
+    found = search_database.search_by_keywords("Promotion", every_group_filter(groups=(Audience.ALL,)), limit=10)
+    assert "manager_playbook/promotion.md" not in sources_of(found)

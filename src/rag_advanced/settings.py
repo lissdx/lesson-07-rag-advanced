@@ -123,17 +123,41 @@ class Ingest(Component):
 class QueryDefaults(Table):
     search: Literal["vector", "hybrid"]
     rewriting: bool
+    rewriting_max_queries: PositiveInt  # by hand: a count of 1 or more
     planner_max_subjects: Literal["all"] | PositiveInt
-    retrieve_n: int
-    top_k: int
+    retrieve_n: PositiveInt  # by hand: a count of 1 or more
+    top_k: PositiveInt  # by hand: a count of 1 or more
+
+
+class QueryRewriting(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
+
+
+class QueryPlanning(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
+
+
+class QueryReranking(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
 
 
 class QueryAnswering(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
     instructions: str
 
 
 class Query(Component):
     defaults: QueryDefaults
+    rewriting: QueryRewriting
+    planning: QueryPlanning
+    reranking: QueryReranking
     answering: QueryAnswering
 
 
@@ -144,6 +168,11 @@ class EvalsDefaults(Table):
 
 class Evals(Component):
     defaults: EvalsDefaults
+
+
+class Access(Table):
+    employee: tuple[str, ...]
+    manager: tuple[str, ...]
 
 
 class Embedding(Table):
@@ -167,6 +196,7 @@ class Settings(Root):
     ingest: Ingest
     query: Query
     evals: Evals
+    access: Access
     embedding: Embedding
     subjects: Subjects
     weaviate: Weaviate

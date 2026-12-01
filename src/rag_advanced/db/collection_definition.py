@@ -106,6 +106,20 @@ class ChunkRecord:
     vector: tuple[float, ...]
 
 
+@dataclass(frozen=True)
+class FoundChunk:
+    """A chunk as a search found it: its id, its rank, and the properties of the definition, in its order."""
+
+    chunk_id: str  # Weaviate's UUID of the object, as text
+    rank: int  # 1 for the first chunk of a result
+    text: str
+    source: str  # "<corpus>/<file>"
+    corpus: str
+    audience: Audience
+    last_updated: date
+    subjects: tuple[str, ...]
+
+
 def compare_collection(collection_name: str, found: CollectionDefinition | None) -> CollectionState:
     """Return the state of a collection: `found` is what Weaviate holds, None when it has no such collection."""
     if found is None:

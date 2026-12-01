@@ -11,6 +11,7 @@ from rag_advanced.db.collection_definition import (
     CollectionDefinition,
     CollectionState,
     CollectionStateKind,
+    FoundChunk,
     PropertyDefinition,
     VectorDefinition,
     compare_collection,
@@ -69,6 +70,13 @@ def test_chunk_record_holds_the_property_names_of_the_definition_and_the_vector(
     # added to the definition without the record, or the other way round, fails here.
     names = [field.name for field in fields(ChunkRecord)]
     assert names == [*(prop.name for prop in CHUNK_COLLECTION_DEFINITION.properties), "vector"]
+
+
+def test_found_chunk_holds_its_id_its_rank_and_the_property_names_of_the_definition():
+    # A search builds FoundChunk from the properties by name, so a property added
+    # to the definition without FoundChunk, or the other way round, fails here.
+    names = [field.name for field in fields(FoundChunk)]
+    assert names == ["chunk_id", "rank", *(prop.name for prop in CHUNK_COLLECTION_DEFINITION.properties)]
 
 
 def test_audience_holds_all_and_manager():

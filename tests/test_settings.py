@@ -56,15 +56,36 @@ def settings_data() -> dict:
             "defaults": {
                 "search": "vector",
                 "rewriting": False,
+                "rewriting_max_queries": 5,
                 "planner_max_subjects": "all",
                 "retrieve_n": 10,
                 "top_k": 3,
             },
-            "answering": {"instructions": "Answer only from the documents given to you."},
+            "rewriting": {
+                "model": "gpt-6-luna",
+                "reasoning_effort": "low",
+                "instructions": "Return no more search queries than you are told.",
+            },
+            "planning": {
+                "model": "gpt-6-luna",
+                "reasoning_effort": "low",
+                "instructions": "Pick only names from the list you are given.",
+            },
+            "reranking": {
+                "model": "gpt-6-luna",
+                "reasoning_effort": "medium",
+                "instructions": "Use only ids from the list you are given.",
+            },
+            "answering": {
+                "model": "gpt-6-luna",
+                "reasoning_effort": "medium",
+                "instructions": "Answer only from the documents given to you.",
+            },
         },
         "evals": {
             "defaults": {"questions": "evals/eval_questions.jsonl", "results": "evals/results"},
         },
+        "access": {"employee": ["all"], "manager": ["all", "manager"]},
         "embedding": {"model": "text-embedding-3-large"},
         "subjects": {"names": ["pay_and_benefits", "time_off_and_leave"]},
         "weaviate": {"host": "127.0.0.1", "http_port": 8080, "grpc_port": 50051, "collection": "NovaOpsChunk"},
@@ -292,6 +313,19 @@ def test_build_settings_refuses_reasoning_effort(tmp_path, value):
     data["ingest"]["tagging"]["reasoning_effort"] = value
     with pytest.raises(ValidationError, match="reasoning_effort"):
         build_settings(data, tmp_path)
+
+
+@pytest.mark.parametrize("name", ["rewriting_max_queries", "retrieve_n", "top_k"])
+def test_apply_parameters_refuses_a_query_count_below_one(tmp_path, name):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match=name):
+        apply_parameters(settings, "query", {name: 0})
+
+
+def test_real_settings_file_has_the_access_groups():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.access.employee == ("all",)
+    assert settings.access.manager == ("all", "manager")
 
 
 def test_apply_parameters_sets_the_shared_embedding_model(tmp_path):

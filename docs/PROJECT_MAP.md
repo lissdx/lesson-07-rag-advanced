@@ -71,18 +71,43 @@ lesson-07-rag-advanced/
 │           ├── main.py
 │           └── query_pipeline/
 │               ├── feeder/
+│               │   └── question_feeder_handler.py
 │               ├── processors/
+│               │   ├── rewriting/
+│               │   │   ├── query_rewriting_processor_handler.py
+│               │   │   └── strategy/
+│               │   ├── planning/
+│               │   │   ├── subject_planning_processor_handler.py
+│               │   │   └── strategy/
+│               │   ├── query_embedding/
+│               │   │   ├── query_embedding_processor_handler.py
+│               │   │   └── strategy/
+│               │   ├── retrieval/
+│               │   │   ├── retrieval_processor_handler.py
+│               │   │   └── strategy/
+│               │   ├── reranking/
+│               │   │   ├── reranking_processor_handler.py
+│               │   │   └── strategy/
+│               │   ├── answering/
+│               │   │   ├── answering_processor_handler.py
+│               │   │   └── strategy/
+│               │   └── citation/
+│               │       └── citation_processor_handler.py
 │               ├── collector/
-│               └── shared/messages/
+│               │   └── cited_answer_collector_handler.py
+│               └── shared/
+│                   ├── query_request.py
+│                   └── messages/
 └── tests/
     ├── CLAUDE.md
     ├── db/
     ├── migrate/
     ├── doctor/
-    └── ingest/
+    ├── ingest/
+    └── query/
 ```
 
-Decided but not yet created: everything under `query/`, and the eval code and results in `evals/`.
+Decided but not yet created: the eval code and results in `evals/`.
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
@@ -90,7 +115,7 @@ Decided but not yet created: everything under `query/`, and the eval code and re
 | `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
 | `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down` | Prepare the project and check that it is ready, before ingest |
 | `pyproject.toml` | The Python package, its dependencies and the pytest settings | Install and run everything with `uv` |
-| `settings.toml` | The non-secret settings of ingest, query and the eval, and the shared embedding model, subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
+| `settings.toml` | The non-secret settings of ingest, query and the eval, and the shared access groups, embedding model, subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
 | `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
@@ -113,6 +138,6 @@ Decided but not yet created: everything under `query/`, and the eval code and re
 | `src/rag_advanced/doctor/` | The doctor; `main.py` holds its entry point, the command `doctor`: it checks the settings, the secrets, Weaviate over REST and gRPC, and the state of the collection, and says what to run | Run by `make doctor` and at the end of `make setup`; changes nothing |
 | `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest` | Fills the Weaviate collection with the chunks of `data/` |
 | `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
-| `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_pipeline` |
-| `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/` | A new step is a new handler in the folder of its role |
+| `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, which prints a report, and `create_query_strategies` and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_strategies` and `create_query_pipeline` |
+| `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/`; the message of a request never splits, so there is no `splitters/`. `shared/query_request.py` checks a request and creates its first message, for the command and the eval | A new step is a new handler in the folder of its role |
 | `tests/` | The tests; their folders mirror `src/rag_advanced/`; no `__init__.py`. Tests marked `integration` call OpenAI; tests marked `weaviate` need the local Weaviate and work on a collection of their own, `Test` + the collection of `settings.toml` | Run them with `uv run pytest`, which leaves out both markers |

@@ -8,7 +8,7 @@ values of the project.
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime
 from enum import Enum
 from typing import Any, Self
@@ -27,9 +27,11 @@ from weaviate.outputs.config import CollectionConfig
 
 from rag_advanced.db.collection_definition import (
     CHUNK_COLLECTION_DEFINITION,
+    Audience,
     ChunkRecord,
     CollectionDefinition,
     CollectionState,
+    FoundChunk,
     PropertyDefinition,
     VectorDefinition,
     compare_collection,
@@ -40,6 +42,25 @@ from rag_advanced.settings import Weaviate
 _EVERY_CHUNK = Filter.by_property("source").like("*")
 # The one vector of the definition, under which a chunk's vector is written.
 _VECTOR_NAME = CHUNK_COLLECTION_DEFINITION.vectors[0].name
+# The properties BM25 scores: the searchable ones of the definition (the chunk text).
+_KEYWORD_PROPERTIES = [prop.name for prop in CHUNK_COLLECTION_DEFINITION.properties if prop.searchable]
+
+
+@dataclass(frozen=True)
+class RecencyRange:
+    """Bounds on last_updated, both ends included; None leaves that end open."""
+
+    date_from: date | None
+    date_to: date | None
+
+
+@dataclass(frozen=True)
+class ChunkFilter:
+    """What a search may find: the groups (required), the subjects and the recency range."""
+
+    groups: tuple[Audience, ...]  # audience is one of them; empty finds nothing
+    subjects: tuple[str, ...]  # subjects hold one of them; empty: no subject filter
+    recency_range: RecencyRange | None  # None: no recency filter
 
 
 class DatabaseUnavailableError(Exception):
@@ -147,6 +168,36 @@ class ChunkDatabase:
             collection = client.collections.use(self._weaviate_settings.collection)
             return collection.aggregate.over_all(total_count=True).total_count or 0
 
+    def search_by_vector(self, vector: Sequence[float], chunk_filter: ChunkFilter, limit: int) -> list[FoundChunk]:
+        """Return up to `limit` chunks that `chunk_filter` lets through, the nearest to `vector` first."""
+        if not chunk_filter.groups:
+            return []  # no group may read anything: the access filter fails closed
+        client = self._opened_client()
+        with self._search_errors():
+            collection = client.collections.use(self._weaviate_settings.collection)
+            result = collection.query.near_vector(
+                near_vector=list(vector),
+                target_vector=_VECTOR_NAME,
+                limit=limit,
+                filters=_where(chunk_filter),
+            )
+        return _found_chunks_of(result.objects)
+
+    def search_by_keywords(self, text: str, chunk_filter: ChunkFilter, limit: int) -> list[FoundChunk]:
+        """Return up to `limit` chunks that `chunk_filter` lets through, the best BM25 match of `text` first."""
+        if not chunk_filter.groups:
+            return []  # no group may read anything: the access filter fails closed
+        client = self._opened_client()
+        with self._search_errors():
+            collection = client.collections.use(self._weaviate_settings.collection)
+            result = collection.query.bm25(
+                query=text,
+                query_properties=_KEYWORD_PROPERTIES,
+                limit=limit,
+                filters=_where(chunk_filter),
+            )
+        return _found_chunks_of(result.objects)
+
     def _opened_client(self) -> weaviate.WeaviateClient:
         if self._client is None:
             raise RuntimeError("ChunkDatabase is used outside its with block")
@@ -160,6 +211,16 @@ class ChunkDatabase:
         except WeaviateConnectionError as error:
             settings = self._weaviate_settings
             raise DatabaseUnavailableError("REST", settings.host, settings.http_port, error.message) from error
+
+    @contextmanager
+    def _search_errors(self) -> Iterator[None]:
+        """Turn a lost connection during a search, which runs over gRPC, into DatabaseUnavailableError."""
+        settings = self._weaviate_settings
+        try:
+            with self._rest_errors():
+                yield
+        except WeaviateGRPCUnavailableError as error:
+            raise DatabaseUnavailableError("gRPC", settings.host, settings.grpc_port, error.message) from error
 
 
 def _property_of(definition: PropertyDefinition) -> Property:
@@ -190,6 +251,40 @@ def _property_value(value: object) -> Any:
     if isinstance(value, tuple):
         return list(value)
     return value
+
+
+def _where(chunk_filter: ChunkFilter):
+    """The Weaviate filter of a search: the access filter always, the subject and recency filters when given."""
+    conditions = [Filter.by_property("audience").contains_any([group.value for group in chunk_filter.groups])]
+    if chunk_filter.subjects:
+        conditions.append(Filter.by_property("subjects").contains_any(list(chunk_filter.subjects)))
+    recency_range = chunk_filter.recency_range
+    if recency_range is not None and recency_range.date_from is not None:
+        # The bounds take the form ingest writes a date in, midnight UTC, so both ends are included.
+        conditions.append(Filter.by_property("last_updated").greater_or_equal(_property_value(recency_range.date_from)))
+    if recency_range is not None and recency_range.date_to is not None:
+        conditions.append(Filter.by_property("last_updated").less_or_equal(_property_value(recency_range.date_to)))
+    return Filter.all_of(conditions)
+
+
+def _found_chunks_of(objects: Sequence[Any]) -> list[FoundChunk]:
+    """The objects of a search result as FoundChunk values, ranked from 1 in the result's order."""
+    found = []
+    for rank, item in enumerate(objects, start=1):
+        properties = item.properties
+        found.append(
+            FoundChunk(
+                chunk_id=str(item.uuid),
+                rank=rank,
+                text=properties["text"],
+                source=properties["source"],
+                corpus=properties["corpus"],
+                audience=Audience(properties["audience"]),
+                last_updated=properties["last_updated"].date(),
+                subjects=tuple(properties["subjects"] or ()),
+            )
+        )
+    return found
 
 
 def _vector_config_of(definition: VectorDefinition):

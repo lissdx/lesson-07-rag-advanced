@@ -46,6 +46,8 @@ Run the commands from the repository root.
 | Set up the environment | `uv sync` |
 | Fill the collection from `data/`: tag, chunk and embed every document, then replace all chunks of the collection; calls OpenAI (cost below) | `uv run ingest` |
 | Ingest with the other chunking strategy, or other values of its keys; `uv run ingest --help` lists the parameters | `uv run ingest --strategy sentence_packing`, `uv run ingest --chunk-size 300` |
+| Answer one question for an access level and print a report: the answer with its citations, the sources, and how they were found; calls OpenAI (cost below) | `uv run query '{"question": "How do promotions work?", "access_level": "employee"}'` |
+| Query in a period of `last_updated`, with other run parameters | `uv run query '{"question": "How do I get one of my reports promoted?", "access_level": "manager", "updated": {"from": "2025-01-01"}, "parameters": {"search": "hybrid", "rewriting": true}}'` |
 | Run the tests | `uv run pytest` |
 | Run the tests against the local Weaviate, on a collection of their own; no model call | `uv run pytest -m weaviate` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
@@ -53,6 +55,17 @@ Run the commands from the repository root.
 `uv run ingest` takes `--source`, `--strategy` and the keys of the chosen strategy's table in `settings.toml`; a parameter left out keeps its value from `settings.toml`. It runs only when the doctor's `collection` check would pass, and it changes the collection only after every document has been tagged, chunked and embedded.
 
 One run of `uv run ingest` costs about USD 0.11 to 0.35. It makes one `gpt-6-luna` call per document at `reasoning_effort = "xhigh"`, whose reasoning tokens are paid as output, and one `text-embedding-3-large` call per chunk. The range assumes 32 documents of 78,324 words, 1.3 tokens per word, 5,000 to 20,000 reasoning tokens per document, the default `fixed_size` chunking, and the prices of `settings.toml`, checked on 2026-12-01; the real reasoning tokens show in OpenAI's usage after the first run. The calculation is in "Cost of one run" of [`.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/design.md`](.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/design.md).
+
+`uv run query` takes one argument, the request, a JSON object:
+
+- `question` and `access_level` (`employee` or `manager`, the keys of `[access]` in `settings.toml`) are required; a request without them, or with another access level, is refused with `access denied`;
+- `id` names the request; left out, the query creates one;
+- `updated` limits the search to the documents whose `last_updated` lies in a period: `{"from": "YYYY-MM-DD"}`, `{"to": "YYYY-MM-DD"}` or both, both ends included;
+- `parameters` sets run parameters, the keys of `[query.defaults]`: `search` (`vector` or `hybrid`), `rewriting` (`true` or `false`), `rewriting_max_queries`, `planner_max_subjects` (`"all"` or a number), `retrieve_n` and `top_k`. A parameter left out keeps its value from `settings.toml`; any other name is refused with `invalid request`.
+
+It runs only when the doctor's `collection` check would pass and the collection holds chunks.
+
+One request costs about USD 0.002 to 0.005 at the defaults, and about USD 0.004 to 0.009 with the rewriting into five search queries and hybrid search. It makes `gpt-6-luna` calls: the rewriting when it is on and the planning of each search query at `reasoning_effort = "low"`, the reranking and the answer at `"medium"`, whose reasoning tokens are paid as output; and one `text-embedding-3-large` call per search query. The range assumes chunks of about 250 words at 1.3 tokens per word, 200 to 1,000 reasoning tokens per `"low"` call and 1,000 to 4,000 per `"medium"` call, and the prices of `settings.toml`, checked on 2026-12-01. The calculation is in "Cost of one request" of [`.kiro/specs/stage-3-query-of-docshomework_briefmd/design.md`](.kiro/specs/stage-3-query-of-docshomework_briefmd/design.md).
 
 The settings module is built from `settings.toml` by the `settings-from-toml` skill in [`.agents/skills/settings-from-toml/`](.agents/skills/settings-from-toml/), linked for Claude Code from `.claude/skills/`.
 

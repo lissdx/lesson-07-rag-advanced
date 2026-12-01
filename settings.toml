@@ -8,7 +8,7 @@
 # Each table maps to a model of the settings module, built by the
 # settings-from-toml skill; changing a key changes that model in the same edit.
 #
-# Not here yet, added when chosen: the OpenAI models of the other LLM roles,
+# Not here yet, added when chosen: the OpenAI models of the eval's judges,
 # with their prices.
 
 # --- Ingest ------------------------------------------------------------------
@@ -51,17 +51,54 @@ Pick fewer when fewer fit. \
 Use only names from the list, each name once."""
 
 # --- Query -------------------------------------------------------------------
-# Defaults of query command-line parameters; a key is named like its
-# parameter (top_k -> --top-k). retrieve_n and top_k start from the lab's values.
+# Defaults of the run parameters of a query; `parameters` of a request may set
+# any of them by its key: {"parameters": {"search": "hybrid", "top_k": 5}}.
+# retrieve_n and top_k start from the lab's values.
 [query.defaults]
-search = "vector"    # vector, or hybrid with BM25 (exercise 3) (--search)
-rewriting = false    # rewrite the question before retrieval (exercise 4) (--rewriting)
-planner_max_subjects = "all"   # subjects the planner may pick: "all", or a number to narrow (--planner-max-subjects)
-retrieve_n = 10      # candidates retrieved for the reranker (--retrieve-n)
-top_k = 3            # chunks the reranker keeps for the answer (--top-k)
+search = "vector"              # vector, or hybrid: vector and BM25 fused by reciprocal rank (exercise 3)
+rewriting = false              # rewrite the question into search queries before retrieval (exercise 4)
+rewriting_max_queries = 5      # the most search queries the rewriting may keep; 1 or more
+planner_max_subjects = "all"   # subjects the planner may pick: "all", or a number to narrow
+retrieve_n = 10                # candidates retrieved per search query; 1 or more
+top_k = 3                      # chunks the reranker keeps for the answer; 1 or more
 
-# What the answering LLM is told; the documents and the question follow it.
+# The rewriting: one call per request, when rewriting is on.
+[query.rewriting]
+model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
+reasoning_effort = "low"     # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You turn a question about the company's documents into search queries for a document search. \
+When the question asks one thing, return one search query: \
+keep its key terms, names, levels and numbers, and leave out greetings and filler. \
+When it asks several things, return one search query per thing. \
+Return no more search queries than you are told. \
+Do not answer the question."""
+
+# The subject planner: one call per search query, which picks names of [subjects].
+[query.planning]
+model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
+reasoning_effort = "low"     # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You pick the subjects under which a company would file the documents \
+that answer a search query. \
+Pick only names from the list you are given, each name once, \
+and no more names than you are told. \
+Pick none when no subject fits."""
+
+# The listwise reranker: one call per request over the candidates of all search queries.
+[query.reranking]
+model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
+reasoning_effort = "medium"  # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You rank passages of company documents by how well they answer a question. \
+Return the ids of the passages that help answer it, the most useful first, \
+and no more ids than you are told. \
+Use only ids from the list you are given."""
+
+# The answer: one call per request; the documents and the question follow the instructions.
 [query.answering]
+model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
+reasoning_effort = "medium"  # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
 instructions = """\
 You answer questions about the company's documents. \
 Answer only from the documents given to you; \
@@ -78,6 +115,13 @@ questions = "evals/eval_questions.jsonl"   # the labelled test set
 results = "evals/results"                  # one file of results per run
 
 # --- Shared --------------------------------------------------------------------
+# Who may read what: each access level with the groups whose documents it may
+# read. A group is a value of a chunk's audience (all, manager). A new access
+# level is one line here.
+[access]
+employee = ["all"]
+manager = ["all", "manager"]
+
 # The embedding model of the chunks (ingest) and of the question (query): one
 # model for the whole homework. Another model needs a new ingest.
 [embedding]
