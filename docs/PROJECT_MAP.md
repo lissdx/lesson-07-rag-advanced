@@ -19,6 +19,8 @@ lesson-07-rag-advanced/
 ├── .claude/
 │   └── skills/
 │       └── settings-from-toml  -> ../../.agents/skills/settings-from-toml
+├── .kiro/
+│   └── specs/
 ├── devenv/
 │   └── docker/
 │       └── compose.yaml
@@ -72,6 +74,7 @@ Decided but not yet created: `Makefile`, `scripts/`, `settings.py`, `db/`, every
 | `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
 | `.agents/skills/settings-from-toml/` | The skill that builds the settings module and its tests from `settings.toml` | Run after every change to `settings.toml`; read by Codex |
 | `.claude/skills/settings-from-toml` | A link to the same skill | Lets Claude Code find it |
+| `.kiro/specs/` | The specs of the stages, one folder per stage: `requirements.md`, `design.md`, `tasks.md` | The rules the code follows; read a stage's spec before building or changing it |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
