@@ -39,7 +39,7 @@ Out of scope:
 - **Group**: a value of a chunk's `audience`, `all` or `manager`, the values of `Audience` in `src/rag_advanced/db/collection_definition.py`; it names who may read the chunk's document.
 - **Groups of an access level**: the groups that `[access]` lists for it.
 - **Original question**: the question of the request, as it is written.
-- **Search query**: a text that retrieval searches for: the original question, or one of the one or two texts that the rewriting returns.
+- **Search query**: a text that retrieval searches for: the original question, or one of the one to `rewriting_max_queries` texts that the rewriting returns.
 - **Planned subjects**: the names of the subject vocabulary that the planner picks for one search query.
 - **Recency range**: the field `updated` of a request, with `from`, `to` or both (Requirement 6).
 - **Access filter**, **subject filter**, **recency filter**: the conditions on `audience`, `subjects` and `last_updated` with which retrieval searches.
@@ -47,7 +47,7 @@ Out of scope:
 - **Kept chunk**: a candidate that the reranker keeps for the answer.
 - **Citation**: a name in square brackets in the answer.
 - **Source**: a chunk's document as `<corpus>/<file>`, as in the stage 2 requirements.
-- **Run parameters**: the keys of `[query.defaults]`: `search`, `rewriting`, `planner_max_subjects`, `retrieve_n` and `top_k`.
+- **Run parameters**: the keys of `[query.defaults]`: `search`, `rewriting`, `rewriting_max_queries`, `planner_max_subjects`, `retrieve_n` and `top_k`.
 - **Final message**: the message that the last processor hands to the collector.
 - **Response**: what the query prints for a request (Requirement 11).
 - **Subject vocabulary**: `names` of `[subjects]` in `settings.toml`, as in the stage 2 requirements.
@@ -100,7 +100,7 @@ Out of scope:
 
 #### Acceptance criteria
 
-1. THE run parameters SHALL be the keys of `[query.defaults]`: `search` (`vector` or `hybrid`), `rewriting` (on or off), `planner_max_subjects` (`"all"` or a number), `retrieve_n` and `top_k`. A parameter left out keeps its value from `settings.toml`; the given ones are applied by `apply_parameters` of the settings module for the component `query`.
+1. THE run parameters SHALL be the keys of `[query.defaults]`: `search` (`vector` or `hybrid`), `rewriting` (on or off), `rewriting_max_queries` (a number, Requirement 4.3), `planner_max_subjects` (`"all"` or a number), `retrieve_n` and `top_k`. A parameter left out keeps its value from `settings.toml`; the given ones are applied by `apply_parameters` of the settings module for the component `query`.
 2. `parameters` of a request SHALL hold only run parameters. WHEN it holds another name, THE query SHALL refuse the request with `invalid request: <name> is not a run parameter`, before any model call. This also refuses a key of a shared table (`[access]`, `[embedding]`, `[subjects]` or `[weaviate]`, such as `access_employee`), which `apply_parameters` would otherwise apply.
 3. WHEN a run parameter's value is not valid, THE query SHALL report the settings module's error message and exit with a non-zero code, before any model call.
 4. THE settings module SHALL refuse a `retrieve_n` or a `top_k` below 1.
@@ -222,7 +222,7 @@ Out of scope:
                      searched again without the subject filter -> 10 candidates
       ```
 
-      Then `Reranker:` as `kept <K> of <N>`, with `N` the number of candidates the reranking was given. Then `Repairs:` every repair of the rewriting (Requirement 4.4) and of the reranking (Requirements 9.3 and 9.5), one per line, or `none`.
+      Then `Reranker:` as `kept <K> of <N>`, with `N` the number of candidates the reranking was given; under it, each kept chunk on its own line, in the reranker's order, with its number in that order and its source, aligned with the value column, the reranked top-k that exercise 1 asks to show. With no kept chunk, no line follows. Then `Repairs:` every repair of the rewriting (Requirement 4.4) and of the reranking (Requirements 9.3 and 9.5), one per line, or `none`.
 4. WHEN the documents do not answer the question, THE `Answer` section SHALL show the model's statement that they do not (Requirement 10.2), and the other sections SHALL still show.
 5. THE form of the report SHALL be this; the texts, dates and ranks show the form only, and `...` stands for what the example leaves out:
 
@@ -249,6 +249,9 @@ Out of scope:
        candidates:  1 handbook/making-a-career.md, 2 handbook/titles-for-QA.md,
                     3 handbook/titles-for-programmers.md, ... (10)
      Reranker:      kept 3 of 10
+                    1 handbook/making-a-career.md
+                    2 handbook/titles-for-QA.md
+                    3 handbook/titles-for-programmers.md
      Repairs:       none
    ```
 
@@ -263,7 +266,7 @@ Out of scope:
 
 1. THE design SHALL choose the OpenAI model of each LLM step of query (rewriting, subject planning, reranking and answering), each checked on OpenAI's deprecations page and on its model page, with its price checked on OpenAI's site on the day of the choice; `settings.toml` SHALL name each model with that price and date in a comment, as `[ingest.tagging]` does. Query embedding uses the model of `[embedding]`.
 2. THE model, its reasoning effort when the model takes one, and the instructions of each LLM step SHALL be keys of `settings.toml`, in a table of query per step, as `[ingest.tagging]` and `[query.answering]` hold them.
-3. THE design SHALL state the cost of one request with its conditions: the model calls, the tokens sent to each model (the question, the candidates, the kept chunks), the reasoning tokens paid as output given as a range, and the prices used; for the default run parameters, and for `rewriting` on with two search queries and `search` `hybrid`.
+3. THE design SHALL state the cost of one request with its conditions: the model calls, the tokens sent to each model (the question, the candidates, the kept chunks), the reasoning tokens paid as output given as a range, and the prices used; for the default run parameters, and for `rewriting` on with `rewriting_max_queries` (5) search queries and `search` `hybrid`.
 4. THE query SHALL call OpenAI only through the strategies of its steps: per request at most one rewriting call; per search query one planning call and one embedding call; per request at most one reranking call and one answering call.
 5. WHEN this stage adds or changes a key of `settings.toml`, THE settings module and its tests SHALL be updated by the `settings-from-toml` skill in the same change, and `uv run pytest` SHALL pass, the test that loads the real `settings.toml` among them.
 

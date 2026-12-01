@@ -41,8 +41,91 @@
       "recommended": "Approved as written",
       "answer": "Approved with one addition, Yuri's word: when retrieval searches again without the subject filter (Requirement 8.5), the final message records for that search query the planned subjects with which the search found no candidate and the number of candidates the search again found, a quality signal for the eval of stage 4; the report shows it under the search query ('subjects: <names> -> 0 candidates' / 'searched again without the subject filter -> <N> candidates'). Written into Requirements 8.5, 11.1.4 and 11.3.6."
     }
+  ,
+    {
+      "id": "phase-design",
+      "title": "Start Phase 2 (Design)?",
+      "options": [
+        "Yes",
+        "Not yet"
+      ],
+      "recommended": "Yes",
+      "answer": "Yes, Yuri's word: 'Requirements approved -- proceed to Phase 2 (Design).' design.md written."
+    },
+    {
+      "id": "query-models",
+      "title": "D1: which OpenAI models and reasoning efforts for rewriting, planning, reranking and answering?",
+      "options": [
+        "gpt-6-luna for all four; rewriting and planning low, reranking and answering medium (about USD 0.002-0.005 per default request)",
+        "gpt-6-luna for rewriting, planning and reranking; gpt-6.1-terra at low for answering (about USD 0.005-0.011 per default request)",
+        "gpt-6-luna for rewriting and planning; gpt-6.2-sol at medium for reranking and answering (about USD 0.03-0.09 per default request)"
+      ],
+      "recommended": "gpt-6-luna for all four; rewriting and planning low, reranking and answering medium (about USD 0.002-0.005 per default request)",
+      "answer": "As recommended, Yuri's choice: gpt-6-luna for rewriting, planning, reranking and answering; reasoning_effort low for rewriting and planning, medium for reranking and answering."
+    },
+    {
+      "id": "query-embedding-strategy",
+      "title": "D2: where does the query embedding strategy live?",
+      "options": [
+        "Query's own QueryEmbeddingStrategy family in processors/query_embedding/strategy/, as Lesson 06; the embeddings.create call is repeated from ingest",
+        "Query imports EmbeddingStrategy of ingest",
+        "The embedding strategy moves to a shared package used by ingest and query"
+      ],
+      "recommended": "Query's own QueryEmbeddingStrategy family in processors/query_embedding/strategy/, as Lesson 06; the embeddings.create call is repeated from ingest",
+      "answer": "As recommended, Yuri's choice: query's own QueryEmbeddingStrategy family in processors/query_embedding/strategy/. Its request is the same as ingest's: the model of [embedding], input=[text], no other parameter."
+    },
+    {
+      "id": "query-names",
+      "title": "D3: are the names and places of the query pipeline right (design.md, D3 and Components)?",
+      "options": [
+        "Yes, as written",
+        "Change some names"
+      ],
+      "recommended": "Yes, as written",
+      "answer": "Yes, as written, Yuri's choice."
+    },
+    {
+      "id": "hybrid-fusion",
+      "title": "D4: where does the hybrid fusion run?",
+      "options": [
+        "In the project's code, HybridRetrievalStrategy: reciprocal-rank fusion with k = 60 over the vector list and the BM25 list, each of retrieve_n",
+        "In Weaviate's own hybrid query"
+      ],
+      "recommended": "In the project's code, HybridRetrievalStrategy: reciprocal-rank fusion with k = 60 over the vector list and the BM25 list, each of retrieve_n",
+      "answer": "Keep as written, Yuri's word: reciprocal-rank fusion with k = 60 in HybridRetrievalStrategy."
+    },
+    {
+      "id": "report-kept-chunks",
+      "title": "Does the report list the reranked top-k?",
+      "options": [
+        "Yes: under 'Reranker: kept <K> of <N>', one line per kept chunk, its number and source, in the reranker's order, at the value column; none with no kept chunk",
+        "No: only 'kept <K> of <N>'"
+      ],
+      "recommended": "Yes: under 'Reranker: kept <K> of <N>', one line per kept chunk, its number and source, in the reranker's order, at the value column; none with no kept chunk",
+      "answer": "Yes, Yuri's word: exercise 1 asks to show the reranked top-k. Written into Requirement 11.3.6 and the example of 11.5, and into format_report and its tests in design.md."
+    },
+    {
+      "id": "phase-tasks",
+      "title": "Start Phase 3 (Tasks)?",
+      "options": [
+        "Yes",
+        "Not yet"
+      ],
+      "recommended": "Yes",
+      "answer": "Yes, Yuri's word: 'Design approved -- proceed to Phase 3 (Tasks).' tasks.md written, 16 tasks."
+    },
+    {
+      "id": "build-place",
+      "title": "Where is stage 3 built?",
+      "options": [
+        "On main in this repository, without a worktree, as stages 1 and 2",
+        "In a new Worktrunk worktree (wt switch --create stage-3-query --no-cd)"
+      ],
+      "recommended": "On main in this repository, without a worktree, as stages 1 and 2",
+      "answer": "On main in this repository, without a worktree, as stages 1 and 2; Yuri's choice. tasks.md already says so."
+    }
   ],
-  "blocking": "Yuri's word to start Phase 2 (Design).",
+  "blocking": "Tasks 1 to 15 are done; task 16, the acceptance with OpenAI, waits for Yuri's word, and the run of uv run pytest with Weaviate stopped (task 14) is left to Yuri because docker is refused in the agent's sandbox.",
   "context": {
     "template": "The stage 2 spec (.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/) and the ingest application in src/rag_advanced/ingest/"
   }
