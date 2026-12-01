@@ -21,9 +21,7 @@ yapypl = { git = "https://github.com/lissdx/yapypl", tag = "v0.1.0" }
 
 [dependency-groups]
 dev = [
-    "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
-    "ruff>=0.17.6",
 ]
 
 [tool.pytest.ini_options]

@@ -24,11 +24,10 @@ Run the commands from the repository root.
 | Operation | Command |
 | --- | --- |
 | Set up the environment | `uv sync` |
+| Start the local Weaviate | `docker compose -f devenv/docker/compose.yaml up -d` |
+| Stop it; the data stays | `docker compose -f devenv/docker/compose.yaml down` |
 | Run the tests | `uv run pytest` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
-| Check formatting | `uv run ruff format --check` |
-| Lint | `uv run ruff check` |
-| Type check | `uv run pyright` |
 
 The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
 

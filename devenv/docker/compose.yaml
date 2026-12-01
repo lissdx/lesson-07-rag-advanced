@@ -1,0 +1,28 @@
+# The local stack for development: one Weaviate node.
+#
+#   docker compose -f devenv/docker/compose.yaml up -d     # start
+#   docker compose -f devenv/docker/compose.yaml down      # stop; the data volume stays
+#
+# The ports are bound to 127.0.0.1 only, because anonymous access is on.
+# Our code computes the vectors with OpenAI and passes them in, so no vectorizer module runs here.
+name: rag-advanced
+
+services:
+  weaviate:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.40.5
+    command: ["--host", "0.0.0.0", "--port", "8080", "--scheme", "http"]
+    ports:
+      - "127.0.0.1:8080:8080"    # REST
+      - "127.0.0.1:50051:50051"  # gRPC, used by the Python client
+    environment:
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: /var/lib/weaviate
+      DEFAULT_VECTORIZER_MODULE: none
+      CLUSTER_HOSTNAME: node1
+      QUERY_DEFAULTS_LIMIT: 25
+    volumes:
+      - weaviate-data:/var/lib/weaviate
+    restart: unless-stopped
+
+volumes:
+  weaviate-data:

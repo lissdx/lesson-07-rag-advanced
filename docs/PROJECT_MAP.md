@@ -11,6 +11,9 @@ lesson-07-rag-advanced/
 ├── .python-version
 ├── .gitignore
 ├── .env.example
+├── devenv/
+│   └── docker/
+│       └── compose.yaml
 ├── data/
 │   ├── handbook/
 │   ├── manager_playbook/
@@ -20,8 +23,7 @@ lesson-07-rag-advanced/
 ├── src/
 │   ├── CLAUDE.md
 │   └── rag_advanced/
-│       ├── __init__.py
-│       └── py.typed
+│       └── __init__.py
 └── tests/
     └── CLAUDE.md
 ```
@@ -35,6 +37,7 @@ lesson-07-rag-advanced/
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
 | `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
 | `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
+| `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
 | `data/eval_questions.jsonl` | The question set of the course lab | Grows into the labelled test set of exercise 2 |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
