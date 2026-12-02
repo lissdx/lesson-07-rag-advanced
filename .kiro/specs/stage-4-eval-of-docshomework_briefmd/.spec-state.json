@@ -42,9 +42,82 @@
       ],
       "recommended": "They refuse NovaOpsChunk while it holds chunks; an empty one, as make setup leaves it on a fresh clone, may be filled with uv run ingest --weaviate-collection NovaOpsChunk",
       "answer": "None of the options, Yuri's decision, recorded in the brief's Already decided: when ingest or migrate --recreate names the production collection, it first asks 'This is the production collection NovaOpsChunk. Are you sure? (yes/no)' and goes on only after 'yes'; any other answer, or no terminal to answer, changes nothing and exits with a non-zero code. Written into Requirement 4.4."
+    },
+    {
+      "id": "phase-design",
+      "title": "Start Phase 2 (Design)?",
+      "options": [
+        "Yes",
+        "Not yet"
+      ],
+      "recommended": "Yes",
+      "answer": "Yes, Yuri's word: 'Requirements approved -- proceed to Phase 2 (Design).' design.md written."
+    },
+    {
+      "id": "judge-models",
+      "title": "D1: which OpenAI model and reasoning effort for the three judges and the refusal check?",
+      "options": [
+        "gpt-6.1-terra at low for all four: a stronger model than the answering gpt-6-luna; about USD 0.26-0.66 per run, the plan about USD 6-15",
+        "gpt-6-luna at medium, the model that answers: about USD 0.11-0.32 per run, the plan about USD 3-8",
+        "gpt-6.2-sol at low: about USD 0.46-1.17 per run, the plan about USD 10-26"
+      ],
+      "recommended": "gpt-6.1-terra at low for all four: a stronger model than the answering gpt-6-luna; about USD 0.26-0.66 per run, the plan about USD 6-15",
+      "answer": "None of the options, Yuri's choice: gpt-6.1-terra at reasoning_effort medium for the three judges and the refusal check. The configuration of a results file records the model and the reasoning_effort of each judge and of each query step, and eval-report groups runs into configurations by them too. Written into design D1, D8, D19 (new: query efforts read from [query.*] by the step names of RunDescription), Settings, the results file, eval-report, Cost (one run about USD 0.57-1.83, the plan about USD 12-40, R 1,000-4,000 per judge call) and Testing."
+    },
+    {
+      "id": "shared-parameters-without-component",
+      "title": "D2: how do migrate and doctor, which belong to no component, apply --weaviate-collection through apply_parameters?",
+      "options": [
+        "apply_parameters(settings, None, parameters) applies only shared parameters; the skill's template asset gets the same change",
+        "migrate and doctor pass the component \"ingest\", which applies a shared parameter whatever the component",
+        "settings.toml gains empty [migrate.defaults] and [doctor.defaults] tables"
+      ],
+      "recommended": "apply_parameters(settings, None, parameters) applies only shared parameters; the skill's template asset gets the same change",
+      "answer": "None of the options, Yuri's choice: settings.toml gains the empty tables [migrate.defaults] and [doctor.defaults]; migrate and doctor apply --weaviate-collection with apply_parameters(settings, \"migrate\", ...) and apply_parameters(settings, \"doctor\", ...), as ingest does; apply_parameters and the skill's template stay as they are. Written into design D2, Settings, the table of command changes and Testing."
+    },
+    {
+      "id": "eval-names-places",
+      "title": "D3: are the names and places right, with two new db modules (collection_guard.py, collection_hints.py) that take RECREATE_NOTE out of migrate/main.py?",
+      "options": [
+        "Yes, as written",
+        "Keep the hints and the guard in migrate/main.py",
+        "Change some names"
+      ],
+      "recommended": "Yes, as written",
+      "answer": "Yes, as written, Yuri's choice."
+    },
+    {
+      "id": "configuration-source",
+      "title": "D18: where does the configuration of a results file come from?",
+      "options": [
+        "The query models from the message of the first question; the reasoning efforts from the settings",
+        "The whole configuration from the run's settings"
+      ],
+      "recommended": "The query models from the message of the first question; the reasoning efforts from the settings",
+      "answer": "Yuri's rule: the whole configuration (the run parameters, the model and reasoning effort of each query step, each judge and the refusal check) comes from the run's settings, never from a message of the pipeline. Written into design D18, D19 (create_run_configuration in evals/results_file.py, with a test that its query steps and models match RunDescription), the results file, main step 6 and Testing."
+    },
+    {
+      "id": "phase-tasks",
+      "title": "Start Phase 3 (Tasks)?",
+      "options": [
+        "Yes",
+        "Not yet"
+      ],
+      "recommended": "Yes",
+      "answer": "Yes, Yuri's word: 'Design approved -- proceed to Phase 3 (Tasks).' tasks.md written, 19 tasks."
+    },
+    {
+      "id": "build-place",
+      "title": "Where is stage 4 built?",
+      "options": [
+        "On main in this repository, without a worktree, as stages 1 to 3",
+        "In a new Worktrunk worktree (wt switch --create stage-4-eval --no-cd)"
+      ],
+      "recommended": "On main in this repository, without a worktree, as stages 1 to 3",
+      "answer": null
     }
   ],
-  "blocking": "Yuri's review of the updated requirements.md.",
+  "blocking": "Yuri's review of tasks.md and his answer on where stage 4 is built.",
   "context": {
     "template": "The stage 3 spec (.kiro/specs/stage-3-query-of-docshomework_briefmd/) and the query application in src/rag_advanced/query/"
   }
