@@ -75,12 +75,10 @@ Why it is cut this way:
 
 ## Open, to decide in the spec
 
-Decided in the specs of stages 1 to 3 (`.kiro/specs/`): the chunking, the models of ingest and query, the subject vocabulary, the retrieval numbers, the hybrid fusion, the Weaviate schema, the database setup, the database client module, and the commands of ingest, query, setup and doctor.
+Decided in the specs of stages 1 to 4 (`.kiro/specs/`): the chunking, the models of ingest and query, the subject vocabulary, the retrieval numbers, the hybrid fusion, the Weaviate schema, the database setup, the database client module, the commands of ingest, query, setup, doctor and the eval, the judges' models and the refusal check.
 
-- **The judges' models.** Which OpenAI model for each of the three judges; their prices, checked on OpenAI's site when chosen.
-- **The eval command.** Its entry point and its parameters.
-- **The refusal check.** How the eval decides that the answer to an `expect_refusal` question refuses.
 - **The stability of the tags.** First Yuri studies how the tagging attaches the subjects; how to measure their stability between ingests is decided after that, not in stage 4.
+
 ## Stages
 
 The spec is written and built in stages; each stage works before the next starts.
