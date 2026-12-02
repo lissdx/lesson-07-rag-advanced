@@ -1,0 +1,51 @@
+{
+  "decisions": [
+    {
+      "id": "eval-code-place",
+      "title": "Where does the eval code live, and how is it run?",
+      "options": [
+        "In the package, src/rag_advanced/evals/, beside ingest and query; uv run eval and uv run eval-report in [project.scripts]; evals/ at the root keeps the test set, results/ and RESULTS.md; PROJECT_MAP.md is changed in this stage, the brief by Yuri",
+        "In evals/ at the root, as PROJECT_MAP.md and the brief say; run as uv run python -m evals.<module>, outside [project.scripts]; the tests reach it through a pytest pythonpath; an evals/CLAUDE.md imports src/CLAUDE.md"
+      ],
+      "recommended": "In the package, src/rag_advanced/evals/, beside ingest and query; uv run eval and uv run eval-report in [project.scripts]; evals/ at the root keeps the test set, results/ and RESULTS.md; PROJECT_MAP.md is changed in this stage, the brief by Yuri",
+      "answer": "Option 2, Yuri's choice: the eval code lives in evals/ at the root, as PROJECT_MAP.md and the brief say. Written into Requirements 1.1, 1.2, 11.1, 11.3, 13.1, 14.2 and 16.2, with the modules evals.main and evals.report."
+    },
+    {
+      "id": "refusal-check",
+      "title": "How does the eval decide that the answer to an expect_refusal question refuses?",
+      "options": [
+        "An LLM refusal check: one call per refusal question, given the question and the answer, returns refused or not with one sentence why; the results also keep the cited sources, and the report counts refused answers that cite a source",
+        "Code only: the answer refuses when it cites no source of a kept chunk; no model call",
+        "Both, each recorded; the LLM check decides, and the report lists where the two disagree"
+      ],
+      "recommended": "An LLM refusal check: one call per refusal question, given the question and the answer, returns refused or not with one sentence why; the results also keep the cited sources, and the report counts refused answers that cite a source",
+      "answer": "Option 1, Yuri's choice: the LLM refusal check. Requirement 7 as written."
+    },
+    {
+      "id": "database-identity",
+      "title": "How does a results file say which ingest built the collection it was measured on?",
+      "options": [
+        "A database snapshot read from the collection at the start of each run (per document: subjects, chunk count, fingerprint of chunk texts) through one new read operation of the db module; ingest unchanged; same snapshot = same database, same fingerprints = same chunking; tag stability is computed from the snapshots",
+        "Ingest also writes a record file of its run (parameters, per document subjects and chunk count); the eval copies the newest record into its results; ingest changes",
+        "The person names the database with an eval parameter (--database <name>); nothing is read or written by code"
+      ],
+      "recommended": "A database snapshot read from the collection at the start of each run (per document: subjects, chunk count, fingerprint of chunk texts) through one new read operation of the db module; ingest unchanged; same snapshot = same database, same fingerprints = same chunking; tag stability is computed from the snapshots",
+      "answer": "None of the options, Yuri's decision, recorded in the brief's Already decided: a results file names the collection it was measured on; no snapshot and no new read operation of the db module. NovaOpsChunk is the production collection and read only; every ingest of an experiment writes a new collection of its own, kept after the experiment; migrate, ingest, doctor and the eval take --weaviate-collection, required for ingest and migrate --recreate; another chunking is compared on one new collection against NovaOpsChunk, with no control ingests; the stability of the tags is not in stage 4. Requirement 4 rewritten as Collections; Requirements 1, 2.2.6, 3.3, 9.2.2, 10.2, 11.3, 11.5, 12.4, 14, 15 and 16 changed to match."
+    },
+    {
+      "id": "production-collection-guard",
+      "title": "Do ingest and migrate --recreate refuse the production collection when they are given its name?",
+      "options": [
+        "They refuse NovaOpsChunk while it holds chunks; an empty one, as make setup leaves it on a fresh clone, may be filled with uv run ingest --weaviate-collection NovaOpsChunk",
+        "They always refuse NovaOpsChunk; a fresh clone then cannot fill it with these commands",
+        "No refusal: having to name the collection is the guard; NovaOpsChunk is read only by rule"
+      ],
+      "recommended": "They refuse NovaOpsChunk while it holds chunks; an empty one, as make setup leaves it on a fresh clone, may be filled with uv run ingest --weaviate-collection NovaOpsChunk",
+      "answer": "None of the options, Yuri's decision, recorded in the brief's Already decided: when ingest or migrate --recreate names the production collection, it first asks 'This is the production collection NovaOpsChunk. Are you sure? (yes/no)' and goes on only after 'yes'; any other answer, or no terminal to answer, changes nothing and exits with a non-zero code. Written into Requirement 4.4."
+    }
+  ],
+  "blocking": "Yuri's review of the updated requirements.md.",
+  "context": {
+    "template": "The stage 3 spec (.kiro/specs/stage-3-query-of-docshomework_briefmd/) and the query application in src/rag_advanced/query/"
+  }
+}
