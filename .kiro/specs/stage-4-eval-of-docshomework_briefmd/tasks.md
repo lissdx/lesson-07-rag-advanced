@@ -237,15 +237,15 @@ The build runs on `main` in this repository, without a worktree, as stages 1 to 
   - `uv run pytest -m integration tests/evals`: the four judge strategy tests pass. Cost: four calls of `gpt-6.1-terra` at `"medium"` on short inputs, under USD 0.10, under the conditions of design "Cost".
   - _Requirements: 14.1.1, 15.3_
 
-- [ ] 18. Run the comparison plan (on Yuri's word, one step at a time)
+- [x] 18. Run the comparison plan (on Yuri's word, one step at a time)
   - Before each step, state its cost from design "Cost" and wait for Yuri's word. Each step is three runs (`runs` 3) unless it says otherwise. Every run step reads `NovaOpsChunk` or the experiment collection; nothing writes `NovaOpsChunk` (Requirement 14.5).
-  - [ ] 18.1 The baseline: `uv run python -m evals.main`. Cost: about USD 1.71 to 5.49 (three runs at USD 0.57 to 1.83 each, R 1,000 to 4,000 reasoning tokens per judge call). Then read the tokens of the three results files, compute the real cost of a run at the prices of `settings.toml`, and report it to Yuri with the cost of the steps left, before 18.2.
+  - [x] 18.1 The baseline: `uv run python -m evals.main`. Cost: about USD 1.71 to 5.49 (three runs at USD 0.57 to 1.83 each, R 1,000 to 4,000 reasoning tokens per judge call). Then read the tokens of the three results files, compute the real cost of a run at the prices of `settings.toml`, and report it to Yuri with the cost of the steps left, before 18.2.
     - _Requirements: 14.1.2, 14.4_
-  - [ ] 18.2 One lever at a time: `uv run python -m evals.main --retrieve-n 20`; `uv run python -m evals.main --top-k 5`; `uv run python -m evals.main --planner-max-subjects 1`. Each its own step, with its cost from 18.1.
+  - [x] 18.2 One lever at a time: `uv run python -m evals.main --retrieve-n 20`; `uv run python -m evals.main --top-k 5`; `uv run python -m evals.main --planner-max-subjects 1`. Each its own step, with its cost from 18.1.
     - _Requirements: 14.1.3, 14.4_
-  - [ ] 18.3 Exercises 3 and 4: `uv run python -m evals.main --search hybrid`; `uv run python -m evals.main --rewriting`. Each its own step, with its cost from 18.1; the rewriting counted at the widest of design "Cost".
+  - [x] 18.3 Exercises 3 and 4: `uv run python -m evals.main --search hybrid`; `uv run python -m evals.main --rewriting`. Each its own step, with its cost from 18.1; the rewriting counted at the widest of design "Cost".
     - _Requirements: 14.1.4, 14.4_
-  - [ ] 18.4 The chunking:
+  - [x] 18.4 The chunking:
     - `uv run migrate --weaviate-collection NovaOpsChunkSentencePacking` (no model call);
     - `uv run ingest --weaviate-collection NovaOpsChunkSentencePacking --strategy sentence_packing`, cost about USD 0.11 to 0.35 (stage 2 "Cost of one run"); its report lists 32 documents;
     - `uv run python -m evals.main --weaviate-collection NovaOpsChunkSentencePacking`, with its cost from 18.1.
@@ -253,7 +253,7 @@ The build runs on `main` in this repository, without a worktree, as stages 1 to 
     The collection is kept.
     - _Requirements: 4.5, 14.1.5, 14.4_
 
-- [ ] 19. Write `evals/RESULTS.md`
+- [x] 19. Write `evals/RESULTS.md`
   - Run `uv run python -m evals.report`, and `uv run python -m evals.report --compare <baseline file> <file>` for each configuration of 18.2 to 18.4. No model call.
   - Write `evals/RESULTS.md` from that output, naming the results files and the measured collection of each configuration, with every point of Requirement 14.2: the baseline; each lever against it and the one that paid off, or that none did; hybrid against vector by kind of question, `L6_O4_MEETING` among them; rewriting on against off on context relevance and completeness, above all on `cross_source`; where Recall@k/MRR and context relevance agree and disagree; for the chunking, that the experiment collection has its own subjects; the refusals per category; the leaks; the repairs and the subject filter retries; what the eval shows for `PROMO_REPORT_MANAGER`; the tokens of the plan and their cost at the prices of `settings.toml`.
   - A lever that did not help is reported as such (Requirement 14.3).
