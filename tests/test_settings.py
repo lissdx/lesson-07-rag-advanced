@@ -83,8 +83,30 @@ def settings_data() -> dict:
             },
         },
         "evals": {
-            "defaults": {"questions": "evals/eval_questions.jsonl", "results": "evals/results"},
+            "defaults": {"questions": "evals/eval_questions.jsonl", "results": "evals/results", "runs": 3},
+            "faithfulness": {
+                "model": "gpt-6.1-terra",
+                "reasoning_effort": "medium",
+                "instructions": "Split the answer into its claims.",
+            },
+            "context_relevance": {
+                "model": "gpt-6.1-terra",
+                "reasoning_effort": "medium",
+                "instructions": "Give one verdict for every id.",
+            },
+            "completeness": {
+                "model": "gpt-6.1-terra",
+                "reasoning_effort": "medium",
+                "instructions": "Say whether the answer states each key fact.",
+            },
+            "refusal": {
+                "model": "gpt-6.1-terra",
+                "reasoning_effort": "medium",
+                "instructions": "Say whether the answer declines.",
+            },
         },
+        "migrate": {"defaults": {}},
+        "doctor": {"defaults": {}},
         "access": {"employee": ["all"], "manager": ["all", "manager"]},
         "embedding": {"model": "text-embedding-3-large"},
         "subjects": {"names": ["pay_and_benefits", "time_off_and_leave"]},
@@ -332,6 +354,34 @@ def test_apply_parameters_sets_the_shared_embedding_model(tmp_path):
     settings = build_settings(settings_data(), tmp_path)
     applied = apply_parameters(settings, "query", {"embedding_model": "text-embedding-3-small"})
     assert applied.embedding.model == "text-embedding-3-small"
+
+
+def test_apply_parameters_refuses_runs_below_one(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="runs"):
+        apply_parameters(settings, "evals", {"runs": 0})
+
+
+@pytest.mark.parametrize("component", ["migrate", "doctor", "evals"])
+def test_apply_parameters_sets_the_weaviate_collection_for_a_component(tmp_path, component):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, component, {"weaviate_collection": "TestOtherChunk"})
+    assert applied.weaviate.collection == "TestOtherChunk"
+    assert settings.weaviate.collection == "NovaOpsChunk"
+
+
+@pytest.mark.parametrize("component", ["migrate", "doctor"])
+def test_apply_parameters_refuses_another_name_for_an_empty_component(tmp_path, component):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        apply_parameters(settings, component, {"top_k": 5})
+
+
+def test_real_settings_file_has_the_eval_settings():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.evals.defaults.runs == 3
+    assert settings.evals.completeness.reasoning_effort == "medium"
+    assert settings.evals.refusal.model == "gpt-6.1-terra"
 
 
 def test_apply_parameters_returns_a_relative_path_parameter_under_the_current_folder(tmp_path, monkeypatch):

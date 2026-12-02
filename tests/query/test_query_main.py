@@ -13,8 +13,8 @@ import pytest
 import rag_advanced.query.main as query_main
 from rag_advanced.db.chunk_database import DatabaseUnavailableError
 from rag_advanced.db.collection_definition import Audience, CollectionState, CollectionStateKind, FoundChunk
+from rag_advanced.db.collection_hints import differing_collection_note
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
-from rag_advanced.migrate.main import RECREATE_NOTE
 from rag_advanced.query.main import QueryStrategies, create_query_pipeline, format_report
 from rag_advanced.query.query_pipeline.collector.cited_answer_collector_handler import CitedAnswerCollectorHandler
 from rag_advanced.query.query_pipeline.feeder.question_feeder_handler import QuestionFeederHandler
@@ -347,7 +347,7 @@ def test_main_reports_a_missing_secret_by_its_name_only(project, monkeypatch, ca
 
 @pytest.mark.parametrize(
     ("state", "hint"),
-    [(MISSING, "Run: make migrate"), (DIFFERING, RECREATE_NOTE)],
+    [(MISSING, "Run: make migrate"), (DIFFERING, differing_collection_note("NovaOpsChunk"))],
     ids=["missing", "differing"],
 )
 def test_main_stops_on_a_collection_that_is_not_matching(project, monkeypatch, capsys, state, hint):
@@ -360,7 +360,7 @@ def test_main_stops_on_a_collection_that_is_not_matching(project, monkeypatch, c
 def test_main_stops_on_an_empty_collection(project, monkeypatch, capsys):
     code, _, err, _, strategies = run_main(monkeypatch, capsys, EMPLOYEE_REQUEST, database=StubChunkDatabase(chunks=()))
     assert code == 1
-    assert err == "collection NovaOpsChunk holds no chunk\nRun: uv run ingest\n"
+    assert err == "collection NovaOpsChunk holds no chunk\nRun: uv run ingest --weaviate-collection NovaOpsChunk\n"
     assert strategies.log == []
 
 

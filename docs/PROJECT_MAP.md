@@ -30,7 +30,40 @@ lesson-07-rag-advanced/
 │   ├── handbook/
 │   └── manager_playbook/
 ├── evals/
-│   └── eval_questions.jsonl
+│   ├── CLAUDE.md
+│   ├── __init__.py
+│   ├── eval_questions.jsonl
+│   ├── results/
+│   ├── RESULTS.md
+│   ├── main.py
+│   ├── report.py
+│   ├── question_set.py
+│   ├── results_file.py
+│   ├── run_summary.py
+│   ├── token_counting.py
+│   ├── eval_pipeline/
+│   │   ├── feeder/
+│   │   │   └── eval_question_feeder_handler.py
+│   │   └── collector/
+│   │       └── eval_answer_collector_handler.py
+│   ├── scoring/
+│   │   ├── retrieval_scoring.py
+│   │   └── access_checking.py
+│   └── judging/
+│       ├── verdicts.py
+│       ├── judge_results.py
+│       ├── faithfulness/
+│       │   ├── faithfulness_judge.py
+│       │   └── strategy/
+│       ├── context_relevance/
+│       │   ├── context_relevance_judge.py
+│       │   └── strategy/
+│       ├── completeness/
+│       │   ├── completeness_judge.py
+│       │   └── strategy/
+│       └── refusal/
+│           ├── refusal_checker.py
+│           └── strategy/
 ├── docs/
 │   ├── PROJECT_MAP.md
 │   └── HOMEWORK_BRIEF.md
@@ -41,7 +74,9 @@ lesson-07-rag-advanced/
 │       ├── settings.py
 │       ├── db/
 │       │   ├── collection_definition.py
-│       │   └── chunk_database.py
+│       │   ├── chunk_database.py
+│       │   ├── collection_guard.py
+│       │   └── collection_hints.py
 │       ├── migrate/
 │       │   └── main.py
 │       ├── doctor/
@@ -104,18 +139,20 @@ lesson-07-rag-advanced/
     ├── migrate/
     ├── doctor/
     ├── ingest/
-    └── query/
+    ├── query/
+    └── evals/
+        └── conftest.py
 ```
 
-Decided but not yet created: the eval code and results in `evals/`.
+Decided but not yet created: `evals/results/`, which the first run of the eval creates, and `evals/RESULTS.md`, written from `evals/report.py` after the comparison plan.
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
 | `README.md` | What the project is, the four exercises, where the data comes from and the development commands | Entry point for a person or an agent |
 | `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
 | `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down` | Prepare the project and check that it is ready, before ingest |
-| `pyproject.toml` | The Python package, its dependencies and the pytest settings | Install and run everything with `uv` |
-| `settings.toml` | The non-secret settings of ingest, query and the eval, and the shared access groups, embedding model, subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
+| `pyproject.toml` | The Python package, its dependencies and the pytest settings, whose `pythonpath` lets the tests import `evals` | Install and run everything with `uv` |
+| `settings.toml` | The non-secret settings of ingest, query and the eval (with the models of its judges), the empty `[migrate.defaults]` and `[doctor.defaults]`, and the shared access groups, embedding model, subjects and Weaviate connection | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
 | `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
@@ -126,18 +163,26 @@ Decided but not yet created: the eval code and results in `evals/`.
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
-| `evals/` | The test set, the eval that runs the query pipeline over it with the three judges and Recall@k/MRR, and the eval results | Proves each change with numbers (exercises 2–4) |
-| `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category | What the eval runs |
+| `evals/` | The test set, the eval that runs the query pipeline over it with the three judges and Recall@k/MRR, and the eval results; the code is the package `evals`, run from the root as `uv run python -m evals.main` (the command `eval`) and `uv run python -m evals.report` (the command `eval-report`), outside `[project.scripts]` | Proves each change with numbers (exercises 2–4) |
+| `evals/CLAUDE.md` | An import of `src/CLAUDE.md` | The code rules hold for the eval code too |
+| `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category; the `recency` questions with their `updated` | What the eval runs |
+| `evals/main.py`, `evals/report.py` | The two commands: the eval, which runs the test set and saves one results file per run, and the report, which prints the tables and comparisons of the saved files | Run by hand; the eval calls OpenAI, the report does not |
+| `evals/question_set.py`, `results_file.py`, `run_summary.py`, `token_counting.py` | The check of the test set; the one owner of the results file's form; the metrics and the summary of a run; the tokens of each model, counted by a response hook of the OpenAI client | Parts of the eval, each with one job |
+| `evals/eval_pipeline/` | The eval's feeder of one question and collector of its final message, yapypl handlers of the query pipeline | The eval runs the same processors as `query` |
+| `evals/scoring/` | Recall@k, MRR, the drop-out points and the access check, in code | Scores that call no model |
+| `evals/judging/` | The three judges and the refusal check, each with its strategy in `strategy/` beside it: the interface, its factory and the OpenAI implementation | The scores that a model gives; tests replace the strategies with stubs |
+| `evals/results/` | One JSON file per run, named by its UTC start, with its configuration, tokens and everything per question | Kept in git; the tables and `RESULTS.md` are read from them |
+| `evals/RESULTS.md` | The comparisons of exercises 2–4, written from `evals/report.py`, naming the results files of each configuration | The answer of the homework, with numbers |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
-| `src/rag_advanced/db/` | The one Weaviate client, opened with the connection from the settings, and the operations on the database built on it; the definition of the collection, its properties and what each holds, and its creation | The one place that knows the database; ingest, query, the setup and the doctor take it from here |
-| `src/rag_advanced/migrate/` | The database setup; `main.py` holds its entry point, the command `migrate`: it creates a missing chunk collection from the definition in `db/`, leaves a matching one and never changes a differing one; `--recreate`, run by hand only, deletes the collection with its chunks and creates it anew | Run by `make migrate` and `make setup` before the first ingest |
-| `src/rag_advanced/doctor/` | The doctor; `main.py` holds its entry point, the command `doctor`: it checks the settings, the secrets, Weaviate over REST and gRPC, and the state of the collection, and says what to run | Run by `make doctor` and at the end of `make setup`; changes nothing |
-| `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest` | Fills the Weaviate collection with the chunks of `data/` |
+| `src/rag_advanced/db/` | The one Weaviate client, opened with the connection from the settings, and the operations on the database built on it; the definition of the collection, its properties and what each holds, and its creation; `collection_guard.py`, the required `--weaviate-collection` and the question asked before the production collection is changed, and `collection_hints.py`, what the commands say to run for a missing, differing or empty collection | The one place that knows the database; ingest, query, the eval, the setup and the doctor take it from here |
+| `src/rag_advanced/migrate/` | The database setup; `main.py` holds its entry point, the command `migrate`: it creates a missing chunk collection from the definition in `db/`, leaves a matching one and never changes a differing one; `--weaviate-collection` names another collection than the production one; `--recreate`, run by hand only and only with `--weaviate-collection`, deletes the collection with its chunks and creates it anew, after a `yes` for the production collection | Run by `make migrate` and `make setup` before the first ingest; by hand for the collection of an experiment |
+| `src/rag_advanced/doctor/` | The doctor; `main.py` holds its entry point, the command `doctor`: it checks the settings, the secrets, Weaviate over REST and gRPC, and the state of the collection, the production one or the one of `--weaviate-collection`, and says what to run | Run by `make doctor` and at the end of `make setup`; changes nothing |
+| `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest`, which needs `--weaviate-collection` and, for the production collection, a `yes` | Fills a Weaviate collection with the chunks of `data/` |
 | `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
 | `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, which prints a report, and `create_query_strategies` and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_strategies` and `create_query_pipeline` |
 | `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/`; the message of a request never splits, so there is no `splitters/`. `shared/query_request.py` checks a request and creates its first message, for the command and the eval | A new step is a new handler in the folder of its role |
-| `tests/` | The tests; their folders mirror `src/rag_advanced/`; no `__init__.py`. Tests marked `integration` call OpenAI; tests marked `weaviate` need the local Weaviate and work on a collection of their own, `Test` + the collection of `settings.toml` | Run them with `uv run pytest`, which leaves out both markers |
+| `tests/` | The tests; their folders mirror `src/rag_advanced/`, and `tests/evals/` mirrors `evals/`, with a `conftest.py` whose fixtures create final messages and run results; no `__init__.py`. Tests marked `integration` call OpenAI; tests marked `weaviate` need the local Weaviate and work on a collection of their own, `Test` + the collection of `settings.toml` | Run them with `uv run pytest`, which leaves out both markers |

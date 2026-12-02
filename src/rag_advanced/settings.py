@@ -164,10 +164,55 @@ class Query(Component):
 class EvalsDefaults(Table):
     questions: Path
     results: Path
+    runs: PositiveInt  # by hand: a count of 1 or more
+
+
+class EvalsFaithfulness(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
+
+
+class EvalsContextRelevance(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
+
+
+class EvalsCompleteness(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
+
+
+class EvalsRefusal(Table):
+    model: str
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
+    instructions: str
 
 
 class Evals(Component):
     defaults: EvalsDefaults
+    faithfulness: EvalsFaithfulness
+    context_relevance: EvalsContextRelevance
+    completeness: EvalsCompleteness
+    refusal: EvalsRefusal
+
+
+class MigrateDefaults(Table):
+    """[migrate.defaults] holds no key."""
+
+
+class Migrate(Component):
+    defaults: MigrateDefaults
+
+
+class DoctorDefaults(Table):
+    """[doctor.defaults] holds no key."""
+
+
+class Doctor(Component):
+    defaults: DoctorDefaults
 
 
 class Access(Table):
@@ -196,6 +241,8 @@ class Settings(Root):
     ingest: Ingest
     query: Query
     evals: Evals
+    migrate: Migrate
+    doctor: Doctor
     access: Access
     embedding: Embedding
     subjects: Subjects

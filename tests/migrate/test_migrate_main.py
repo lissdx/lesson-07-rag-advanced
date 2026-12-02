@@ -1,5 +1,6 @@
 """Tests of the command migrate, the database setup."""
 
+import io
 import sys
 from pathlib import Path
 
@@ -8,13 +9,23 @@ import pytest
 import rag_advanced.migrate.main as migrate_main
 from rag_advanced.db.chunk_database import DatabaseUnavailableError
 from rag_advanced.db.collection_definition import CollectionState, CollectionStateKind
+from rag_advanced.db.collection_hints import differing_collection_note
 from rag_advanced.migrate.main import main, migrate_collection
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
 COLLECTION_NAME = "NovaOpsChunk"
+OTHER_COLLECTION_NAME = "TestOtherChunk"
 MISSING = CollectionState(COLLECTION_NAME, CollectionStateKind.MISSING, ())
 MATCHING = CollectionState(COLLECTION_NAME, CollectionStateKind.MATCHING, ())
 DIFFERING = CollectionState(COLLECTION_NAME, CollectionStateKind.DIFFERING, ("property 'subjects' is missing",))
+OTHER_MATCHING = CollectionState(OTHER_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
+
+
+class StubTerminalInput(io.StringIO):
+    """Standard input that is a terminal, holding what is typed into it."""
+
+    def isatty(self) -> bool:
+        return True
 
 
 class StubChunkDatabase:
@@ -78,8 +89,8 @@ def test_migrate_collection_fails_on_a_differing_collection_without_changing_it(
     assert database.log == []
     output = capsys.readouterr()
     assert output.out == ""
-    assert output.err == f"{DIFFERING.message}\n{migrate_main.RECREATE_NOTE}\n"
-    assert "uv run migrate --recreate" in migrate_main.RECREATE_NOTE
+    assert output.err == f"{DIFFERING.message}\n{differing_collection_note(COLLECTION_NAME)}\n"
+    assert "uv run migrate --recreate --weaviate-collection NovaOpsChunk" in output.err
 
 
 @pytest.mark.parametrize("state", [DIFFERING, MATCHING])
@@ -113,11 +124,63 @@ def test_main_passes_the_weaviate_settings_to_chunk_database(monkeypatch, capsys
 
 
 def test_main_passes_recreate_to_migrate_collection(monkeypatch):
+    database = StubChunkDatabase(OTHER_MATCHING)
+    collection_names = []
+
+    def create_database(weaviate_settings):
+        collection_names.append(weaviate_settings.collection)
+        return database
+
+    monkeypatch.chdir(REPOSITORY_ROOT)
+    monkeypatch.setattr(migrate_main, "ChunkDatabase", create_database)
+    assert run_main(monkeypatch, "--recreate", "--weaviate-collection", OTHER_COLLECTION_NAME) == 0
+    assert collection_names == [OTHER_COLLECTION_NAME]
+    assert database.log == ["delete_collection", "create_collection"]
+
+
+def test_main_passes_a_given_collection_to_chunk_database(monkeypatch):
+    collection_names = []
+
+    def create_database(weaviate_settings):
+        collection_names.append(weaviate_settings.collection)
+        return StubChunkDatabase(OTHER_MATCHING)
+
+    monkeypatch.chdir(REPOSITORY_ROOT)
+    monkeypatch.setattr(migrate_main, "ChunkDatabase", create_database)
+    assert run_main(monkeypatch, "--weaviate-collection", OTHER_COLLECTION_NAME) == 0
+    assert collection_names == [OTHER_COLLECTION_NAME]
+
+
+def test_main_refuses_recreate_without_a_collection_before_opening_chunk_database(monkeypatch, capsys):
+    monkeypatch.chdir(REPOSITORY_ROOT)
+    monkeypatch.setattr(migrate_main, "ChunkDatabase", lambda weaviate_settings: pytest.fail("ChunkDatabase opened"))
+    assert run_main(monkeypatch, "--recreate") == 1
+    assert "--weaviate-collection is required" in capsys.readouterr().err
+
+
+def test_main_recreates_the_production_collection_after_yes(monkeypatch, capsys):
     database = StubChunkDatabase(MATCHING)
     monkeypatch.chdir(REPOSITORY_ROOT)
     monkeypatch.setattr(migrate_main, "ChunkDatabase", lambda weaviate_settings: database)
-    assert run_main(monkeypatch, "--recreate") == 0
+    monkeypatch.setattr(sys, "stdin", StubTerminalInput("yes\n"))
+    assert run_main(monkeypatch, "--recreate", "--weaviate-collection", COLLECTION_NAME) == 0
     assert database.log == ["delete_collection", "create_collection"]
+    assert "This is the production collection NovaOpsChunk. Are you sure? (yes/no)" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("stdin", [StubTerminalInput("no\n"), StubTerminalInput("\n"), io.StringIO("yes\n")])
+def test_main_changes_nothing_in_the_production_collection_without_yes(monkeypatch, capsys, stdin):
+    monkeypatch.chdir(REPOSITORY_ROOT)
+    monkeypatch.setattr(migrate_main, "ChunkDatabase", lambda weaviate_settings: pytest.fail("ChunkDatabase opened"))
+    monkeypatch.setattr(sys, "stdin", stdin)
+    assert run_main(monkeypatch, "--recreate", "--weaviate-collection", COLLECTION_NAME) == 1
+    assert "not confirmed; nothing was changed" in capsys.readouterr().err
+
+
+def test_migrate_collection_names_a_differing_other_collection_in_its_note(capsys):
+    state = CollectionState(OTHER_COLLECTION_NAME, CollectionStateKind.DIFFERING, ("property 'subjects' is missing",))
+    assert migrate_collection(StubChunkDatabase(state), recreate=False) == 1
+    assert "uv run migrate --recreate --weaviate-collection TestOtherChunk" in capsys.readouterr().err
 
 
 def test_main_fails_when_weaviate_does_not_answer(monkeypatch, capsys):

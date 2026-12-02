@@ -6,10 +6,9 @@ from yapypl import CollectorHandler
 
 from rag_advanced.db.chunk_database import ChunkDatabase
 from rag_advanced.db.collection_definition import ChunkRecord
+from rag_advanced.db.collection_hints import incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
 from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message import EmbeddedChunkMessage
-
-_RUN_AGAIN = 'The collection may be incomplete; run "uv run ingest" again.'
 
 
 @dataclass(frozen=True)
@@ -40,9 +39,10 @@ class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, In
     that fails before the end leaves the collection as it was.
     """
 
-    def __init__(self, chunk_database: ChunkDatabase) -> None:
+    def __init__(self, chunk_database: ChunkDatabase, collection_name: str) -> None:
         super().__init__(name="chunk-replacement", description="replaces the chunks of the collection with the run's")
         self._chunk_database = chunk_database
+        self._run_again = incomplete_collection_hint(collection_name)  # the collection the database writes
         self._records: list[ChunkRecord] = []
         self._documents: dict[str, DocumentReport] = {}  # by source, in the order the chunks came
 
@@ -69,9 +69,9 @@ class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, In
             self._chunk_database.replace_chunks(self._records)
             stored_count = self._chunk_database.count_chunks()
         except Exception as error:
-            raise ChunkReplacementError(f"the chunks were not fully replaced: {error}. {_RUN_AGAIN}") from error
+            raise ChunkReplacementError(f"the chunks were not fully replaced: {error}. {self._run_again}") from error
         if stored_count != len(self._records):
             raise ChunkReplacementError(
-                f"the collection holds {stored_count} chunks, but {len(self._records)} were written. {_RUN_AGAIN}"
+                f"the collection holds {stored_count} chunks, but {len(self._records)} were written. {self._run_again}"
             )
         return IngestResult(documents=tuple(self._documents.values()), chunk_count=stored_count)

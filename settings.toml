@@ -4,12 +4,10 @@
 # folder of this file.
 #
 # Tables are grouped by owner: [ingest...] belongs to ingest, [query...] to
-# query, [evals...] to the eval; [embedding], [subjects] and [weaviate] are shared.
+# query, [evals...] to the eval, [migrate...] to migrate and [doctor...] to the
+# doctor; [access], [embedding], [subjects] and [weaviate] are shared.
 # Each table maps to a model of the settings module, built by the
 # settings-from-toml skill; changing a key changes that model in the same edit.
-#
-# Not here yet, added when chosen: the OpenAI models of the eval's judges,
-# with their prices.
 
 # --- Ingest ------------------------------------------------------------------
 # Defaults of ingest command-line parameters; a key is named like its
@@ -110,9 +108,60 @@ If the documents do not answer the question, \
 say that the documents do not answer it."""
 
 # --- Evals -------------------------------------------------------------------
+# Defaults of the eval's command-line parameters; a key is named like its
+# parameter (runs -> --runs). The run parameters of [query.defaults] and
+# --weaviate-collection are parameters of the eval too.
 [evals.defaults]
-questions = "evals/eval_questions.jsonl"   # the labelled test set
-results = "evals/results"                  # one file of results per run
+questions = "evals/eval_questions.jsonl"   # the labelled test set (--questions)
+results = "evals/results"                  # one file of results per run (--results)
+runs = 3                                   # runs of one configuration; 1 or more (--runs)
+
+# The judges: one call each per answerable question. The verdicts are the
+# model's; the scores are computed from them by code.
+[evals.faithfulness]
+model = "gpt-6.1-terra"      # USD 1.00 / 1M input, 5.00 / 1M output tokens (developers.openai.com, checked 2026-12-02)
+reasoning_effort = "medium"  # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You check whether an answer is supported by the documents it was written from. \
+Split the answer into its claims: each statement of a fact, a number, a rule or a step. \
+A statement that the documents do not answer the question is not a claim. \
+For each claim, say whether the documents state it or it follows from them directly. \
+Judge only against the documents given to you, not against what you know."""
+
+[evals.context_relevance]
+model = "gpt-6.1-terra"      # USD 1.00 / 1M input, 5.00 / 1M output tokens (developers.openai.com, checked 2026-12-02)
+reasoning_effort = "medium"  # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You check whether passages of company documents help answer a question. \
+For each passage, by its id, say whether it holds information that helps answer the question. \
+Judge each passage on its own. Give one verdict for every id."""
+
+[evals.completeness]
+model = "gpt-6.1-terra"      # USD 1.00 / 1M input, 5.00 / 1M output tokens (developers.openai.com, checked 2026-12-02)
+reasoning_effort = "medium"  # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You check whether an answer states the key facts of a complete answer to a question. \
+For each key fact, by its id, say whether the answer states it, in any words. \
+A fact that the answer states only in part, or contradicts, is not stated. \
+Give one verdict for every id."""
+
+# The refusal check: one call per question whose right answer is a refusal.
+[evals.refusal]
+model = "gpt-6.1-terra"      # USD 1.00 / 1M input, 5.00 / 1M output tokens (developers.openai.com, checked 2026-12-02)
+reasoning_effort = "medium"  # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
+instructions = """\
+You check whether an answer declines to answer a question. \
+An answer declines when it says that the documents it was given do not answer the question \
+and gives no answer of its own. An answer that answers the question, in whole or in part, \
+does not decline. Say whether the answer declines, and why, in one sentence."""
+
+# --- Migrate and doctor --------------------------------------------------------
+# migrate and doctor have no settings of their own. Their one parameter,
+# --weaviate-collection, is the key collection of the shared table [weaviate];
+# these empty tables make them components of apply_parameters.
+[migrate.defaults]
+
+[doctor.defaults]
 
 # --- Shared --------------------------------------------------------------------
 # Who may read what: each access level with the groups whose documents it may

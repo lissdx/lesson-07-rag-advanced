@@ -38,6 +38,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = [
     "integration: calls the real OpenAI API; runs only on Yuri's word",
     "weaviate: needs the local Weaviate of make setup; runs with uv run pytest -m weaviate",

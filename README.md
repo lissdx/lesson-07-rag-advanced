@@ -2,7 +2,7 @@
 
 The homework of Lesson 07 (RAG Advanced) of the DevOps Experts AI Engineer course: one production RAG pipeline over the NovaOps employee handbook and manager playbook, with an eval harness that proves every change. It is the retrieval core of the course's final project, the NovaOps internal assistant.
 
-Status: the project is set up; the specs and the code come next. Where everything lives: [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md).
+Status: stages 1 to 3 (setup, ingest, query) are built and accepted. Stage 4, the eval, is built; its paid steps, the integration tests of its judges and the eval runs of the comparison plan, have not run yet, so `evals/RESULTS.md`, written from those runs, does not exist yet. The specs of the stages are in [`.kiro/specs/`](.kiro/specs/). Where everything lives: [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md).
 
 ## The four exercises
 
@@ -19,16 +19,20 @@ The course models are Amazon Nova; this project uses OpenAI models for embedding
 
 ## Evals
 
-[`evals/eval_questions.jsonl`](evals/eval_questions.jsonl) is the test set of exercise 2, 27 questions, one JSON object per line. The course lab ships its question set as `data/eval_questions.jsonl`; here it lives in `evals/`, as the questions of the Lesson 06 study did. It holds:
+[`evals/eval_questions.jsonl`](evals/eval_questions.jsonl) is the test set of exercise 2, 30 questions, one JSON object per line. The course lab ships its question set as `data/eval_questions.jsonl`; here it lives in `evals/`, as the questions of the Lesson 06 study did. It holds:
 
 - the 10 questions of the course lab, with the lab's fields: `id`, `access_level` (`employee` or `manager`; the lab calls it `audience`), `question`, `expect_refusal`, `key_facts` (what a complete answer states; the completeness judge checks them);
 - the 14 questions of our Lesson 06 study, ids starting with `L6_`, with their key facts checked against the documents; the question how a manager prepares for a 1:1 is asked by an employee too, who must get a refusal;
-- 3 new questions: a manager's promotion question, a conversational question and a two-part one for query rewriting.
+- 3 new questions: a manager's promotion question, a conversational question and a two-part one for query rewriting;
+- 3 questions of the category `recency`, ids starting with `RECENCY_`, for the recency filter: a period that holds the expected source; a period that leaves it out while no other readable document answers (a refusal); and the year 1900, which holds no document (a refusal).
 
-Two fields are added to every question:
+Two fields are added to every question, and a third to the `recency` questions:
 
-- `expected_source`: every file that answers the question, as `<corpus>/<file>`; empty when the right answer is a refusal. For a `single_fact` question any one of the files is enough; for a `cross_source` question each file answers a part, and all are needed.
-- `category`: `single_fact`, `cross_source`, `access` (the answer exists only in files the asker may not read) or `unanswerable` (no file answers it).
+- `expected_source`: every file that answers the question, as `<corpus>/<file>`; empty when the right answer is a refusal. For a `single_fact` or `recency` question any one of the files is enough; for a `cross_source` question each file answers a part, and all are needed.
+- `category`: `single_fact`, `cross_source`, `access` (the answer exists only in files the asker may not read), `unanswerable` (no file answers it) or `recency` (the answer depends on the period of `updated`).
+- `updated`: only on a `recency` question, the period the eval puts into the question's request, as `updated` of a query request.
+
+The eval checks every rule of the test set before any model call.
 
 ## Development
 
@@ -44,15 +48,21 @@ Run the commands from the repository root.
 | Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` |
 | Stop the local Weaviate; its data stays | `make weaviate-down` |
 | Set up the environment | `uv sync` |
-| Fill the collection from `data/`: tag, chunk and embed every document, then replace all chunks of the collection; calls OpenAI (cost below) | `uv run ingest` |
-| Ingest with the other chunking strategy, or other values of its keys; `uv run ingest --help` lists the parameters | `uv run ingest --strategy sentence_packing`, `uv run ingest --chunk-size 300` |
+| Fill a collection from `data/`: tag, chunk and embed every document, then replace all chunks of the collection; calls OpenAI (cost below) | `uv run ingest --weaviate-collection <name>` |
+| Ingest with the other chunking strategy, or other values of its keys; `uv run ingest --help` lists the parameters | `uv run ingest --weaviate-collection <name> --strategy sentence_packing`, `... --chunk-size 300` |
+| Create the collection of an experiment, before its ingest | `uv run migrate --weaviate-collection <name>` |
+| Check another collection than the production one | `uv run doctor --weaviate-collection <name>` |
 | Answer one question for an access level and print a report: the answer with its citations, the sources, and how they were found; calls OpenAI (cost below) | `uv run query '{"question": "How do promotions work?", "access_level": "employee"}'` |
 | Query in a period of `last_updated`, with other run parameters | `uv run query '{"question": "How do I get one of my reports promoted?", "access_level": "manager", "updated": {"from": "2025-01-01"}, "parameters": {"search": "hybrid", "rewriting": true}}'` |
+| Run the eval: the test set `runs` times with one set of run parameters, a summary and a results file per run; calls OpenAI (cost below) | `uv run python -m evals.main`, `uv run python -m evals.main --top-k 5` |
+| Print the tables of the saved results files, or compare the configurations of two of them; no model call | `uv run python -m evals.report`, `uv run python -m evals.report --compare <file> <file>` |
 | Run the tests | `uv run pytest` |
 | Run the tests against the local Weaviate, on a collection of their own; no model call | `uv run pytest -m weaviate` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
 
-`uv run ingest` takes `--source`, `--strategy` and the keys of the chosen strategy's table in `settings.toml`; a parameter left out keeps its value from `settings.toml`. It runs only when the doctor's `collection` check would pass, and it changes the collection only after every document has been tagged, chunked and embedded.
+`NovaOpsChunk`, the collection named by `collection` of `[weaviate]`, is the production collection: query, the eval and the doctor read it, and nothing else changes it. `migrate`, `ingest`, `doctor` and the eval take the collection with `--weaviate-collection <name>`; without it, `migrate`, `doctor` and the eval use the production collection. `ingest` and `migrate --recreate` require it, so that nothing writes or deletes a collection that nobody named; when they name the production collection, they first ask "This is the production collection NovaOpsChunk. Are you sure? (yes/no)" and go on only after `yes`. An experiment, such as another chunking, gets a collection of its own: `uv run migrate --weaviate-collection <name>` creates it, `uv run ingest --weaviate-collection <name> ...` fills it, and it is kept, so later eval runs measure it with `--weaviate-collection <name>` without a new ingest.
+
+`uv run ingest` takes `--weaviate-collection`, `--source`, `--strategy` and the keys of the chosen strategy's table in `settings.toml`; a parameter left out keeps its value from `settings.toml`. It runs only when the doctor's `collection` check would pass for that collection, and it changes the collection only after every document has been tagged, chunked and embedded.
 
 One run of `uv run ingest` costs about USD 0.11 to 0.35. It makes one `gpt-6-luna` call per document at `reasoning_effort = "xhigh"`, whose reasoning tokens are paid as output, and one `text-embedding-3-large` call per chunk. The range assumes 32 documents of 78,324 words, 1.3 tokens per word, 5,000 to 20,000 reasoning tokens per document, the default `fixed_size` chunking, and the prices of `settings.toml`, checked on 2026-12-01; the real reasoning tokens show in OpenAI's usage after the first run. The calculation is in "Cost of one run" of [`.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/design.md`](.kiro/specs/stage-2-setup-of-docshomework_briefmdv2/design.md).
 
@@ -66,6 +76,10 @@ One run of `uv run ingest` costs about USD 0.11 to 0.35. It makes one `gpt-6-lun
 It runs only when the doctor's `collection` check would pass and the collection holds chunks.
 
 One request costs about USD 0.002 to 0.005 at the defaults, and about USD 0.004 to 0.009 with the rewriting into five search queries and hybrid search. It makes `gpt-6-luna` calls: the rewriting when it is on and the planning of each search query at `reasoning_effort = "low"`, the reranking and the answer at `"medium"`, whose reasoning tokens are paid as output; and one `text-embedding-3-large` call per search query. The range assumes chunks of about 250 words at 1.3 tokens per word, 200 to 1,000 reasoning tokens per `"low"` call and 1,000 to 4,000 per `"medium"` call, and the prices of `settings.toml`, checked on 2026-12-01. The calculation is in "Cost of one request" of [`.kiro/specs/stage-3-query-of-docshomework_briefmd/design.md`](.kiro/specs/stage-3-query-of-docshomework_briefmd/design.md).
+
+`uv run python -m evals.main` runs the test set `runs` times (3 by default) with one set of run parameters, on the production collection or the one given with `--weaviate-collection`. It takes the run parameters of `[query.defaults]` as `--search`, `--rewriting` / `--no-rewriting`, `--rewriting-max-queries`, `--planner-max-subjects`, `--retrieve-n` and `--top-k`, and the keys of `[evals.defaults]` as `--questions`, `--results` and `--runs`; `--help` lists them. Each question runs through the query pipeline of `uv run query`; an answerable question is then scored with Recall@k and MRR and by three judges (faithfulness, context relevance, completeness), a refusal question by the refusal check, and every chunk is checked for the access level. A failed question is recorded and the run goes on. Each run prints a summary and saves one results file in `evals/results/`, named by its UTC start; the eval exits with 1 when a run found a chunk outside the asker's groups. `uv run python -m evals.report` reads the results files, groups the runs into configurations and prints Markdown tables with the mean and the spread of each metric; `--compare` compares the configurations of two files, also on the questions without a repair.
+
+One run of the eval costs about USD 0.57 to 1.83 at the defaults, and about USD 0.63 to 1.95 with the rewriting into five search queries and hybrid search. It makes the calls of query for each of the 30 questions, then `gpt-6.1-terra` calls at `reasoning_effort = "medium"`: three judge calls per answerable question (24) and one refusal check per refusal question (6), whose reasoning tokens are paid as output. The range assumes 1,000 to 4,000 reasoning tokens per judge call, three kept chunks of about 345 tokens, and the prices of `settings.toml`, checked on 2026-12-02; each 1,000 reasoning tokens more per judge call add about USD 0.39 to a run. The results files record the real tokens of each model. The calculation is in "Cost" of [`.kiro/specs/stage-4-eval-of-docshomework_briefmd/design.md`](.kiro/specs/stage-4-eval-of-docshomework_briefmd/design.md).
 
 The settings module is built from `settings.toml` by the `settings-from-toml` skill in [`.agents/skills/settings-from-toml/`](.agents/skills/settings-from-toml/), linked for Claude Code from `.claude/skills/`.
 

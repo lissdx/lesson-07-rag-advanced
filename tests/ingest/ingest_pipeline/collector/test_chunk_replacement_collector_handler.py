@@ -6,6 +6,7 @@ import pytest
 
 from rag_advanced.db.chunk_database import ChunksRefusedError
 from rag_advanced.db.collection_definition import Audience, ChunkRecord
+from rag_advanced.db.collection_hints import incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.collector.chunk_replacement_collector_handler import (
     ChunkReplacementCollectorHandler,
     ChunkReplacementError,
@@ -19,6 +20,8 @@ PROMOTION = DocumentMetadata("manager_playbook/promotion.md", "manager_playbook"
 SEVERANCE = DocumentMetadata("handbook/severance.md", "handbook", Audience.ALL, date(2023, 11, 14))
 PROMOTION_SUBJECTS = ("careers_titles_and_promotions",)
 SEVERANCE_SUBJECTS = ("severance_and_termination", "pay_and_benefits")
+COLLECTION_NAME = "TestOtherChunk"
+RUN_AGAIN = incomplete_collection_hint(COLLECTION_NAME)
 
 
 def embedded(metadata: DocumentMetadata, subjects: tuple[str, ...], text: str, value: float) -> EmbeddedChunkMessage:
@@ -65,7 +68,7 @@ class MiscountingChunkDatabase(StubChunkDatabase):
 
 
 def collect(database: StubChunkDatabase):
-    collector = ChunkReplacementCollectorHandler(database)
+    collector = ChunkReplacementCollectorHandler(database, COLLECTION_NAME)
     for message in MESSAGES:
         collector.handle(message)
     return collector.finish()
@@ -117,7 +120,7 @@ def test_chunk_replacement_collector_handler_finish_returns_the_documents_and_th
 
 def test_chunk_replacement_collector_handler_handle_writes_nothing():
     database = StubChunkDatabase()
-    collector = ChunkReplacementCollectorHandler(database)
+    collector = ChunkReplacementCollectorHandler(database, COLLECTION_NAME)
     for message in MESSAGES:
         collector.handle(message)
     assert database.log == []
@@ -128,8 +131,7 @@ def test_chunk_replacement_collector_handler_finish_raises_chunk_replacement_err
         collect(RefusingChunkDatabase())
     message = str(caught.value)
     assert "Weaviate refused 1 of 3 chunks" in message
-    assert "may be incomplete" in message
-    assert '"uv run ingest"' in message
+    assert message.endswith(RUN_AGAIN)
     assert isinstance(caught.value.__cause__, ChunksRefusedError)
 
 
@@ -139,4 +141,4 @@ def test_chunk_replacement_collector_handler_finish_raises_chunk_replacement_err
     message = str(caught.value)
     assert "holds 2 chunks" in message
     assert "3 were written" in message
-    assert "may be incomplete" in message
+    assert message.endswith(RUN_AGAIN)

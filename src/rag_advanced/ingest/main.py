@@ -1,13 +1,15 @@
-"""The command ingest: fills the chunk collection with the chunks of the corpora of `data/`.
+"""The command ingest: fills a chunk collection with the chunks of the corpora of `data/`.
 
-    uv run ingest                                   # the parameters of settings.toml
-    uv run ingest --strategy sentence_packing       # the other chunking strategy
-    uv run ingest --chunk-size 300 --chunk-overlap 60
+    uv run ingest --weaviate-collection <name>                                # the parameters of settings.toml
+    uv run ingest --weaviate-collection <name> --strategy sentence_packing   # the other chunking strategy
+    uv run ingest --weaviate-collection <name> --chunk-size 300 --chunk-overlap 60
 
-Each document is tagged with its subjects, cut into chunks and each chunk is
-embedded; only then are all chunks of the collection replaced with the chunks
-of this run. It calls OpenAI: one tagging call per document and one embedding
-call per chunk.
+--weaviate-collection is required: ingest writes only a collection that was
+named. For the production collection, the one `collection` of [weaviate]
+names, it first asks whether you are sure. Each document is tagged with its
+subjects, cut into chunks and each chunk is embedded; only then are all chunks
+of the collection replaced with the chunks of this run. It calls OpenAI: one
+tagging call per document and one embedding call per chunk.
 """
 
 import argparse
@@ -23,6 +25,13 @@ from yapypl import Pipeline, PipelineRunError
 
 from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError
 from rag_advanced.db.collection_definition import CollectionStateKind
+from rag_advanced.db.collection_guard import (
+    NOT_CONFIRMED,
+    CollectionNotNamedError,
+    confirm_collection_write,
+    require_collection_name,
+)
+from rag_advanced.db.collection_hints import differing_collection_note, missing_collection_hint
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.ingest.ingest_pipeline.collector.chunk_replacement_collector_handler import (
     ChunkReplacementCollectorHandler,
@@ -54,22 +63,30 @@ from rag_advanced.ingest.ingest_pipeline.processors.tagging.subject_tagging_proc
 from rag_advanced.ingest.ingest_pipeline.splitters.exploding.chunk_exploding_splitter_handler import (
     ChunkExplodingSplitterHandler,
 )
-from rag_advanced.migrate.main import RECREATE_NOTE
 from rag_advanced.settings import Settings, apply_parameters, load_secrets, load_settings
 
 PIPELINE_NAME = "ingest"
 _FILL_ENV = "Copy .env.example to .env and fill it in."
-_RUN_MIGRATE = "Run: make migrate"
 _COLLECTION_UNCHANGED = "The collection was not changed."
 _LABEL_WIDTH = 10
 
 
 def main() -> int:
-    arguments = _parse_arguments()
+    arguments = vars(_parse_arguments())
     try:
-        settings = apply_parameters(load_settings(), "ingest", vars(arguments))
+        require_collection_name(arguments)
+    except CollectionNotNamedError as error:
+        print(error, file=sys.stderr)
+        return 1
+    try:
+        file_settings = load_settings()
+        settings = apply_parameters(file_settings, "ingest", arguments)
     except (FileNotFoundError, tomllib.TOMLDecodeError, ValidationError) as error:
         print(f"settings: {error}", file=sys.stderr)
+        return 1
+    production_collection_name = file_settings.weaviate.collection
+    if not confirm_collection_write(settings.weaviate.collection, production_collection_name):
+        print(NOT_CONFIRMED, file=sys.stderr)
         return 1
     try:
         load_secrets(settings.base_dir)
@@ -81,7 +98,10 @@ def main() -> int:
         with ChunkDatabase(settings.weaviate) as chunk_database:
             state = chunk_database.check_collection()
             if state.kind is not CollectionStateKind.MATCHING:
-                hint = _RUN_MIGRATE if state.kind is CollectionStateKind.MISSING else RECREATE_NOTE
+                if state.kind is CollectionStateKind.MISSING:
+                    hint = missing_collection_hint(state.collection_name, production_collection_name)
+                else:
+                    hint = differing_collection_note(state.collection_name)
                 print(f"{state.message}\n{hint}", file=sys.stderr)
                 return 1
             with OpenAIClient() as openai_client:
@@ -118,7 +138,7 @@ def create_ingest_pipeline(
         .add_processor(ChunkingProcessorHandler(chunking_strategy))
         .add_splitter(ChunkExplodingSplitterHandler())
         .add_processor(EmbeddingProcessorHandler(embedding_strategy))
-        .add_collector(ChunkReplacementCollectorHandler(chunk_database))
+        .add_collector(ChunkReplacementCollectorHandler(chunk_database, settings.weaviate.collection))
     )
 
 
@@ -160,6 +180,10 @@ def _parse_arguments() -> argparse.Namespace:
         prog="ingest",
         description="Fill the chunk collection with the tagged, chunked and embedded documents of the corpora.",
         argument_default=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--weaviate-collection",
+        help="the collection to fill ([weaviate] collection); required",
     )
     parser.add_argument("--source", type=Path, help="folder with the corpora ([ingest.defaults])")
     parser.add_argument("--strategy", help="chunking strategy: fixed_size or sentence_packing ([ingest.defaults])")

@@ -114,10 +114,10 @@
         "In a new Worktrunk worktree (wt switch --create stage-4-eval --no-cd)"
       ],
       "recommended": "On main in this repository, without a worktree, as stages 1 to 3",
-      "answer": null
+      "answer": "On main in this repository, without a worktree: the execution handoff runs the build in /Users/lissdx/dev/ClaudeCode/lesson-07-rag-advanced, as tasks.md says."
     }
   ],
-  "blocking": "Yuri's review of tasks.md and his answer on where stage 4 is built.",
+  "blocking": "Tasks 1 to 16 are done; tasks 17 to 19 call OpenAI and wait for Yuri's word, one step at a time.",
   "context": {
     "template": "The stage 3 spec (.kiro/specs/stage-3-query-of-docshomework_briefmd/) and the query application in src/rag_advanced/query/"
   }

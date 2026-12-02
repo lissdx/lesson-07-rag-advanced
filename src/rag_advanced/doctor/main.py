@@ -1,24 +1,36 @@
 """The command doctor: says whether the project is ready to run, and what to run when it is not.
 
-    uv run doctor   # run by make setup and make doctor
+    uv run doctor                                 # run by make setup and make doctor
+    uv run doctor --weaviate-collection <name>    # checks another collection, such as an experiment's
 
 It checks, in order: the settings, the secrets, Weaviate over REST and over
-gRPC, and the chunk collection. A check whose dependency did not pass is
+gRPC, and the chunk collection, by default the production collection that
+`collection` of [weaviate] names. A check whose dependency did not pass is
 skipped. It changes nothing, calls no model and never prints a secret's value.
 """
 
+import argparse
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from dotenv import dotenv_values
 from pydantic import ValidationError
 
 from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError
 from rag_advanced.db.collection_definition import CollectionState, CollectionStateKind
-from rag_advanced.migrate.main import RECREATE_NOTE
-from rag_advanced.settings import ENV_EXAMPLE_FILE, SETTINGS_FILE, Weaviate, load_secrets, load_settings
+from rag_advanced.db.collection_hints import differing_collection_note, missing_collection_hint
+from rag_advanced.settings import (
+    ENV_EXAMPLE_FILE,
+    SETTINGS_FILE,
+    Weaviate,
+    apply_parameters,
+    load_secrets,
+    load_settings,
+)
 
 RUN_WEAVIATE_UP = "Run: make weaviate-up"
 
@@ -39,15 +51,25 @@ class CheckResult:
 
 
 def main() -> int:
-    results = run_checks()
+    parser = argparse.ArgumentParser(
+        prog="doctor",
+        description="Say whether the project is ready to run, and what to run when it is not.",
+        argument_default=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--weaviate-collection",
+        help="the collection to check ([weaviate] collection); without it, the production collection",
+    )
+    results = run_checks(vars(parser.parse_args()))
     print(format_report(results))
     return 0 if _all_passed(results) else 1
 
 
-def run_checks() -> list[CheckResult]:
+def run_checks(given_parameters: Mapping[str, Any]) -> list[CheckResult]:
     """Run the checks in order; a check whose dependency did not pass is skipped, naming the check that failed."""
     try:
-        settings = load_settings()
+        file_settings = load_settings()
+        settings = apply_parameters(file_settings, "doctor", given_parameters)
     except (FileNotFoundError, tomllib.TOMLDecodeError, ValidationError) as error:
         return [
             CheckResult(
@@ -60,7 +82,7 @@ def run_checks() -> list[CheckResult]:
     return [
         CheckResult("settings", CheckOutcome.OK, str(settings.base_dir / SETTINGS_FILE)),
         _check_secrets(settings.base_dir),
-        *_check_weaviate(settings.weaviate),
+        *_check_weaviate(settings.weaviate, file_settings.weaviate.collection),
     ]
 
 
@@ -93,7 +115,7 @@ def _check_secrets(base_dir: Path) -> CheckResult:
     return CheckResult("secrets", CheckOutcome.OK, names)
 
 
-def _check_weaviate(weaviate_settings: Weaviate) -> list[CheckResult]:
+def _check_weaviate(weaviate_settings: Weaviate, production_collection_name: str) -> list[CheckResult]:
     """The checks weaviate-rest, weaviate-grpc and collection; one opening of ChunkDatabase serves all three."""
     rest_address = f"{weaviate_settings.host}:{weaviate_settings.http_port}"
     grpc_address = f"{weaviate_settings.host}:{weaviate_settings.grpc_port}"
@@ -107,7 +129,7 @@ def _check_weaviate(weaviate_settings: Weaviate) -> list[CheckResult]:
                 state = database.check_collection()
             except DatabaseUnavailableError as error:
                 return [*opened, CheckResult("collection", CheckOutcome.FAIL, f"{error}\n{RUN_WEAVIATE_UP}")]
-            return [*opened, _collection_result(state)]
+            return [*opened, _collection_result(state, production_collection_name)]
     except DatabaseUnavailableError as error:
         if error.protocol == "REST":
             return [
@@ -121,11 +143,13 @@ def _check_weaviate(weaviate_settings: Weaviate) -> list[CheckResult]:
         ]
 
 
-def _collection_result(state: CollectionState) -> CheckResult:
+def _collection_result(state: CollectionState, production_collection_name: str) -> CheckResult:
+    name = state.collection_name
     match state.kind:
         case CollectionStateKind.MATCHING:
             return CheckResult("collection", CheckOutcome.OK, state.message)
         case CollectionStateKind.MISSING:
-            return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\nRun: make migrate")
+            hint = missing_collection_hint(name, production_collection_name)
+            return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\n{hint}")
         case CollectionStateKind.DIFFERING:
-            return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\n{RECREATE_NOTE}")
+            return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\n{differing_collection_note(name)}")

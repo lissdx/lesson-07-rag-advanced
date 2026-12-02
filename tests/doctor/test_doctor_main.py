@@ -1,6 +1,7 @@
 """Tests of the command doctor."""
 
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -8,8 +9,8 @@ import pytest
 import rag_advanced.doctor.main as doctor_main
 from rag_advanced.db.chunk_database import DatabaseUnavailableError
 from rag_advanced.db.collection_definition import CollectionState, CollectionStateKind
+from rag_advanced.db.collection_hints import differing_collection_note
 from rag_advanced.doctor.main import CheckOutcome, CheckResult, format_report, main, run_checks
-from rag_advanced.migrate.main import RECREATE_NOTE
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
 SECRET_NAME = "OPENAI_API_KEY"
@@ -69,8 +70,9 @@ def use_database(monkeypatch, database) -> None:
     monkeypatch.setattr(doctor_main, "ChunkDatabase", lambda weaviate_settings: database)
 
 
-def run_doctor(capsys) -> tuple[int, str]:
+def run_doctor(monkeypatch, capsys, *arguments: str) -> tuple[int, str]:
     """Run the command; return its exit code and its output, which must never hold the secret's value."""
+    monkeypatch.setattr(sys, "argv", ["doctor", *arguments])
     exit_code = main()
     output = capsys.readouterr()
     assert SECRET_VALUE not in output.out + output.err
@@ -101,7 +103,7 @@ def line_of(output: str, check_name: str) -> str:
 def test_main_reports_ready_when_every_check_passes(project, monkeypatch, capsys):
     database = StubChunkDatabase(MATCHING)
     use_database(monkeypatch, database)
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 0
     assert outcomes(output) == dict.fromkeys(CHECK_NAMES, "ok")
     assert output.splitlines()[-1] == "ready"
@@ -111,7 +113,7 @@ def test_main_reports_ready_when_every_check_passes(project, monkeypatch, capsys
 
 def test_main_reports_the_settings_file_and_the_secret_names(project, monkeypatch, capsys):
     use_database(monkeypatch, StubChunkDatabase(MATCHING))
-    _, output = run_doctor(capsys)
+    _, output = run_doctor(monkeypatch, capsys)
     assert str(project / "settings.toml") in line_of(output, "settings")
     assert SECRET_NAME in line_of(output, "secrets")
     assert "127.0.0.1:8080" in line_of(output, "weaviate-rest")
@@ -121,7 +123,7 @@ def test_main_reports_the_settings_file_and_the_secret_names(project, monkeypatc
 def test_main_skips_every_other_check_without_a_settings_file(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     use_database(monkeypatch, StubChunkDatabase(MATCHING))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output) == {
         "settings": "FAIL",
@@ -140,7 +142,7 @@ def test_main_fails_the_settings_check_on_settings_that_lack_a_key(project, monk
     text = (project / "settings.toml").read_text().replace('collection = "NovaOpsChunk"', "")
     (project / "settings.toml").write_text(text)
     use_database(monkeypatch, StubChunkDatabase(MATCHING))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output)["settings"] == "FAIL"
     assert "Field required" in output
@@ -154,7 +156,7 @@ def test_main_fails_the_secrets_check_on_a_missing_secret(project, monkeypatch, 
     else:
         monkeypatch.setenv(SECRET_NAME, value)
     use_database(monkeypatch, StubChunkDatabase(MATCHING))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output) == {
         "settings": "ok",
@@ -170,7 +172,7 @@ def test_main_fails_the_secrets_check_on_a_missing_secret(project, monkeypatch, 
 
 def test_main_skips_grpc_and_collection_when_rest_fails(project, monkeypatch, capsys):
     use_database(monkeypatch, UnavailableChunkDatabase("REST", 8080))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output) == {
         "settings": "ok",
@@ -187,7 +189,7 @@ def test_main_skips_grpc_and_collection_when_rest_fails(project, monkeypatch, ca
 
 def test_main_skips_collection_when_grpc_fails(project, monkeypatch, capsys):
     use_database(monkeypatch, UnavailableChunkDatabase("gRPC", 50051))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output) == {
         "settings": "ok",
@@ -203,7 +205,7 @@ def test_main_skips_collection_when_grpc_fails(project, monkeypatch, capsys):
 
 def test_main_fails_the_collection_check_on_a_missing_collection(project, monkeypatch, capsys):
     use_database(monkeypatch, StubChunkDatabase(MISSING))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output)["collection"] == "FAIL"
     assert "collection NovaOpsChunk is missing" in output
@@ -213,18 +215,33 @@ def test_main_fails_the_collection_check_on_a_missing_collection(project, monkey
 
 def test_main_fails_the_collection_check_on_a_differing_collection(project, monkeypatch, capsys):
     use_database(monkeypatch, StubChunkDatabase(DIFFERING))
-    exit_code, output = run_doctor(capsys)
+    exit_code, output = run_doctor(monkeypatch, capsys)
     assert exit_code == 1
     assert outcomes(output)["collection"] == "FAIL"
     assert "collection NovaOpsChunk differs from the definition:" in output
     assert "property 'subjects' is missing" in output
-    assert RECREATE_NOTE in output
+    assert " ".join(differing_collection_note(COLLECTION_NAME).split()) in " ".join(output.split())
     assert output.splitlines()[-1] == "not ready"
 
 
 def test_run_checks_returns_the_checks_in_order(project, monkeypatch):
     use_database(monkeypatch, StubChunkDatabase(MATCHING))
-    assert [result.name for result in run_checks()] == list(CHECK_NAMES)
+    assert [result.name for result in run_checks({})] == list(CHECK_NAMES)
+
+
+def test_main_checks_a_given_collection_and_names_it_in_the_hint(project, monkeypatch, capsys):
+    collection_names = []
+
+    def create_database(weaviate_settings):
+        collection_names.append(weaviate_settings.collection)
+        return StubChunkDatabase(CollectionState("TestOtherChunk", CollectionStateKind.MISSING, ()))
+
+    monkeypatch.setattr(doctor_main, "ChunkDatabase", create_database)
+    exit_code, output = run_doctor(monkeypatch, capsys, "--weaviate-collection", "TestOtherChunk")
+    assert exit_code == 1
+    assert collection_names == ["TestOtherChunk"]
+    assert "collection TestOtherChunk is missing" in output
+    assert "Run: uv run migrate --weaviate-collection TestOtherChunk" in output
 
 
 def test_format_report_indents_the_lines_of_a_detail_under_the_first():

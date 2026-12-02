@@ -26,8 +26,8 @@ from yapypl import CollectorHandler, FeederHandler, Pipeline, PipelineRunError
 
 from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError, RecencyRange
 from rag_advanced.db.collection_definition import CollectionStateKind, FoundChunk
+from rag_advanced.db.collection_hints import differing_collection_note, empty_collection_hint, missing_collection_hint
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
-from rag_advanced.migrate.main import RECREATE_NOTE
 from rag_advanced.query.query_pipeline.collector.cited_answer_collector_handler import CitedAnswerCollectorHandler
 from rag_advanced.query.query_pipeline.feeder.question_feeder_handler import QuestionFeederHandler
 from rag_advanced.query.query_pipeline.processors.answering.answering_processor_handler import (
@@ -93,8 +93,6 @@ from rag_advanced.settings import Settings, apply_parameters, load_secrets, load
 
 PIPELINE_NAME = "query"
 _FILL_ENV = "Copy .env.example to .env and fill it in."
-_RUN_MIGRATE = "Run: make migrate"
-_RUN_INGEST = "Run: uv run ingest"
 
 # The report (design D12): labels end in a colon; long text is wrapped at 80 characters.
 _REPORT_WIDTH = 80
@@ -140,13 +138,19 @@ def main() -> int:
         return 1
     try:
         with ChunkDatabase(settings.weaviate) as chunk_database:
+            # query reads the production collection only, so it is both the collection and the production one.
+            collection_name = settings.weaviate.collection
             state = chunk_database.check_collection()
             if state.kind is not CollectionStateKind.MATCHING:
-                hint = _RUN_MIGRATE if state.kind is CollectionStateKind.MISSING else RECREATE_NOTE
+                if state.kind is CollectionStateKind.MISSING:
+                    hint = missing_collection_hint(collection_name, collection_name)
+                else:
+                    hint = differing_collection_note(collection_name)
                 print(f"{state.message}\n{hint}", file=sys.stderr)
                 return 1
             if chunk_database.count_chunks() == 0:
-                print(f"collection {settings.weaviate.collection} holds no chunk\n{_RUN_INGEST}", file=sys.stderr)
+                hint = empty_collection_hint(collection_name)
+                print(f"collection {collection_name} holds no chunk\n{hint}", file=sys.stderr)
                 return 1
             with OpenAIClient() as openai_client:
                 query_strategies = create_query_strategies(settings, openai_client, chunk_database)

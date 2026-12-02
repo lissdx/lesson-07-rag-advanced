@@ -1,5 +1,6 @@
 """Tests of the command ingest, with stubs in place of ChunkDatabase, the OpenAI client and the strategies."""
 
+import io
 import shutil
 import sys
 from pathlib import Path
@@ -12,17 +13,18 @@ import pytest
 import rag_advanced.ingest.main as ingest_main
 from rag_advanced.db.chunk_database import ChunksRefusedError, DatabaseUnavailableError
 from rag_advanced.db.collection_definition import Audience, CollectionState, CollectionStateKind
+from rag_advanced.db.collection_hints import differing_collection_note, incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.processors.chunking.strategy.chunking_strategy import ChunkingStrategy
 from rag_advanced.ingest.ingest_pipeline.processors.embedding.strategy.embedding_strategy import EmbeddingStrategy
 from rag_advanced.ingest.ingest_pipeline.processors.tagging.strategy.subject_tagging_strategy import (
     SubjectTaggingStrategy,
 )
 from rag_advanced.ingest.main import create_ingest_pipeline, main
-from rag_advanced.migrate.main import RECREATE_NOTE
 from rag_advanced.settings import load_settings
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
-COLLECTION_NAME = "NovaOpsChunk"
+COLLECTION_NAME = "TestOtherChunk"
+PRODUCTION_COLLECTION_NAME = "NovaOpsChunk"
 SECRET_NAME = "OPENAI_API_KEY"
 SECRET_VALUE = "test-value-of-the-secret"
 MISSING = CollectionState(COLLECTION_NAME, CollectionStateKind.MISSING, ())
@@ -109,6 +111,13 @@ class StubEmbeddingStrategy(EmbeddingStrategy):
         return (float(len(text)), 1.0)
 
 
+class StubTerminalInput(io.StringIO):
+    """Standard input that is a terminal, holding what is typed into it."""
+
+    def isatty(self) -> bool:
+        return True
+
+
 @pytest.fixture
 def project(tmp_path, monkeypatch) -> Path:
     """A project folder with the repository's settings.toml, a .env.example and two documents; the secret set."""
@@ -133,7 +142,8 @@ class StubbedRun:
     def __init__(self, monkeypatch, database, subject_tagging_strategy: SubjectTaggingStrategy) -> None:
         self.database = database
         self.chunking_settings: list = []
-        monkeypatch.setattr(ingest_main, "ChunkDatabase", lambda weaviate_settings: database)
+        self.collection_names: list[str] = []
+        monkeypatch.setattr(ingest_main, "ChunkDatabase", self._open_database)
         monkeypatch.setattr(ingest_main, "OpenAIClient", StubOpenAIClient)
         monkeypatch.setattr(
             ingest_main,
@@ -147,12 +157,21 @@ class StubbedRun:
             SimpleNamespace(create=lambda settings, openai_client: StubEmbeddingStrategy()),
         )
 
+    def _open_database(self, weaviate_settings):
+        self.collection_names.append(weaviate_settings.collection)
+        return self.database
+
     def _create_chunking_strategy(self, settings) -> ChunkingStrategy:
         self.chunking_settings.append(settings.ingest.chunking.fixed_size)
         return StubChunkingStrategy()
 
 
 def run_main(monkeypatch, *arguments: str) -> int:
+    """Run ingest into the collection of the tests, COLLECTION_NAME, with the given arguments."""
+    return run_main_with_arguments(monkeypatch, "--weaviate-collection", COLLECTION_NAME, *arguments)
+
+
+def run_main_with_arguments(monkeypatch, *arguments: str) -> int:
     monkeypatch.setattr(sys, "argv", ["ingest", *arguments])
     return main()
 
@@ -198,7 +217,7 @@ def test_main_prints_the_parameters_and_the_report(project, monkeypatch, capsys)
     assert lines[5].split() == [
         "manager_playbook/promotion.md", "manager", "2024-08-05", "careers_titles_and_promotions", "3", "chunks"
     ]
-    assert lines[6] == "wrote 5 chunks of 2 documents to NovaOpsChunk"
+    assert lines[6] == "wrote 5 chunks of 2 documents to TestOtherChunk"
     assert len(lines) == 7
     assert output.err == ""
     assert SECRET_VALUE not in output.out
@@ -240,7 +259,7 @@ def test_main_fails_without_the_secret_and_shows_only_its_name(project, monkeypa
 def test_main_fails_on_a_missing_collection_before_any_model_call(project, monkeypatch, capsys):
     run = StubbedRun(monkeypatch, StubChunkDatabase(MISSING), FailingSubjectTaggingStrategy())
     assert run_main(monkeypatch) == 1
-    assert capsys.readouterr().err == f"{MISSING.message}\nRun: make migrate\n"
+    assert capsys.readouterr().err == f"{MISSING.message}\nRun: uv run migrate --weaviate-collection TestOtherChunk\n"
     assert run.database.log == []
     assert run.chunking_settings == []
 
@@ -248,7 +267,42 @@ def test_main_fails_on_a_missing_collection_before_any_model_call(project, monke
 def test_main_fails_on_a_differing_collection_before_any_model_call(project, monkeypatch, capsys):
     run = StubbedRun(monkeypatch, StubChunkDatabase(DIFFERING), FailingSubjectTaggingStrategy())
     assert run_main(monkeypatch) == 1
-    assert capsys.readouterr().err == f"{DIFFERING.message}\n{RECREATE_NOTE}\n"
+    assert capsys.readouterr().err == f"{DIFFERING.message}\n{differing_collection_note(COLLECTION_NAME)}\n"
+    assert run.database.log == []
+
+
+def test_main_passes_the_given_collection_to_chunk_database(project, monkeypatch):
+    run = StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    assert run_main(monkeypatch) == 0
+    assert run.collection_names == [COLLECTION_NAME]
+
+
+def test_main_refuses_to_run_without_a_collection_before_the_settings_are_read(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)  # no settings.toml here: the refusal comes first
+    assert run_main_with_arguments(monkeypatch) == 1
+    error = capsys.readouterr().err
+    assert "--weaviate-collection is required" in error
+    assert "settings" not in error
+
+
+def test_main_fills_the_production_collection_after_yes(project, monkeypatch, capsys):
+    production_state = CollectionState(PRODUCTION_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
+    run = StubbedRun(monkeypatch, StubChunkDatabase(production_state), StubSubjectTaggingStrategy())
+    monkeypatch.setattr(sys, "stdin", StubTerminalInput("yes\n"))
+    assert run_main_with_arguments(monkeypatch, "--weaviate-collection", PRODUCTION_COLLECTION_NAME) == 0
+    assert run.collection_names == [PRODUCTION_COLLECTION_NAME]
+    assert run.database.log == ["replace_chunks", "count_chunks"]
+    assert "This is the production collection NovaOpsChunk. Are you sure? (yes/no)" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("stdin", [StubTerminalInput("no\n"), StubTerminalInput(""), io.StringIO("yes\n")])
+def test_main_changes_nothing_in_the_production_collection_without_yes(project, monkeypatch, capsys, stdin):
+    run = StubbedRun(monkeypatch, StubChunkDatabase(), FailingSubjectTaggingStrategy())
+    monkeypatch.delenv(SECRET_NAME)  # the question comes before the secrets
+    monkeypatch.setattr(sys, "stdin", stdin)
+    assert run_main_with_arguments(monkeypatch, "--weaviate-collection", PRODUCTION_COLLECTION_NAME) == 1
+    assert "not confirmed; nothing was changed" in capsys.readouterr().err
+    assert run.collection_names == []
     assert run.database.log == []
 
 
@@ -284,5 +338,5 @@ def test_main_reports_an_incomplete_collection_when_the_write_is_refused(project
     assert run_main(monkeypatch) == 1
     error = capsys.readouterr().err
     assert error.startswith("ingest: the chunks were not fully replaced: Weaviate refused 1 of 5 chunks")
-    assert 'may be incomplete; run "uv run ingest" again.' in error
+    assert error.endswith(f"{incomplete_collection_hint(COLLECTION_NAME)}\n")
     assert "was not changed" not in error
