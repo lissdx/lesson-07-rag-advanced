@@ -1,0 +1,71 @@
+{
+  "phase": "tasks",
+  "decisions": [
+    {
+      "id": "migrate-kind",
+      "title": "How does migrate know the kind of a collection, chunks or subjects?",
+      "options": [
+        "From the name: --weaviate-collection equal to subject_collection means subjects",
+        "A required subcommand: migrate chunks / migrate subjects; --weaviate-collection names the collection under both; make migrate calls migrate chunks"
+      ],
+      "recommended": "From the name: --weaviate-collection equal to subject_collection means subjects",
+      "answer": "A required subcommand: migrate chunks / migrate subjects; --weaviate-collection names the collection under both; make migrate calls migrate chunks"
+    },
+    {
+      "id": "subject-definition",
+      "title": "How should the subject definition relate to the NovaOpsSubject that the experiments already created in the local Weaviate (9 subjects with vectors)?",
+      "options": [
+        "Match its schema exactly (name field / description word, both filterable and searchable; vector 'subject', flat, cosine): migrate finds it matching and its 9 subjects stay",
+        "A narrower schema (name filterable only, description stored without indexes): the existing collection differs, acceptance needs migrate --recreate after yes, which deletes the 9 subjects; it stays empty until the subject ingest"
+      ],
+      "recommended": "Match its schema exactly (name field / description word, both filterable and searchable; vector 'subject', flat, cosine): migrate finds it matching and its 9 subjects stay",
+      "answer": "Match its schema exactly (name field / description word, both filterable and searchable; vector 'subject', flat, cosine): migrate finds it matching and its 9 subjects stay"
+    },
+    {
+      "id": "doctor-scope",
+      "title": "Should the doctor learn the subject collection in this stage?",
+      "options": [
+        "Yes: the doctor checks a subject collection against the subject definition; the doctor's plain run stays as it is",
+        "No: the doctor stays unchanged, and a subject collection is reported as a chunk collection that differs until a later stage"
+      ],
+      "recommended": "Yes: the doctor checks a subject collection against the subject definition; the doctor's plain run stays as it is",
+      "answer": "Yes: the doctor checks a subject collection against the subject definition; the doctor's plain run stays as it is"
+    },
+    {
+      "id": "doctor-kind",
+      "title": "With the kind no longer taken from the name, how does the doctor know it checks a subject collection?",
+      "options": [
+        "An optional subcommand: doctor subjects checks a subject collection; doctor and doctor chunks check a chunk collection; make doctor stays uv run doctor",
+        "A required subcommand, as migrate: doctor chunks / doctor subjects; make doctor calls doctor chunks; plain uv run doctor is refused and the brief's production collection row needs your edit",
+        "From the name, in the doctor only: doctor --weaviate-collection NovaOpsSubject checks the subject definition; test and experiment subject collections cannot be checked"
+      ],
+      "recommended": "An optional subcommand: doctor subjects checks a subject collection; doctor and doctor chunks check a chunk collection; make doctor stays uv run doctor",
+      "answer": "A required subcommand, as migrate: doctor chunks / doctor subjects; make doctor calls doctor chunks; plain uv run doctor is refused and the brief's production collection row needs your edit"
+    },
+    {
+      "id": "D1-db-structure",
+      "title": "Where do the schema operations of a subject collection live, beside ChunkDatabase?",
+      "options": [
+        "A base class WeaviateDatabase(weaviate_settings, kind) in new db/weaviate_database.py owns the client and the schema operations; ChunkDatabase derives from it and keeps its chunk operations; migrate and doctor use WeaviateDatabase; the client never leaves the package db/",
+        "ChunkDatabase stays the one class and module and takes the kind in its constructor; no new module, but ChunkDatabase then also creates and checks subject collections"
+      ],
+      "recommended": "A base class WeaviateDatabase(weaviate_settings, kind) in new db/weaviate_database.py owns the client and the schema operations; ChunkDatabase derives from it and keeps its chunk operations; migrate and doctor use WeaviateDatabase; the client never leaves the package db/",
+      "answer": "A base class WeaviateDatabase(weaviate_settings, kind) in new db/weaviate_database.py owns the client and the schema operations; ChunkDatabase derives from it and keeps its chunk operations; migrate and doctor use WeaviateDatabase; the client never leaves the package db/"
+    },
+    {
+      "id": "D2-subject-parameter",
+      "title": "Under migrate subjects and doctor subjects, which settings key does --weaviate-collection set?",
+      "options": [
+        "subject_collection (parameter weaviate_subject_collection): each key of [weaviate] names the run's collection of its kind",
+        "collection (parameter weaviate_collection) under both: collection holds the run's collection of either kind, as the brief's parenthetical says",
+        "Yuri's decision: a table [weaviate.collections] keyed by the kind (chunks, subjects); collection of [weaviate] goes, no subject_collection; --weaviate-collection under a kind's subcommand sets that kind's name for the run"
+      ],
+      "recommended": "subject_collection (parameter weaviate_subject_collection): each key of [weaviate] names the run's collection of its kind",
+      "answer": "Yuri's decision: a table [weaviate.collections] keyed by the kind (chunks, subjects); collection of [weaviate] goes, no subject_collection; --weaviate-collection under a kind's subcommand sets that kind's name for the run"
+    }
+  ],
+  "blocking": "Waiting for Yuri's review of tasks.md.",
+  "context": {
+    "template": "CHUNK_COLLECTION_DEFINITION in src/rag_advanced/db/collection_definition.py and the command migrate (stage 1, Requirements 3 and 4; stage 4 guard and hints)"
+  }
+}
