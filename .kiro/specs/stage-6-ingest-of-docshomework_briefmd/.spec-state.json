@@ -1,5 +1,5 @@
 {
-  "phase": "requirements",
+  "phase": "tasks",
   "decisions": [
     {
       "id": "subjects-source-setting",
@@ -31,9 +31,29 @@
       ],
       "recommended": "Derived from its name, generate_uuid5(name), as the experiment's NovaOpsSubject: a subject keeps its id from run to run",
       "answer": "Derived from its name, generate_uuid5(name), as the experiment's NovaOpsSubject: a subject keeps its id from run to run"
+    },
+    {
+      "id": "D1-db-replace",
+      "title": "Where do the replace-all and count mechanics of SubjectDatabase live?",
+      "options": [
+        "Moved from ChunkDatabase into WeaviateDatabase as protected _replace_objects and _count_objects, with a base ObjectsRefusedError; ChunksRefusedError, replace_chunks and count_chunks keep their contracts; a refactor of stage 1-2 code",
+        "SubjectDatabase repeats the delete loop, the insert and its error mapping; ChunkDatabase stays untouched"
+      ],
+      "recommended": "Moved from ChunkDatabase into WeaviateDatabase as protected _replace_objects and _count_objects, with a base ObjectsRefusedError; ChunksRefusedError, replace_chunks and count_chunks keep their contracts; a refactor of stage 1-2 code",
+      "answer": "Neither, Yuri's decision: ingest subjects writes only into an empty subject collection and never replaces subjects; it counts the subjects before the pipeline and any model call and refuses a collection that holds any, with the hint to run migrate subjects --recreate first; the collector inserts, then reads the count back; no replace operation for subjects; ChunkDatabase is not touched"
+    },
+    {
+      "id": "D2-handler-layout",
+      "title": "Where do the handlers and messages of the subject ingest live?",
+      "options": [
+        "In the same ingest/ingest_pipeline/ tree, each beside its chunk counterpart in the folder of its role; the subject embedding handler sits beside the shared embedding strategy",
+        "In a second tree, ingest/subject_ingest_pipeline/, laid out the same way; its embedding handler imports the strategy from ingest_pipeline/"
+      ],
+      "recommended": "In the same ingest/ingest_pipeline/ tree, each beside its chunk counterpart in the folder of its role; the subject embedding handler sits beside the shared embedding strategy",
+      "answer": "In the same ingest/ingest_pipeline/ tree, each beside its chunk counterpart in the folder of its role; the subject embedding handler sits beside the shared embedding strategy"
     }
   ],
-  "blocking": "Waiting for Yuri's review of the updated requirements.md before the design.",
+  "blocking": "tasks.md is ready; waiting for Yuri to review it and start the build.",
   "context": {
     "template": "the chunk ingest, src/rag_advanced/ingest/ (main.py and ingest_pipeline/), and the subcommands that stage 5 gave migrate and doctor"
   }

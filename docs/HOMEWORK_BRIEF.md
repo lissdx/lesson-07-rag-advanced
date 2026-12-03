@@ -79,6 +79,7 @@ Why it is cut this way:
 Decided in the specs of stages 1 to 4 (`.kiro/specs/`): the chunking, the models of ingest and query, the subject vocabulary, the retrieval numbers, the hybrid fusion, the Weaviate schema, the database setup, the database client module, the commands of ingest, query, setup, doctor and the eval, the judges' models and the refusal check.
 
 - **The stability of the tags.** First Yuri studies how the tagging attaches the subjects; how to measure their stability between ingests is decided after that, not in stage 4.
+- **Refilling a chunk collection.** Today `ingest chunks` replaces the chunks of a collection by deleting them and writing anew, the pattern under which the HNSW index of `NovaOpsChunk` lost 61 chunks (`evals/EXPERIMENTS.md`, section 1). The next stage makes it work as `ingest subjects` does: it fills only an empty collection, and a refill is `migrate chunks --recreate` first.
 
 ## Stages
 
@@ -89,7 +90,7 @@ The spec is written and built in stages; each stage works before the next starts
 3. **Query**, with all its levers: rewriting, the planner, hybrid search and the reranker.
 4. **Eval.** Runs over the test set with different parameters, and the report.
 5. **Subject collection.** `migrate` and `doctor` take the kind of a collection as a required subcommand; the subject collection gets its definition.
-6. **Subject ingest.** `ingest` takes the kind as a required subcommand, as `migrate` does: `ingest chunks` is the ingest of stage 2, unchanged; `ingest subjects` fills a subject collection from a file, `data/subjects.json` by default: one message per subject, the embedding of "<name, underscores as spaces>: <description>", as the experiment made it, and a collector that writes the name, the description and the vector of every subject and replaces the subjects of the collection once every subject is embedded.
+6. **Subject ingest.** `ingest` takes the kind as a required subcommand, as `migrate` does: `ingest chunks` is the ingest of stage 2, unchanged; `ingest subjects` fills a subject collection from a file, `data/subjects.json` by default: one message per subject, the embedding of "<name, underscores as spaces>: <description>", as the experiment made it, and a collector that writes the name, the description and the vector of every subject into an empty collection once every subject is embedded; a collection that already holds subjects is refused before any model call, and a refill is `migrate subjects --recreate` first.
 
 ## Reference only
 
