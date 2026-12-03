@@ -1,0 +1,40 @@
+{
+  "phase": "requirements",
+  "decisions": [
+    {
+      "id": "subjects-source-setting",
+      "title": "Where in settings.toml does the default subject file, data/subjects.json, live?",
+      "options": [
+        "source in [subjects]; --source of ingest subjects sets it as the shared parameter subjects_source, as --weaviate-collection sets weaviate_collections_subjects; apply_parameters and the skill template stay unchanged",
+        "A table of the subject ingest, [ingest.subjects] with source; needs a change to apply_parameters, which applies only [<component>.defaults] and the option tables",
+        "subjects_source in [ingest.defaults]; fits apply_parameters, but the key is not named like its parameter --source"
+      ],
+      "recommended": "source in [subjects]; --source of ingest subjects sets it as the shared parameter subjects_source, as --weaviate-collection sets weaviate_collections_subjects; apply_parameters and the skill template stay unchanged",
+      "answer": "subjects_source in [ingest.defaults]; fits apply_parameters, but the key is not named like its parameter --source"
+    },
+    {
+      "id": "vocabulary-check",
+      "title": "Should ingest subjects compare the names of the subject file with names of [subjects]?",
+      "options": [
+        "No: the file is the vocabulary of the collection it fills; [subjects] stays for the LLM tagger and planner until the next stage",
+        "Yes: refuse a file whose names are not exactly those of [subjects], before any model call"
+      ],
+      "recommended": "No: the file is the vocabulary of the collection it fills; [subjects] stays for the LLM tagger and planner until the next stage",
+      "answer": "No: the file is the vocabulary of the collection it fills; [subjects] stays for the LLM tagger and planner until the next stage"
+    },
+    {
+      "id": "subject-ids",
+      "title": "Which id does each subject's object get?",
+      "options": [
+        "Derived from its name, generate_uuid5(name), as the experiment's NovaOpsSubject: a subject keeps its id from run to run",
+        "A new id from Weaviate on every run, as chunks get"
+      ],
+      "recommended": "Derived from its name, generate_uuid5(name), as the experiment's NovaOpsSubject: a subject keeps its id from run to run",
+      "answer": "Derived from its name, generate_uuid5(name), as the experiment's NovaOpsSubject: a subject keeps its id from run to run"
+    }
+  ],
+  "blocking": "Waiting for Yuri's review of the updated requirements.md before the design.",
+  "context": {
+    "template": "the chunk ingest, src/rag_advanced/ingest/ (main.py and ingest_pipeline/), and the subcommands that stage 5 gave migrate and doctor"
+  }
+}
