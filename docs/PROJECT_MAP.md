@@ -36,6 +36,7 @@ lesson-07-rag-advanced/
 │   ├── results/
 │   ├── RESULTS.md
 │   ├── EXPERIMENTS.md
+│   ├── experiments/
 │   ├── main.py
 │   ├── report.py
 │   ├── question_set.py
@@ -174,6 +175,7 @@ lesson-07-rag-advanced/
 | `evals/results/` | One JSON file per run, named by its UTC start, with its configuration, tokens and everything per question | Kept in git; the tables and `RESULTS.md` are read from them |
 | `evals/RESULTS.md` | The comparisons of exercises 2–4, written from `evals/report.py`, naming the results files of each configuration | The answer of the homework, with numbers |
 | `evals/EXPERIMENTS.md` | The experiments after the comparison plan: the broken vector index, plain retrieval, tag stability, naive RAG against the pipeline, the vector planner | Read with `RESULTS.md`; it corrects its chunking conclusion |
+| `evals/experiments/` | The scripts, data, reports and results files of the experiments in `EXPERIMENTS.md`, with the session's working notes | Kept for history: to check or rerun an experiment; not part of the application or of the eval |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
 | `docs/ENGINEERING_CASE_STUDY.md` | The story of the work: the first release, the two root causes, the vector planner and its results | For readers outside the project, such as course mates |
