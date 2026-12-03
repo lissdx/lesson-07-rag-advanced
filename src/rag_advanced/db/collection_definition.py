@@ -1,15 +1,36 @@
-"""The definition of the chunk collection, the collection state and their comparison.
+"""The kinds of collection, their definitions, the collection state and their comparison.
 
-The definition is the one list of the collection's properties and vectors:
-the setup creates the collection from it and the collection check compares
-the collection with it. Its values are written with Weaviate's own names
-("text", "field", "cosine"), so this module needs no import of
-weaviate-client; `chunk_database` turns them into the client's classes.
+A definition is the one list of a collection's properties and vectors: the
+setup creates the collection from it and the collection check compares the
+collection with it. Its values are written with Weaviate's own names ("text",
+"field", "cosine"), so this module needs no import of weaviate-client; the
+database classes turn them into the client's classes.
 """
 
 from dataclasses import dataclass, fields
 from datetime import date
 from enum import StrEnum
+
+from rag_advanced.settings import Weaviate
+
+
+class CollectionKind(StrEnum):
+    """What a collection holds; the value is the subcommand of migrate and doctor and the key of
+    [weaviate.collections] that names the production collection of the kind."""
+
+    CHUNKS = "chunks"
+    SUBJECTS = "subjects"
+
+
+def collection_name_of(weaviate_settings: Weaviate, kind: CollectionKind) -> str:
+    """Return the collection of `kind` in these [weaviate] settings: of the file's, the production
+    collection; of a run's, the run's collection."""
+    return getattr(weaviate_settings.collections, kind)
+
+
+def collection_parameter_name(kind: CollectionKind) -> str:
+    """Return the run parameter that sets the collection of `kind`: the shared parameter of its key."""
+    return f"weaviate_collections_{kind}"
 
 
 @dataclass(frozen=True)
@@ -30,6 +51,7 @@ class VectorDefinition:
 
     name: str
     vectorizer: str  # "none": the project's code passes the vectors
+    index_type: str  # Weaviate's name: "hnsw" or "flat"
     distance: str
 
 
@@ -82,8 +104,28 @@ CHUNK_COLLECTION_DEFINITION = CollectionDefinition(
     ),
     # No dimension: Weaviate takes it from the first vector written, so the
     # embedding model is chosen without a change here.
-    vectors=(VectorDefinition("default", vectorizer="none", distance="cosine"),),
+    vectors=(VectorDefinition("default", vectorizer="none", index_type="hnsw", distance="cosine"),),
 )
+
+# One object per subject of data/subjects.json, as the NovaOpsSubject of the experiments holds it.
+# A flat index compares every subject and keeps no graph; nine objects need no more.
+SUBJECT_COLLECTION_DEFINITION = CollectionDefinition(
+    properties=(
+        PropertyDefinition("name", "text", "field", filterable=True, searchable=True, range_filterable=False),
+        PropertyDefinition("description", "text", "word", filterable=True, searchable=True, range_filterable=False),
+    ),
+    vectors=(VectorDefinition("subject", vectorizer="none", index_type="flat", distance="cosine"),),
+)
+
+_COLLECTION_DEFINITIONS = {
+    CollectionKind.CHUNKS: CHUNK_COLLECTION_DEFINITION,
+    CollectionKind.SUBJECTS: SUBJECT_COLLECTION_DEFINITION,
+}
+
+
+def collection_definition_of(kind: CollectionKind) -> CollectionDefinition:
+    """Return the definition of a collection of `kind`."""
+    return _COLLECTION_DEFINITIONS[kind]
 
 
 class Audience(StrEnum):
@@ -120,13 +162,16 @@ class FoundChunk:
     subjects: tuple[str, ...]
 
 
-def compare_collection(collection_name: str, found: CollectionDefinition | None) -> CollectionState:
-    """Return the state of a collection: `found` is what Weaviate holds, None when it has no such collection."""
+def compare_collection(
+    collection_name: str, definition: CollectionDefinition, found: CollectionDefinition | None
+) -> CollectionState:
+    """Return the state of a collection against `definition`: `found` is what Weaviate holds, None when it has
+    no such collection."""
     if found is None:
         return CollectionState(collection_name, CollectionStateKind.MISSING, ())
     differences = (
-        *_differences("property", CHUNK_COLLECTION_DEFINITION.properties, found.properties),
-        *_differences("vector", CHUNK_COLLECTION_DEFINITION.vectors, found.vectors),
+        *_differences("property", definition.properties, found.properties),
+        *_differences("vector", definition.vectors, found.vectors),
     )
     kind = CollectionStateKind.DIFFERING if differences else CollectionStateKind.MATCHING
     return CollectionState(collection_name, kind, differences)

@@ -110,7 +110,12 @@ def settings_data() -> dict:
         "access": {"employee": ["all"], "manager": ["all", "manager"]},
         "embedding": {"model": "text-embedding-3-large"},
         "subjects": {"names": ["pay_and_benefits", "time_off_and_leave"]},
-        "weaviate": {"host": "127.0.0.1", "http_port": 8080, "grpc_port": 50051, "collection": "NovaOpsChunk"},
+        "weaviate": {
+            "host": "127.0.0.1",
+            "http_port": 8080,
+            "grpc_port": 50051,
+            "collections": {"chunks": "NovaOpsChunk", "subjects": "NovaOpsSubject"},
+        },
     }
 
 
@@ -265,7 +270,7 @@ def test_apply_parameters_keeps_a_parameter_not_given(tmp_path):
     settings = build_settings(settings_data(), tmp_path)
     applied = apply_parameters(settings, "query", {"top_k": 5})
     assert applied.query.defaults.retrieve_n == 10
-    assert applied.weaviate.collection == "NovaOpsChunk"
+    assert applied.weaviate.collections.chunks == "NovaOpsChunk"
 
 
 def test_apply_parameters_refuses_a_key_of_an_option_not_chosen(tmp_path):
@@ -362,12 +367,35 @@ def test_apply_parameters_refuses_runs_below_one(tmp_path):
         apply_parameters(settings, "evals", {"runs": 0})
 
 
-@pytest.mark.parametrize("component", ["migrate", "doctor", "evals"])
-def test_apply_parameters_sets_the_weaviate_collection_for_a_component(tmp_path, component):
+@pytest.mark.parametrize("component", ["migrate", "doctor", "ingest", "evals"])
+def test_apply_parameters_sets_the_chunk_collection_for_a_component(tmp_path, component):
     settings = build_settings(settings_data(), tmp_path)
-    applied = apply_parameters(settings, component, {"weaviate_collection": "TestOtherChunk"})
-    assert applied.weaviate.collection == "TestOtherChunk"
-    assert settings.weaviate.collection == "NovaOpsChunk"
+    applied = apply_parameters(settings, component, {"weaviate_collections_chunks": "TestOtherChunk"})
+    assert applied.weaviate.collections.chunks == "TestOtherChunk"
+    assert applied.weaviate.collections.subjects == "NovaOpsSubject"
+    assert settings.weaviate.collections.chunks == "NovaOpsChunk"
+
+
+@pytest.mark.parametrize("component", ["migrate", "doctor"])
+def test_apply_parameters_sets_the_subject_collection_for_a_component(tmp_path, component):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, component, {"weaviate_collections_subjects": "TestOtherSubject"})
+    assert applied.weaviate.collections.subjects == "TestOtherSubject"
+    assert applied.weaviate.collections.chunks == "NovaOpsChunk"
+    assert settings.weaviate.collections.subjects == "NovaOpsSubject"
+
+
+@pytest.mark.parametrize("component", ["migrate", "doctor", "ingest", "evals"])
+def test_apply_parameters_refuses_the_old_weaviate_collection(tmp_path, component):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        apply_parameters(settings, component, {"weaviate_collection": "TestOtherChunk"})
+
+
+def test_real_settings_file_has_the_collections_of_each_kind():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.weaviate.collections.chunks == "NovaOpsChunk"
+    assert settings.weaviate.collections.subjects == "NovaOpsSubject"
 
 
 @pytest.mark.parametrize("component", ["migrate", "doctor"])

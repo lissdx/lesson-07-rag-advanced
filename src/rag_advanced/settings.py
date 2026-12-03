@@ -228,11 +228,16 @@ class Subjects(Table):
     names: tuple[str, ...]
 
 
+class WeaviateCollections(Table):
+    chunks: str
+    subjects: str
+
+
 class Weaviate(Table):
     host: str
     http_port: int
     grpc_port: int
-    collection: str
+    collections: WeaviateCollections
 
 
 class Settings(Root):

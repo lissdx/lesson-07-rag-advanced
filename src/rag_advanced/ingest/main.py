@@ -5,8 +5,8 @@
     uv run ingest --weaviate-collection <name> --chunk-size 300 --chunk-overlap 60
 
 --weaviate-collection is required: ingest writes only a collection that was
-named. For the production collection, the one `collection` of [weaviate]
-names, it first asks whether you are sure. Each document is tagged with its
+named. For a production collection, one that [weaviate.collections] names,
+it first asks whether you are sure. Each document is tagged with its
 subjects, cut into chunks and each chunk is embedded; only then are all chunks
 of the collection replaced with the chunks of this run. It calls OpenAI: one
 tagging call per document and one embedding call per chunk.
@@ -23,8 +23,13 @@ from openai import OpenAIError
 from pydantic import ValidationError
 from yapypl import Pipeline, PipelineRunError
 
-from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError
-from rag_advanced.db.collection_definition import CollectionStateKind
+from rag_advanced.db.chunk_database import ChunkDatabase
+from rag_advanced.db.collection_definition import (
+    CollectionKind,
+    CollectionStateKind,
+    collection_name_of,
+    collection_parameter_name,
+)
 from rag_advanced.db.collection_guard import (
     NOT_CONFIRMED,
     CollectionNotNamedError,
@@ -32,6 +37,7 @@ from rag_advanced.db.collection_guard import (
     require_collection_name,
 )
 from rag_advanced.db.collection_hints import differing_collection_note, missing_collection_hint
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.ingest.ingest_pipeline.collector.chunk_replacement_collector_handler import (
     ChunkReplacementCollectorHandler,
@@ -74,7 +80,7 @@ _LABEL_WIDTH = 10
 def main() -> int:
     arguments = vars(_parse_arguments())
     try:
-        require_collection_name(arguments)
+        require_collection_name(arguments, CollectionKind.CHUNKS)
     except CollectionNotNamedError as error:
         print(error, file=sys.stderr)
         return 1
@@ -84,8 +90,8 @@ def main() -> int:
     except (FileNotFoundError, tomllib.TOMLDecodeError, ValidationError) as error:
         print(f"settings: {error}", file=sys.stderr)
         return 1
-    production_collection_name = file_settings.weaviate.collection
-    if not confirm_collection_write(settings.weaviate.collection, production_collection_name):
+    production_collection_name = collection_name_of(file_settings.weaviate, CollectionKind.CHUNKS)
+    if not confirm_collection_write(file_settings.weaviate, collection_name_of(settings.weaviate, CollectionKind.CHUNKS)):
         print(NOT_CONFIRMED, file=sys.stderr)
         return 1
     try:
@@ -99,9 +105,11 @@ def main() -> int:
             state = chunk_database.check_collection()
             if state.kind is not CollectionStateKind.MATCHING:
                 if state.kind is CollectionStateKind.MISSING:
-                    hint = missing_collection_hint(state.collection_name, production_collection_name)
+                    hint = missing_collection_hint(
+                        CollectionKind.CHUNKS, state.collection_name, production_collection_name
+                    )
                 else:
-                    hint = differing_collection_note(state.collection_name)
+                    hint = differing_collection_note(CollectionKind.CHUNKS, state.collection_name)
                 print(f"{state.message}\n{hint}", file=sys.stderr)
                 return 1
             with OpenAIClient() as openai_client:
@@ -119,7 +127,7 @@ def main() -> int:
     except PipelineRunError as error:
         print(_failure_text(error), file=sys.stderr)
         return 1
-    print(format_report(result, settings.weaviate.collection))
+    print(format_report(result, collection_name_of(settings.weaviate, CollectionKind.CHUNKS)))
     return 0
 
 
@@ -138,7 +146,9 @@ def create_ingest_pipeline(
         .add_processor(ChunkingProcessorHandler(chunking_strategy))
         .add_splitter(ChunkExplodingSplitterHandler())
         .add_processor(EmbeddingProcessorHandler(embedding_strategy))
-        .add_collector(ChunkReplacementCollectorHandler(chunk_database, settings.weaviate.collection))
+        .add_collector(
+            ChunkReplacementCollectorHandler(chunk_database, collection_name_of(settings.weaviate, CollectionKind.CHUNKS))
+        )
     )
 
 
@@ -183,7 +193,9 @@ def _parse_arguments() -> argparse.Namespace:
     )
     parser.add_argument(
         "--weaviate-collection",
-        help="the collection to fill ([weaviate] collection); required",
+        dest=collection_parameter_name(CollectionKind.CHUNKS),
+        metavar="NAME",
+        help="the chunk collection to fill ([weaviate.collections] chunks); required",
     )
     parser.add_argument("--source", type=Path, help="folder with the corpora ([ingest.defaults])")
     parser.add_argument("--strategy", help="chunking strategy: fixed_size or sentence_packing ([ingest.defaults])")

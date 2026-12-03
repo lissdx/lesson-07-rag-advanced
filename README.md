@@ -44,14 +44,15 @@ Run the commands from the repository root.
 
 | Operation | Command |
 | --- | --- |
-| Bring the project into working order: install, start Weaviate, wait until it is ready, create the collection, run the doctor | `make setup` |
-| Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` |
+| Bring the project into working order: install, start Weaviate, wait until it is ready, create the chunk collection, run the doctor on it | `make setup` |
+| Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` (`uv run doctor chunks`) |
 | Stop the local Weaviate; its data stays | `make weaviate-down` |
 | Set up the environment | `uv sync` |
 | Fill a collection from `data/`: tag, chunk and embed every document, then replace all chunks of the collection; calls OpenAI (cost below) | `uv run ingest --weaviate-collection <name>` |
 | Ingest with the other chunking strategy, or other values of its keys; `uv run ingest --help` lists the parameters | `uv run ingest --weaviate-collection <name> --strategy sentence_packing`, `... --chunk-size 300` |
-| Create the collection of an experiment, before its ingest | `uv run migrate --weaviate-collection <name>` |
-| Check another collection than the production one | `uv run doctor --weaviate-collection <name>` |
+| Create the collection of an experiment, before its ingest | `uv run migrate chunks --weaviate-collection <name>` |
+| Create the production subject collection, empty, or a test or experiment one; the subject ingest of a later stage fills it | `uv run migrate subjects`, `uv run migrate subjects --weaviate-collection <name>` |
+| Check another chunk collection than the production one, or a subject collection | `uv run doctor chunks --weaviate-collection <name>`, `uv run doctor subjects` |
 | Answer one question for an access level and print a report: the answer with its citations, the sources, and how they were found; calls OpenAI (cost below) | `uv run query '{"question": "How do promotions work?", "access_level": "employee"}'` |
 | Query in a period of `last_updated`, with other run parameters | `uv run query '{"question": "How do I get one of my reports promoted?", "access_level": "manager", "updated": {"from": "2025-01-01"}, "parameters": {"search": "hybrid", "rewriting": true}}'` |
 | Run the eval: the test set `runs` times with one set of run parameters, a summary and a results file per run; calls OpenAI (cost below) | `uv run python -m evals.main`, `uv run python -m evals.main --top-k 5` |
@@ -60,7 +61,7 @@ Run the commands from the repository root.
 | Run the tests against the local Weaviate, on a collection of their own; no model call | `uv run pytest -m weaviate` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
 
-`NovaOpsChunk`, the collection named by `collection` of `[weaviate]`, is the production collection: query, the eval and the doctor read it, and nothing else changes it. `migrate`, `ingest`, `doctor` and the eval take the collection with `--weaviate-collection <name>`; without it, `migrate`, `doctor` and the eval use the production collection. `ingest` and `migrate --recreate` require it, so that nothing writes or deletes a collection that nobody named; when they name the production collection, they first ask "This is the production collection NovaOpsChunk. Are you sure? (yes/no)" and go on only after `yes`. An experiment, such as another chunking, gets a collection of its own: `uv run migrate --weaviate-collection <name>` creates it, `uv run ingest --weaviate-collection <name> ...` fills it, and it is kept, so later eval runs measure it with `--weaviate-collection <name>` without a new ingest.
+The production collections are named in `[weaviate.collections]` of `settings.toml`, one per kind: `NovaOpsChunk` under `chunks`, which query, the eval and the doctor read and nothing else changes, and `NovaOpsSubject` under `subjects`, the collection of the subject vocabulary. `migrate` and `doctor` take the kind as a required subcommand, `chunks` or `subjects`; `uv run migrate` and `uv run doctor` without one are refused. `migrate`, `ingest`, `doctor` and the eval take the collection with `--weaviate-collection <name>`; without it, `migrate subjects` and `doctor subjects` use the production subject collection, and `migrate chunks`, `doctor chunks` and the eval the production chunk collection. `ingest` and `migrate <kind> --recreate` require it, so that nothing writes or deletes a collection that nobody named; when they name a production collection of either kind, they first ask "This is the production collection <name>. Are you sure? (yes/no)" and go on only after `yes`. An experiment, such as another chunking, gets a collection of its own: `uv run migrate chunks --weaviate-collection <name>` creates it, `uv run ingest --weaviate-collection <name> ...` fills it, and it is kept, so later eval runs measure it with `--weaviate-collection <name>` without a new ingest.
 
 `uv run ingest` takes `--weaviate-collection`, `--source`, `--strategy` and the keys of the chosen strategy's table in `settings.toml`; a parameter left out keeps its value from `settings.toml`. It runs only when the doctor's `collection` check would pass for that collection, and it changes the collection only after every document has been tagged, chunked and embedded.
 

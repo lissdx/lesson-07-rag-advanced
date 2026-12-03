@@ -157,8 +157,9 @@ does not decline. Say whether the answer declines, and why, in one sentence."""
 
 # --- Migrate and doctor --------------------------------------------------------
 # migrate and doctor have no settings of their own. Their one parameter,
-# --weaviate-collection, is the key collection of the shared table [weaviate];
-# these empty tables make them components of apply_parameters.
+# --weaviate-collection, sets the name of [weaviate.collections] that their
+# subcommand names (chunks or subjects). These empty tables make them
+# components of apply_parameters.
 [migrate.defaults]
 
 [doctor.defaults]
@@ -197,4 +198,9 @@ names = [
 host = "127.0.0.1"
 http_port = 8080
 grpc_port = 50051
-collection = "NovaOpsChunk"   # one object per chunk, with its vector and metadata
+
+# The production collection of each kind, under the kind: the subcommand of
+# migrate and doctor. --weaviate-collection sets the name of a kind for a run.
+[weaviate.collections]
+chunks = "NovaOpsChunk"      # one object per chunk, with its vector and metadata
+subjects = "NovaOpsSubject"  # one object per subject of data/subjects.json, with its vector

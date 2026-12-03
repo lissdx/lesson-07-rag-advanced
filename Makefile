@@ -4,7 +4,10 @@
 #   make doctor          say whether the project is ready to run; changes nothing
 #   make weaviate-down   stop the local Weaviate; its data volume stays
 #
-# No target runs "migrate --recreate" or builds the settings module.
+# make migrate and make doctor work on the production chunk collection
+# (migrate chunks, doctor chunks); the subject collection is prepared and
+# checked by hand: uv run migrate subjects, uv run doctor subjects.
+# No target runs "migrate <kind> --recreate" or builds the settings module.
 
 COMPOSE := docker compose -f devenv/docker/compose.yaml
 
@@ -28,10 +31,10 @@ weaviate-ready:
 	scripts/weaviate-ready.sh
 
 migrate:
-	uv run migrate
+	uv run migrate chunks
 
 doctor:
-	uv run doctor
+	uv run doctor chunks
 
 weaviate-down:
 	$(COMPOSE) down

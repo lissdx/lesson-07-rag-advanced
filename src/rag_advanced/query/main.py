@@ -24,9 +24,10 @@ from openai import OpenAIError
 from pydantic import ValidationError
 from yapypl import CollectorHandler, FeederHandler, Pipeline, PipelineRunError
 
-from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError, RecencyRange
-from rag_advanced.db.collection_definition import CollectionStateKind, FoundChunk
+from rag_advanced.db.chunk_database import ChunkDatabase, RecencyRange
+from rag_advanced.db.collection_definition import CollectionKind, CollectionStateKind, FoundChunk, collection_name_of
 from rag_advanced.db.collection_hints import differing_collection_note, empty_collection_hint, missing_collection_hint
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.query.query_pipeline.collector.cited_answer_collector_handler import CitedAnswerCollectorHandler
 from rag_advanced.query.query_pipeline.feeder.question_feeder_handler import QuestionFeederHandler
@@ -139,13 +140,13 @@ def main() -> int:
     try:
         with ChunkDatabase(settings.weaviate) as chunk_database:
             # query reads the production collection only, so it is both the collection and the production one.
-            collection_name = settings.weaviate.collection
+            collection_name = collection_name_of(settings.weaviate, CollectionKind.CHUNKS)
             state = chunk_database.check_collection()
             if state.kind is not CollectionStateKind.MATCHING:
                 if state.kind is CollectionStateKind.MISSING:
-                    hint = missing_collection_hint(collection_name, collection_name)
+                    hint = missing_collection_hint(CollectionKind.CHUNKS, collection_name, collection_name)
                 else:
-                    hint = differing_collection_note(collection_name)
+                    hint = differing_collection_note(CollectionKind.CHUNKS, collection_name)
                 print(f"{state.message}\n{hint}", file=sys.stderr)
                 return 1
             if chunk_database.count_chunks() == 0:

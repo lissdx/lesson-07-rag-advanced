@@ -11,9 +11,10 @@ import openai
 import pytest
 
 import rag_advanced.ingest.main as ingest_main
-from rag_advanced.db.chunk_database import ChunksRefusedError, DatabaseUnavailableError
-from rag_advanced.db.collection_definition import Audience, CollectionState, CollectionStateKind
+from rag_advanced.db.chunk_database import ChunksRefusedError
+from rag_advanced.db.collection_definition import Audience, CollectionKind, CollectionState, CollectionStateKind
 from rag_advanced.db.collection_hints import differing_collection_note, incomplete_collection_hint
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.ingest.ingest_pipeline.processors.chunking.strategy.chunking_strategy import ChunkingStrategy
 from rag_advanced.ingest.ingest_pipeline.processors.embedding.strategy.embedding_strategy import EmbeddingStrategy
 from rag_advanced.ingest.ingest_pipeline.processors.tagging.strategy.subject_tagging_strategy import (
@@ -158,7 +159,7 @@ class StubbedRun:
         )
 
     def _open_database(self, weaviate_settings):
-        self.collection_names.append(weaviate_settings.collection)
+        self.collection_names.append(weaviate_settings.collections.chunks)
         return self.database
 
     def _create_chunking_strategy(self, settings) -> ChunkingStrategy:
@@ -259,7 +260,9 @@ def test_main_fails_without_the_secret_and_shows_only_its_name(project, monkeypa
 def test_main_fails_on_a_missing_collection_before_any_model_call(project, monkeypatch, capsys):
     run = StubbedRun(monkeypatch, StubChunkDatabase(MISSING), FailingSubjectTaggingStrategy())
     assert run_main(monkeypatch) == 1
-    assert capsys.readouterr().err == f"{MISSING.message}\nRun: uv run migrate --weaviate-collection TestOtherChunk\n"
+    assert capsys.readouterr().err == (
+        f"{MISSING.message}\nRun: uv run migrate chunks --weaviate-collection TestOtherChunk\n"
+    )
     assert run.database.log == []
     assert run.chunking_settings == []
 
@@ -267,7 +270,9 @@ def test_main_fails_on_a_missing_collection_before_any_model_call(project, monke
 def test_main_fails_on_a_differing_collection_before_any_model_call(project, monkeypatch, capsys):
     run = StubbedRun(monkeypatch, StubChunkDatabase(DIFFERING), FailingSubjectTaggingStrategy())
     assert run_main(monkeypatch) == 1
-    assert capsys.readouterr().err == f"{DIFFERING.message}\n{differing_collection_note(COLLECTION_NAME)}\n"
+    assert capsys.readouterr().err == (
+        f"{DIFFERING.message}\n{differing_collection_note(CollectionKind.CHUNKS, COLLECTION_NAME)}\n"
+    )
     assert run.database.log == []
 
 

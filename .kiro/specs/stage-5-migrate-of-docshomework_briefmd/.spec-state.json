@@ -1,5 +1,5 @@
 {
-  "phase": "tasks",
+  "phase": "done",
   "decisions": [
     {
       "id": "migrate-kind",
@@ -64,7 +64,7 @@
       "answer": "Yuri's decision: a table [weaviate.collections] keyed by the kind (chunks, subjects); collection of [weaviate] goes, no subject_collection; --weaviate-collection under a kind's subcommand sets that kind's name for the run"
     }
   ],
-  "blocking": "Waiting for Yuri's review of tasks.md.",
+  "blocking": null,
   "context": {
     "template": "CHUNK_COLLECTION_DEFINITION in src/rag_advanced/db/collection_definition.py and the command migrate (stage 1, Requirements 3 and 4; stage 4 guard and hints)"
   }

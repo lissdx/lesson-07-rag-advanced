@@ -2,7 +2,7 @@
 
 Every test carries the marker weaviate, which `uv run pytest` leaves out; run
 them with `uv run pytest -m weaviate`. They work on a collection of their own,
-the collection of settings.toml with "Test" in front, and never touch the
+the chunk collection of settings.toml with "Test" in front, and never touch a
 collection of settings.toml. They call no model: the vectors are fixed numbers.
 The chunks are read back over Weaviate's REST API with the standard library,
 because only the db module imports weaviate-client.
@@ -18,7 +18,13 @@ from pathlib import Path
 import pytest
 
 from rag_advanced.db.chunk_database import ChunkDatabase, ChunkFilter, ChunksRefusedError, RecencyRange
-from rag_advanced.db.collection_definition import Audience, ChunkRecord, CollectionStateKind
+from rag_advanced.db.collection_definition import (
+    Audience,
+    ChunkRecord,
+    CollectionKind,
+    CollectionStateKind,
+    collection_name_of,
+)
 from rag_advanced.settings import Weaviate, load_settings
 
 pytestmark = pytest.mark.weaviate
@@ -62,7 +68,7 @@ def read_objects(weaviate_settings: Weaviate) -> list[dict]:
     """The objects of the collection with their properties and vectors, over REST."""
     url = (
         f"http://{weaviate_settings.host}:{weaviate_settings.http_port}/v1/objects"
-        f"?class={weaviate_settings.collection}&include=vector&limit=100"
+        f"?class={collection_name_of(weaviate_settings, CollectionKind.CHUNKS)}&include=vector&limit=100"
     )
     with urllib.request.urlopen(url, timeout=10) as response:
         return json.load(response).get("objects") or []
@@ -71,12 +77,13 @@ def read_objects(weaviate_settings: Weaviate) -> list[dict]:
 @pytest.fixture
 def test_weaviate_settings() -> Weaviate:
     settings_weaviate = load_settings(REPOSITORY_ROOT).weaviate
-    test_settings = Weaviate(
-        **{**settings_weaviate.model_dump(), "collection": TEST_COLLECTION_PREFIX + settings_weaviate.collection}
-    )
-    # The guard: a test never writes to the collection of settings.toml.
-    if test_settings.collection == settings_weaviate.collection:
-        pytest.fail(f"the test collection is the collection of settings.toml, {settings_weaviate.collection}")
+    production_names = {collection_name_of(settings_weaviate, kind) for kind in CollectionKind}
+    test_collection_name = TEST_COLLECTION_PREFIX + collection_name_of(settings_weaviate, CollectionKind.CHUNKS)
+    collections = {**settings_weaviate.collections.model_dump(), CollectionKind.CHUNKS.value: test_collection_name}
+    test_settings = Weaviate(**{**settings_weaviate.model_dump(), "collections": collections})
+    # The guard: a test never writes to a collection of settings.toml.
+    if test_collection_name in production_names:
+        pytest.fail(f"the test collection is a collection of settings.toml, {test_collection_name}")
     return test_settings
 
 
@@ -97,7 +104,7 @@ def test_database(test_weaviate_settings) -> Iterator[ChunkDatabase]:
 
 
 def test_chunk_database_test_collection_is_not_the_collection_of_settings(test_weaviate_settings):
-    assert test_weaviate_settings.collection == "TestNovaOpsChunk"
+    assert collection_name_of(test_weaviate_settings, CollectionKind.CHUNKS) == "TestNovaOpsChunk"
 
 
 def test_chunk_database_replace_chunks_writes_the_chunks_with_their_properties_and_vectors(

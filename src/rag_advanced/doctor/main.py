@@ -1,11 +1,15 @@
 """The command doctor: says whether the project is ready to run, and what to run when it is not.
 
-    uv run doctor                                 # run by make setup and make doctor
-    uv run doctor --weaviate-collection <name>    # checks another collection, such as an experiment's
+    uv run doctor chunks                                  # run by make setup and make doctor
+    uv run doctor chunks --weaviate-collection <name>     # another chunk collection, such as an experiment's
+    uv run doctor subjects                                # the production subject collection
+    uv run doctor subjects --weaviate-collection <name>   # a test or experiment subject collection
 
-It checks, in order: the settings, the secrets, Weaviate over REST and over
-gRPC, and the chunk collection, by default the production collection that
-`collection` of [weaviate] names. A check whose dependency did not pass is
+The subcommand names the kind of the collection it checks, chunks or subjects,
+and so the definition the collection is compared with. It checks, in order:
+the settings, the secrets, Weaviate over REST and over gRPC, and the
+collection, by default the production collection of the kind that its key of
+[weaviate.collections] names. A check whose dependency did not pass is
 skipped. It changes nothing, calls no model and never prints a secret's value.
 """
 
@@ -20,9 +24,15 @@ from typing import Any
 from dotenv import dotenv_values
 from pydantic import ValidationError
 
-from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError
-from rag_advanced.db.collection_definition import CollectionState, CollectionStateKind
+from rag_advanced.db.collection_definition import (
+    CollectionKind,
+    CollectionState,
+    CollectionStateKind,
+    collection_name_of,
+    collection_parameter_name,
+)
 from rag_advanced.db.collection_hints import differing_collection_note, missing_collection_hint
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError, WeaviateDatabase
 from rag_advanced.settings import (
     ENV_EXAMPLE_FILE,
     SETTINGS_FILE,
@@ -51,22 +61,16 @@ class CheckResult:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        prog="doctor",
-        description="Say whether the project is ready to run, and what to run when it is not.",
-        argument_default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--weaviate-collection",
-        help="the collection to check ([weaviate] collection); without it, the production collection",
-    )
-    results = run_checks(vars(parser.parse_args()))
+    arguments = _parse_arguments()
+    kind = CollectionKind(arguments.pop("kind"))
+    results = run_checks(kind, arguments)
     print(format_report(results))
     return 0 if _all_passed(results) else 1
 
 
-def run_checks(given_parameters: Mapping[str, Any]) -> list[CheckResult]:
-    """Run the checks in order; a check whose dependency did not pass is skipped, naming the check that failed."""
+def run_checks(kind: CollectionKind, given_parameters: Mapping[str, Any]) -> list[CheckResult]:
+    """Run the checks in order, the collection against the definition of `kind`; a check whose dependency did not
+    pass is skipped, naming the check that failed."""
     try:
         file_settings = load_settings()
         settings = apply_parameters(file_settings, "doctor", given_parameters)
@@ -82,7 +86,7 @@ def run_checks(given_parameters: Mapping[str, Any]) -> list[CheckResult]:
     return [
         CheckResult("settings", CheckOutcome.OK, str(settings.base_dir / SETTINGS_FILE)),
         _check_secrets(settings.base_dir),
-        *_check_weaviate(settings.weaviate, file_settings.weaviate.collection),
+        *_check_weaviate(settings.weaviate, kind, collection_name_of(file_settings.weaviate, kind)),
     ]
 
 
@@ -95,6 +99,31 @@ def format_report(results: list[CheckResult]) -> str:
         lines.extend(f"{'':22}{line}" for line in rest)
     lines.append("ready" if _all_passed(results) else "not ready")
     return "\n".join(lines)
+
+
+def _parse_arguments() -> dict[str, object]:
+    """The subcommand as `kind`, and the given parameters only: argparse leaves out the ones not given."""
+    parser = argparse.ArgumentParser(
+        prog="doctor",
+        description="Say whether the project is ready to run, and what to run when it is not.",
+        argument_default=argparse.SUPPRESS,
+    )
+    subparsers = parser.add_subparsers(dest="kind", required=True)
+    for kind in CollectionKind:
+        subparser = subparsers.add_parser(
+            kind.value,
+            help=f"check with a collection of {kind}",
+            description=f"Say whether the project is ready to run with its collection of {kind}, "
+            "and what to run when it is not.",
+            argument_default=argparse.SUPPRESS,
+        )
+        subparser.add_argument(
+            "--weaviate-collection",
+            dest=collection_parameter_name(kind),
+            metavar="NAME",
+            help=f"the collection to check ([weaviate.collections] {kind}); without it, the production collection",
+        )
+    return vars(parser.parse_args())
 
 
 def _all_passed(results: list[CheckResult]) -> bool:
@@ -115,12 +144,14 @@ def _check_secrets(base_dir: Path) -> CheckResult:
     return CheckResult("secrets", CheckOutcome.OK, names)
 
 
-def _check_weaviate(weaviate_settings: Weaviate, production_collection_name: str) -> list[CheckResult]:
-    """The checks weaviate-rest, weaviate-grpc and collection; one opening of ChunkDatabase serves all three."""
+def _check_weaviate(
+    weaviate_settings: Weaviate, kind: CollectionKind, production_collection_name: str
+) -> list[CheckResult]:
+    """The checks weaviate-rest, weaviate-grpc and collection; one opening of WeaviateDatabase serves all three."""
     rest_address = f"{weaviate_settings.host}:{weaviate_settings.http_port}"
     grpc_address = f"{weaviate_settings.host}:{weaviate_settings.grpc_port}"
     try:
-        with ChunkDatabase(weaviate_settings) as database:
+        with WeaviateDatabase(weaviate_settings, kind) as database:
             opened = [
                 CheckResult("weaviate-rest", CheckOutcome.OK, rest_address),
                 CheckResult("weaviate-grpc", CheckOutcome.OK, grpc_address),
@@ -129,7 +160,7 @@ def _check_weaviate(weaviate_settings: Weaviate, production_collection_name: str
                 state = database.check_collection()
             except DatabaseUnavailableError as error:
                 return [*opened, CheckResult("collection", CheckOutcome.FAIL, f"{error}\n{RUN_WEAVIATE_UP}")]
-            return [*opened, _collection_result(state, production_collection_name)]
+            return [*opened, _collection_result(state, database.kind, production_collection_name)]
     except DatabaseUnavailableError as error:
         if error.protocol == "REST":
             return [
@@ -143,13 +174,14 @@ def _check_weaviate(weaviate_settings: Weaviate, production_collection_name: str
         ]
 
 
-def _collection_result(state: CollectionState, production_collection_name: str) -> CheckResult:
+def _collection_result(state: CollectionState, kind: CollectionKind, production_collection_name: str) -> CheckResult:
     name = state.collection_name
     match state.kind:
         case CollectionStateKind.MATCHING:
             return CheckResult("collection", CheckOutcome.OK, state.message)
         case CollectionStateKind.MISSING:
-            hint = missing_collection_hint(name, production_collection_name)
+            hint = missing_collection_hint(kind, name, production_collection_name)
             return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\n{hint}")
         case CollectionStateKind.DIFFERING:
-            return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\n{differing_collection_note(name)}")
+            note = differing_collection_note(kind, name)
+            return CheckResult("collection", CheckOutcome.FAIL, f"{state.message}\n{note}")

@@ -55,9 +55,15 @@ from evals.run_summary import format_run_summary
 from evals.scoring.access_checking import find_leaks
 from evals.scoring.retrieval_scoring import score_retrieval
 from evals.token_counting import TokenCounter
-from rag_advanced.db.chunk_database import ChunkDatabase, DatabaseUnavailableError
-from rag_advanced.db.collection_definition import CollectionStateKind
+from rag_advanced.db.chunk_database import ChunkDatabase
+from rag_advanced.db.collection_definition import (
+    CollectionKind,
+    CollectionStateKind,
+    collection_name_of,
+    collection_parameter_name,
+)
 from rag_advanced.db.collection_hints import differing_collection_note, empty_collection_hint, missing_collection_hint
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.query.main import QueryStrategies, create_query_pipeline, create_query_strategies
 from rag_advanced.query.query_pipeline.shared.query_request import (
@@ -105,7 +111,7 @@ def main() -> int:
     except QuestionSetError as error:
         print("\n".join([f"test set: {error.path}", *error.problems]), file=sys.stderr)
         return 1
-    production_collection_name = file_settings.weaviate.collection
+    production_collection_name = collection_name_of(file_settings.weaviate, CollectionKind.CHUNKS)
     runs = settings.evals.defaults.runs
     leak_count = 0
     try:
@@ -205,9 +211,9 @@ def _collection_stop_text(chunk_database: ChunkDatabase, production_collection_n
     state = chunk_database.check_collection()
     name = state.collection_name
     if state.kind is CollectionStateKind.MISSING:
-        return f"{state.message}\n{missing_collection_hint(name, production_collection_name)}"
+        return f"{state.message}\n{missing_collection_hint(CollectionKind.CHUNKS, name, production_collection_name)}"
     if state.kind is CollectionStateKind.DIFFERING:
-        return f"{state.message}\n{differing_collection_note(name)}"
+        return f"{state.message}\n{differing_collection_note(CollectionKind.CHUNKS, name)}"
     if chunk_database.count_chunks() == 0:
         return f"collection {name} holds no chunk\n{empty_collection_hint(name)}"
     return None
@@ -252,7 +258,9 @@ def _parse_arguments() -> argparse.Namespace:
     parser.add_argument("--runs", type=int, help="runs of the configuration ([evals.defaults])")
     parser.add_argument(
         "--weaviate-collection",
-        help="the collection to measure ([weaviate] collection); without it, the production collection",
+        dest=collection_parameter_name(CollectionKind.CHUNKS),
+        metavar="NAME",
+        help="the chunk collection to measure ([weaviate.collections] chunks); without it, the production collection",
     )
     return parser.parse_args()
 

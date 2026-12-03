@@ -11,9 +11,15 @@ import openai
 import pytest
 
 import rag_advanced.query.main as query_main
-from rag_advanced.db.chunk_database import DatabaseUnavailableError
-from rag_advanced.db.collection_definition import Audience, CollectionState, CollectionStateKind, FoundChunk
+from rag_advanced.db.collection_definition import (
+    Audience,
+    CollectionKind,
+    CollectionState,
+    CollectionStateKind,
+    FoundChunk,
+)
 from rag_advanced.db.collection_hints import differing_collection_note
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.query.main import QueryStrategies, create_query_pipeline, format_report
 from rag_advanced.query.query_pipeline.collector.cited_answer_collector_handler import CitedAnswerCollectorHandler
@@ -347,7 +353,7 @@ def test_main_reports_a_missing_secret_by_its_name_only(project, monkeypatch, ca
 
 @pytest.mark.parametrize(
     ("state", "hint"),
-    [(MISSING, "Run: make migrate"), (DIFFERING, differing_collection_note("NovaOpsChunk"))],
+    [(MISSING, "Run: make migrate"), (DIFFERING, differing_collection_note(CollectionKind.CHUNKS, "NovaOpsChunk"))],
     ids=["missing", "differing"],
 )
 def test_main_stops_on_a_collection_that_is_not_matching(project, monkeypatch, capsys, state, hint):

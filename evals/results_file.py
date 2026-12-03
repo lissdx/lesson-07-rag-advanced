@@ -20,6 +20,7 @@ from evals.question_set import EvalQuestion
 from evals.scoring.access_checking import Leak
 from evals.scoring.retrieval_scoring import FileListScores, RetrievalScores
 from evals.token_counting import ModelTokens
+from rag_advanced.db.collection_definition import CollectionKind, collection_name_of
 from rag_advanced.query.query_pipeline.shared.messages.cited_answer_message import CitedAnswerMessage
 from rag_advanced.settings import Settings
 
@@ -137,7 +138,7 @@ def create_run_configuration(settings: Settings, chunk_count: int) -> RunConfigu
         ),
         questions_path=shown_path,
         questions_sha256=hashlib.sha256(questions_path.read_bytes()).hexdigest(),
-        collection_name=settings.weaviate.collection,
+        collection_name=collection_name_of(settings.weaviate, CollectionKind.CHUNKS),
         chunk_count=chunk_count,
     )
 

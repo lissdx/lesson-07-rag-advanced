@@ -24,7 +24,7 @@ from evals.judging.refusal.strategy.refusal_checking_strategy import RefusalChec
 from evals.judging.verdicts import ClaimVerdict, ItemVerdict, RefusalVerdict
 from evals.main import AnswerJudges
 from evals.results_file import read_results_file
-from rag_advanced.db.chunk_database import DatabaseUnavailableError
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.db.collection_definition import Audience, CollectionState, CollectionStateKind, FoundChunk
 from rag_advanced.query.main import QueryStrategies
 from rag_advanced.query.query_pipeline.processors.answering.strategy.answering_strategy import AnsweringStrategy
@@ -242,7 +242,7 @@ class StubbedEval:
         monkeypatch.setattr(eval_main, "create_answer_judges", self._create_answer_judges)
 
     def _open_database(self, weaviate_settings):
-        self.collection_names.append(weaviate_settings.collection)
+        self.collection_names.append(weaviate_settings.collections.chunks)
         return self.database
 
     def _create_query_strategies(self, settings, openai_client, chunk_database) -> QueryStrategies:
@@ -354,12 +354,12 @@ def test_main_reports_every_problem_of_the_test_set_before_weaviate(project, mon
         (
             ("--weaviate-collection", "TestOtherChunk"),
             collection_state(CollectionStateKind.MISSING, "TestOtherChunk"),
-            "Run: uv run migrate --weaviate-collection TestOtherChunk",
+            "Run: uv run migrate chunks --weaviate-collection TestOtherChunk",
         ),
         (
             ("--weaviate-collection", "TestOtherChunk"),
             collection_state(CollectionStateKind.DIFFERING, "TestOtherChunk"),
-            "uv run migrate --recreate --weaviate-collection TestOtherChunk",
+            "uv run migrate chunks --recreate --weaviate-collection TestOtherChunk",
         ),
     ],
     ids=["missing-production", "missing-other", "differing-other"],
