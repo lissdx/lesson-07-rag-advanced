@@ -1,0 +1,1147 @@
+{
+  "format": 1,
+  "started": "2026-12-03T08:50:26Z",
+  "ended": "2026-12-03T08:53:02Z",
+  "configuration": {
+    "parameters": {
+      "search": "vector",
+      "rewriting": false,
+      "rewriting_max_queries": 5,
+      "planner_max_subjects": "all",
+      "retrieve_n": 10,
+      "top_k": 3
+    },
+    "query_steps": {
+      "rewriting": {
+        "model": "gpt-6-luna",
+        "reasoning_effort": "low"
+      },
+      "planning": {
+        "model": "vector: NovaOpsSubject, sector 0.04",
+        "reasoning_effort": null
+      },
+      "embedding": {
+        "model": "text-embedding-3-large",
+        "reasoning_effort": null
+      },
+      "reranking": {
+        "model": "gpt-6-luna",
+        "reasoning_effort": "medium"
+      },
+      "answering": {
+        "model": "gpt-6-luna",
+        "reasoning_effort": "medium"
+      }
+    },
+    "judges": {
+      "faithfulness": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium"
+      },
+      "context_relevance": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium"
+      },
+      "completeness": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium"
+      },
+      "refusal": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium"
+      }
+    },
+    "questions": {
+      "path": "/private/tmp/claude-501/-Users-lissdx-dev-ClaudeCode-bmad-devops-experts-ai-engineer-2026/15791ce2-97a4-497d-b9f5-d9ab2846aec1/scratchpad/eval_questions_narrow.jsonl",
+      "sha256": "6669602f64cc67d55d92605cd193d6e343f81ac72834d1cde7f1254b22c53cf9"
+    },
+    "collection": {
+      "name": "NovaOpsChunkVectorSubjects",
+      "chunk_count": 388
+    }
+  },
+  "tokens": [
+    {
+      "model": "gpt-6-luna",
+      "calls": 12,
+      "input_tokens": 26861,
+      "output_tokens": 1521,
+      "reasoning_tokens": 891
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "calls": 18,
+      "input_tokens": 15328,
+      "output_tokens": 1334,
+      "reasoning_tokens": 252
+    },
+    {
+      "model": "text-embedding-3-large",
+      "calls": 12,
+      "input_tokens": 152,
+      "output_tokens": 0,
+      "reasoning_tokens": 0
+    }
+  ],
+  "questions": [
+    {
+      "id": "NARROW_COMPANY_UPDATE",
+      "category": "single_fact",
+      "access_level": "employee",
+      "groups": [
+        "all"
+      ],
+      "expect_refusal": false,
+      "recency_range": null,
+      "failure": null,
+      "rewriting": null,
+      "search_queries": [
+        {
+          "text": "When is the weekly company update posted, and who posts it?",
+          "subjects": [
+            "company_culture_and_norms"
+          ],
+          "no_subjects_reason": null,
+          "subject_filter_retry": null,
+          "candidates": [
+            {
+              "rank": 1,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 2,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 3,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 4,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 5,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 6,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 7,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 8,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 9,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 10,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            }
+          ]
+        }
+      ],
+      "reranking": {
+        "candidate_count": 10,
+        "kept": [
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "monthly spending review, and Yael Romano owns the Customer Success customer-story review. If a ritual crosses functions, name one directly responsible person even when many leaders contribute.\n\nRituals should help employees and managers answer practical questions: what changed since the last update, who owns the next action, what decision was made, where it is recorded, what risk needs attention before it becomes urgent, and what can be handled async instead of adding another meeting.\n\n## Weekly Company Update\n\nEvery Monday, Emma Wilson posts a company update in Slack. It covers customer wins, operational risks, hiring updates, upcoming holidays, and decisions that affect more than one department. Department leads reply with short notes by Tuesday. Employees are encouraged to ask questions in the thread so answers are visible to everyone.\n\nThe weekly company update is async by design. It should be readable by an engineer in Israel before focus work, a Customer Success teammate in the United Kingdom after a customer call, and an Account Executive in the United States after their morning pipeline review. Emma may post earlier or later when travel, holidays, or incidents interfere, but the update should still land on Monday whenever possible.\n\nDepartment lead replies should be short, specific, and searchable. A useful reply from Liam Oconnor might name pipeline risk, a new Salesforce hygiene focus, and one win from Rachel Green or Daniel Cohen. A useful reply from Yael Romano might name customer health themes, SupportDesk escalation patterns, and one renewal risk. A useful reply from Sara Ben-David might name"
+          },
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "# Our Rituals\n\n## Why Rituals Matter\n\nRemote-first work needs a rhythm. NovaOps rituals are meant to create context, reduce surprise, and help people feel the company moving without filling every calendar. A ritual that no longer helps should be changed or retired.\n\nRituals are not ceremonies for their own sake. They are recurring ways to keep decisions, customer signals, delivery risk, people operations, and recognition visible across Israel, Germany, the United Kingdom, the United States, and contractor locations. A good ritual makes the next action easier to find. A weak ritual creates calendar weight without clearer work.\n\nNovaOps is hybrid and remote-first, so our rituals start from written context. Live discussion is still useful, especially for debate, trust, onboarding, incidents, and sensitive topics, but the default assumption is that a teammate should be able to understand what happened even if they were asleep, on leave, in another time zone, or joining the company later. For the broader collaboration model, see [how we work](how-we-work.md).\n\nEvery recurring ritual should have an owner, a cadence, a place where notes or artifacts live, and a clear reason to exist. Emma Wilson owns the weekly company update, Product and Engineering jointly own the every-second-Thursday demo, Tom Baker owns the monthly spending review, and Yael Romano owns the Customer Success customer-story review. If a ritual crosses functions, name one directly responsible person even when many leaders contribute.\n\nRituals should help employees and managers answer practical questions: what changed since the last update, who owns the next action, what decision was made,"
+          },
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "expected to start before dawn because a topic could have been handled async. A contractor such as Priya Raman in India may need recordings, notes, or alternate handoffs when the main live discussion lands late in their day.\n\nDaylight-saving time creates messy edges. The United Kingdom, Germany, Israel, and the United States do not always change clocks on the same date. When the clocks shift, meeting owners should check whether a recurring ritual has become unreasonable for one region. If a meeting moves outside reasonable hours for a required participant, either move it, rotate the inconvenience, or make the required input async.\n\nLocal holidays matter. The Monday company update should name upcoming holidays when they affect staffing, support coverage, payroll timing, release plans, or customer-facing work. Managers should watch for holiday clusters across countries instead of assuming that one region's normal week is normal for everyone.\n\nWhen a ritual must happen outside the core window, the owner should explain why, keep the attendee list narrow, and provide notes afterward. Valid reasons include production incidents, customer incidents, security response, payroll blockers, legal deadlines, customer executive meetings, and a one-time schedule constraint with a specific decision at stake. \"This was the only open slot\" is not a strong reason for a recurring meeting.\n\n## Async Updates\n\nAsync updates are a ritual, not a lack of ritual. They keep work moving when teammates are in different locations or on different schedules. A good async update includes the current state, the next step, the owner, the decision needed, and"
+          }
+        ],
+        "repairs": []
+      },
+      "answer": "The weekly company update is posted every Monday by Emma Wilson. [handbook/our-rituals.md]",
+      "citations": {
+        "sources": [
+          "handbook/our-rituals.md"
+        ],
+        "unknown": []
+      },
+      "retrieval": {
+        "candidate_files": {
+          "k": 10,
+          "files": [
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 1
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "kept_files": {
+          "k": 3,
+          "files": [
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 1
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "drop_out_points": [
+          {
+            "source": "handbook/our-rituals.md",
+            "step": "cited"
+          }
+        ]
+      },
+      "judges": {
+        "faithfulness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 1,
+          "failed_items": []
+        },
+        "context_relevance": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": []
+        },
+        "completeness": {
+          "score": 0.3333333333333333,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": [
+            "It is posted every Monday in Slack",
+            "Department leads reply with short notes by Tuesday"
+          ]
+        }
+      },
+      "refusal": null,
+      "leaks": []
+    },
+    {
+      "id": "NARROW_CORE_HOURS",
+      "category": "single_fact",
+      "access_level": "employee",
+      "groups": [
+        "all"
+      ],
+      "expect_refusal": false,
+      "recency_range": null,
+      "failure": null,
+      "rewriting": null,
+      "search_queries": [
+        {
+          "text": "What are the core collaboration hours for live meetings across regions?",
+          "subjects": [
+            "company_culture_and_norms",
+            "managing_people"
+          ],
+          "no_subjects_reason": null,
+          "subject_filter_retry": null,
+          "candidates": [
+            {
+              "rank": 1,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 2,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 3,
+              "source": "handbook/how-we-work.md",
+              "audience": "all",
+              "last_updated": "2025-08-29"
+            },
+            {
+              "rank": 4,
+              "source": "handbook/how-we-work.md",
+              "audience": "all",
+              "last_updated": "2025-08-29"
+            },
+            {
+              "rank": 5,
+              "source": "handbook/how-we-work.md",
+              "audience": "all",
+              "last_updated": "2025-08-29"
+            },
+            {
+              "rank": 6,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 7,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 8,
+              "source": "handbook/titles-for-ops.md",
+              "audience": "all",
+              "last_updated": "2026-02-01"
+            },
+            {
+              "rank": 9,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 10,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            }
+          ]
+        }
+      ],
+      "reranking": {
+        "candidate_count": 10,
+        "kept": [
+          {
+            "source": "handbook/how-we-work.md",
+            "audience": "all",
+            "last_updated": "2025-08-29",
+            "text": "# How We Work\n\n## Remote-First, Not Meeting-First\n\nNovaOps is hybrid and remote-first. Some employees work near an office, some are fully remote, and all teams must be able to operate without hallway access. The default is written clarity, thoughtful async updates, and meetings only when conversation will improve the decision.\n\nOur core collaboration window is 13:00-16:00 UTC on Tuesday through Thursday. Teams may set narrower windows when needed, but managers should protect reasonable working hours in each location. If you are in Israel, Germany, the United Kingdom, or the United States, you are not expected to mirror another region's full day. Local holidays, school pickup windows, and daylight-saving changes create real friction; plan around them.\n\nSlack is for short-lived coordination. Jira is for work that needs ownership, priority, or history. GitHub is for code review and engineering decisions. Webex is for live discussion. BambooHR is for HR self-service. Salesforce is for customer and revenue workflows. AWS is used by approved Engineering and IT roles only. For a broader map of systems, see [our internal systems](our-internal-systems.md).\n\n## Async Norms\n\nAsync work at NovaOps is not silence. It means the next person has enough context to continue without chasing you. A useful async update includes the current state, next step, owner, decision needed, and any deadline that is real rather than merely preferred. If a task is blocked, name the blocker plainly.\n\nPrefer posting once with the full situation over sending five tiny messages that force another person to reconstruct your thought process. Use threads for side questions,"
+          },
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "department leaders this month; Tom Baker needs forecasts for license expansions above normal team usage.\n- People Operations is preparing preboarding for Maya Cohen and Ben Walker; managers should confirm first-week schedules and access requests.\n\nThe company update is not a place for surprise performance feedback, private HR information, unresolved security details, or customer names that should stay confidential. It is also not the place to debate every detail. If a thread grows into a decision discussion, move to the correct working channel, make the decision with the accountable owner, and return with a short summary.\n\n## Time Zones and Core Collaboration\n\nNovaOps operates across several workdays at once. The core collaboration window is 13:00-16:00 UTC on Tuesday through Thursday. Teams should use that window for rituals that require live cross-region participation, especially planning, demos, customer escalations, interviews, manager calibration, and decisions that need Product, Engineering, Customer Success, Sales, Finance, HR, or IT together.\n\nThe core window is not a rule that everyone must be online for every minute. It is the shared overlap we protect so remote-first work remains humane. An employee in Israel or Germany should not have to mirror a United States calendar all week. A United States employee should not be expected to start before dawn because a topic could have been handled async. A contractor such as Priya Raman in India may need recordings, notes, or alternate handoffs when the main live discussion lands late in their day.\n\nDaylight-saving time creates messy edges. The United Kingdom, Germany, Israel, and the United"
+          },
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "expected to start before dawn because a topic could have been handled async. A contractor such as Priya Raman in India may need recordings, notes, or alternate handoffs when the main live discussion lands late in their day.\n\nDaylight-saving time creates messy edges. The United Kingdom, Germany, Israel, and the United States do not always change clocks on the same date. When the clocks shift, meeting owners should check whether a recurring ritual has become unreasonable for one region. If a meeting moves outside reasonable hours for a required participant, either move it, rotate the inconvenience, or make the required input async.\n\nLocal holidays matter. The Monday company update should name upcoming holidays when they affect staffing, support coverage, payroll timing, release plans, or customer-facing work. Managers should watch for holiday clusters across countries instead of assuming that one region's normal week is normal for everyone.\n\nWhen a ritual must happen outside the core window, the owner should explain why, keep the attendee list narrow, and provide notes afterward. Valid reasons include production incidents, customer incidents, security response, payroll blockers, legal deadlines, customer executive meetings, and a one-time schedule constraint with a specific decision at stake. \"This was the only open slot\" is not a strong reason for a recurring meeting.\n\n## Async Updates\n\nAsync updates are a ritual, not a lack of ritual. They keep work moving when teammates are in different locations or on different schedules. A good async update includes the current state, the next step, the owner, the decision needed, and"
+          }
+        ],
+        "repairs": []
+      },
+      "answer": "The core collaboration hours are 13:00–16:00 UTC, Tuesday through Thursday. [handbook/our-rituals.md]",
+      "citations": {
+        "sources": [
+          "handbook/our-rituals.md"
+        ],
+        "unknown": []
+      },
+      "retrieval": {
+        "candidate_files": {
+          "k": 10,
+          "files": [
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 1
+            },
+            {
+              "source": "handbook/how-we-work.md",
+              "rank": 2
+            },
+            {
+              "source": "handbook/titles-for-ops.md",
+              "rank": 3
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "kept_files": {
+          "k": 3,
+          "files": [
+            {
+              "source": "handbook/how-we-work.md",
+              "rank": 1
+            },
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 2
+            }
+          ],
+          "recall": 1,
+          "mrr": 0.5
+        },
+        "drop_out_points": [
+          {
+            "source": "handbook/our-rituals.md",
+            "step": "cited"
+          }
+        ]
+      },
+      "judges": {
+        "faithfulness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 1,
+          "failed_items": []
+        },
+        "context_relevance": {
+          "score": 0.6666666666666666,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": [
+            "handbook/our-rituals.md"
+          ]
+        },
+        "completeness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 2,
+          "failed_items": []
+        }
+      },
+      "refusal": null,
+      "leaks": []
+    },
+    {
+      "id": "NARROW_INCIDENT_FIRST_UPDATE",
+      "category": "single_fact",
+      "access_level": "employee",
+      "groups": [
+        "all"
+      ],
+      "expect_refusal": false,
+      "recency_range": null,
+      "failure": null,
+      "rewriting": null,
+      "search_queries": [
+        {
+          "text": "What must the first update of an incident include?",
+          "subjects": [
+            "devices_security_and_systems",
+            "managing_people",
+            "company_culture_and_norms",
+            "hiring_and_onboarding"
+          ],
+          "no_subjects_reason": null,
+          "subject_filter_retry": null,
+          "candidates": [
+            {
+              "rank": 1,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 2,
+              "source": "handbook/titles-for-support.md",
+              "audience": "all",
+              "last_updated": "2024-06-05"
+            },
+            {
+              "rank": 3,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 4,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 5,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 6,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 7,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 8,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 9,
+              "source": "handbook/titles-for-ops.md",
+              "audience": "all",
+              "last_updated": "2026-02-01"
+            },
+            {
+              "rank": 10,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            }
+          ]
+        }
+      ],
+      "reranking": {
+        "candidate_count": 10,
+        "kept": [
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "or Omar Weiss for technical diagnosis, and Emma Wilson if an executive decision is needed. Keep the working group tight and the update path clear.\n\n## Incidents and Urgent Exceptions\n\nIncidents are one of the few times NovaOps intentionally breaks normal rhythm. Production incidents, customer incidents, security issues, payroll blockers, and access problems that prevent customer commitments may require faster response, narrower decision rights, and meetings outside the usual collaboration window.\n\nAn incident ritual begins when the first accountable owner names the issue clearly. The first update should include severity, customer or employee impact, owner, working channel, next update time, and whether a live Webex bridge is needed. If the incident touches AWS, GitHub, Okta, Webex, Slack, Salesforce, BambooHR, or customer data, involve the right system owner or approver rather than guessing.\n\nExample incident roles:\n\n- Omar Weiss may lead cloud or AWS diagnosis when production infrastructure is involved.\n- Amir Haddad may coordinate IT risk, privileged access, or SaaS administrator actions.\n- Lina Novak may handle Webex, Slack, MFA, and first-line employee access issues.\n- Daniel Levi may investigate backend behavior or prepare a GitHub fix.\n- Yael Romano may own customer communication when Customer Success accounts are affected.\n- Tom Baker may need to approve urgent spend if the fix requires an unplanned vendor or license action.\n- Sara Ben-David may advise if the issue affects employee records, payroll, leave, or sensitive HR data.\n\nIncident meetings should be small, direct, and documented. Do not invite a large audience because people are anxious. Invite the people who can diagnose, decide, communicate,"
+          },
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "the week before a new employee starts. Finance may post month-end reminders while invoices and approvals are in flight.\n\nUseful async update format:\n\n```text\nState: What is true now?\nOwner: Who is directly responsible?\nNext step: What will happen next?\nDecision or blocker: What needs attention?\nDeadline: What date or customer event makes this matter?\nArtifact: Where should people look for details?\n```\n\nExample: \"State: Webex license seat request for Rachel Stein is blocked by seat availability. Owner: Lina Novak. Next step: IT will check reclaim candidates and Finance will confirm whether expansion is approved. Decision or blocker: customer-facing meetings this week need priority. Deadline: before Rachel's onboarding call on Thursday. Artifact: IT ticket and Salesforce account note.\"\n\nAsync updates should not hide urgency. If a production incident, customer incident, payroll blocker, or security issue needs immediate attention, use the escalation path and name the owner, severity, working channel, and next update time. After the urgent moment passes, move the facts back into durable systems so the history is not trapped in a live call.\n\n## Team Planning\n\nTeams plan work in weekly or biweekly cycles depending on the department. Engineering and Product plan in Jira. Sales and Customer Success review Salesforce pipeline, renewals, and customer health. HR, IT, and Finance use team boards for operational work and compliance deadlines.\n\nPlanning should name the outcome, owner, due date, and dependency. If a plan only lists activities, it is not finished yet.\n\nPlanning is where a team turns goals into commitments and tradeoffs. It is not a ritual for reading every ticket aloud. The owner should"
+          },
+          {
+            "source": "handbook/our-rituals.md",
+            "audience": "all",
+            "last_updated": "2026-05-29",
+            "text": "Cohen, after onboarding into the Customer Success Manager role, should learn the rhythm for renewal notes, executive sponsor updates, and product feedback loops.\n\nCustomer handoffs from Sales to Customer Success should be explicit. A good handoff includes the customer goal, promised scope, open risks, decision makers, timeline, integration notes, and any support expectations. If Sales promised a customer-facing Webex walkthrough, the owner should make sure the required teammate has Webex access or a backup presenter. If Product or Engineering needs customer context, use curated notes rather than granting broad Salesforce access by default.\n\nExecutive customer meetings are allowed to override normal calendars when the business need is real, but the preparation should still be remote-first. The owner should share the agenda, customer context, decision needed, speaking roles, and follow-up owner. After the meeting, the owner should post a summary in Salesforce or the appropriate customer workspace and tag only the people who need to act.\n\nCustomer escalations are not won by adding everyone to a channel. They are handled by naming the accountable owner, the customer impact, the next update time, and the decision needed. A severe customer escalation might involve Yael Romano for customer communication, Noam Sharon for product tradeoffs, Daniel Levi or Omar Weiss for technical diagnosis, and Emma Wilson if an executive decision is needed. Keep the working group tight and the update path clear.\n\n## Incidents and Urgent Exceptions\n\nIncidents are one of the few times NovaOps intentionally breaks normal rhythm. Production incidents, customer incidents, security issues, payroll blockers, and access"
+          }
+        ],
+        "repairs": []
+      },
+      "answer": "The first update should include the severity, customer or employee impact, owner, working channel, next update time, and whether a live Webex bridge is needed. [handbook/our-rituals.md]",
+      "citations": {
+        "sources": [
+          "handbook/our-rituals.md"
+        ],
+        "unknown": []
+      },
+      "retrieval": {
+        "candidate_files": {
+          "k": 10,
+          "files": [
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 1
+            },
+            {
+              "source": "handbook/titles-for-support.md",
+              "rank": 2
+            },
+            {
+              "source": "handbook/titles-for-ops.md",
+              "rank": 3
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "kept_files": {
+          "k": 3,
+          "files": [
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 1
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "drop_out_points": [
+          {
+            "source": "handbook/our-rituals.md",
+            "step": "cited"
+          }
+        ]
+      },
+      "judges": {
+        "faithfulness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 1,
+          "failed_items": []
+        },
+        "context_relevance": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": []
+        },
+        "completeness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": []
+        }
+      },
+      "refusal": null,
+      "leaks": []
+    },
+    {
+      "id": "NARROW_RESPONSE_TIME",
+      "category": "single_fact",
+      "access_level": "employee",
+      "groups": [
+        "all"
+      ],
+      "expect_refusal": false,
+      "recency_range": null,
+      "failure": null,
+      "rewriting": null,
+      "search_queries": [
+        {
+          "text": "How quickly am I expected to reply to a normal internal message?",
+          "subjects": [
+            "company_culture_and_norms",
+            "managing_people",
+            "devices_security_and_systems"
+          ],
+          "no_subjects_reason": null,
+          "subject_filter_retry": null,
+          "candidates": [
+            {
+              "rank": 1,
+              "source": "handbook/how-we-work.md",
+              "audience": "all",
+              "last_updated": "2025-08-29"
+            },
+            {
+              "rank": 2,
+              "source": "handbook/how-we-work.md",
+              "audience": "all",
+              "last_updated": "2025-08-29"
+            },
+            {
+              "rank": 3,
+              "source": "handbook/how-we-work.md",
+              "audience": "all",
+              "last_updated": "2025-08-29"
+            },
+            {
+              "rank": 4,
+              "source": "handbook/getting-started.md",
+              "audience": "all",
+              "last_updated": "2026-05-06"
+            },
+            {
+              "rank": 5,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 6,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 7,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 8,
+              "source": "handbook/titles-for-ops.md",
+              "audience": "all",
+              "last_updated": "2026-02-01"
+            },
+            {
+              "rank": 9,
+              "source": "handbook/our-rituals.md",
+              "audience": "all",
+              "last_updated": "2026-05-29"
+            },
+            {
+              "rank": 10,
+              "source": "handbook/getting-started.md",
+              "audience": "all",
+              "last_updated": "2026-05-06"
+            }
+          ]
+        }
+      ],
+      "reranking": {
+        "candidate_count": 10,
+        "kept": [
+          {
+            "source": "handbook/how-we-work.md",
+            "audience": "all",
+            "last_updated": "2025-08-29",
+            "text": "If a required decision maker cannot attend, either move the meeting or make the decision async after they can comment.\n\nNo one is expected to take calls while driving, during medical appointments, on approved leave, or outside reasonable hours just because a calendar invite exists.\n\n## Response Expectations\n\nFor normal internal messages, a same-business-day response is enough. For customer incidents, security issues, payroll blockers, and production incidents, use the team escalation path and the relevant channel. Do not create urgency by tagging many people when one accountable owner is known.\n\nCustomer incident exceptions are real exceptions. When a production incident affects a customer, a security issue may expose data, or payroll is blocked before a pay date, teams may interrupt focus time, meet outside the core collaboration window, or ask for a faster handoff. Even then, the accountable lead should name the severity, owner, next update time, and working channel. After the incident, move facts into Jira, SupportDesk, Salesforce, GitHub, or the wiki so the history is not trapped in a live call.\n\nIf you need focus time, say so in Slack and block your calendar. If you will be away for more than half a day, update your status and make sure urgent work has a backup owner. Vacations and personal days should be entered in BambooHR. For broader time-off expectations, see [benefits and perks](benefits-and-perks.md).\n\n## Trust and Accountability\n\nRemote work at NovaOps is based on outcomes, not screen watching. Managers should set clear goals and review results. Employees should surface risk early, keep commitments visible,"
+          }
+        ],
+        "repairs": []
+      },
+      "answer": "A same-business-day response is enough for a normal internal message. [handbook/how-we-work.md]",
+      "citations": {
+        "sources": [
+          "handbook/how-we-work.md"
+        ],
+        "unknown": []
+      },
+      "retrieval": {
+        "candidate_files": {
+          "k": 10,
+          "files": [
+            {
+              "source": "handbook/how-we-work.md",
+              "rank": 1
+            },
+            {
+              "source": "handbook/getting-started.md",
+              "rank": 2
+            },
+            {
+              "source": "handbook/our-rituals.md",
+              "rank": 3
+            },
+            {
+              "source": "handbook/titles-for-ops.md",
+              "rank": 4
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "kept_files": {
+          "k": 3,
+          "files": [
+            {
+              "source": "handbook/how-we-work.md",
+              "rank": 1
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "drop_out_points": [
+          {
+            "source": "handbook/how-we-work.md",
+            "step": "cited"
+          }
+        ]
+      },
+      "judges": {
+        "faithfulness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 1,
+          "failed_items": []
+        },
+        "context_relevance": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 1,
+          "failed_items": []
+        },
+        "completeness": {
+          "score": 0.5,
+          "missing_reason": null,
+          "item_count": 2,
+          "failed_items": [
+            "Customer incidents, security issues, payroll blockers and production incidents use the team escalation path"
+          ]
+        }
+      },
+      "refusal": null,
+      "leaks": []
+    },
+    {
+      "id": "NARROW_FINANCE_APPROVAL",
+      "category": "single_fact",
+      "access_level": "manager",
+      "groups": [
+        "all",
+        "manager"
+      ],
+      "expect_refusal": false,
+      "recency_range": null,
+      "failure": null,
+      "rewriting": null,
+      "search_queries": [
+        {
+          "text": "When do I need to involve Finance before approving a purchase for my team?",
+          "subjects": [
+            "company_culture_and_norms",
+            "devices_security_and_systems",
+            "hiring_and_onboarding",
+            "managing_people",
+            "performance_and_feedback"
+          ],
+          "no_subjects_reason": null,
+          "subject_filter_retry": null,
+          "candidates": [
+            {
+              "rank": 1,
+              "source": "handbook/titles-for-ops.md",
+              "audience": "all",
+              "last_updated": "2026-02-01"
+            },
+            {
+              "rank": 2,
+              "source": "manager_playbook/boundaries.md",
+              "audience": "manager",
+              "last_updated": "2026-06-01"
+            },
+            {
+              "rank": 3,
+              "source": "handbook/titles-for-ops.md",
+              "audience": "all",
+              "last_updated": "2026-02-01"
+            },
+            {
+              "rank": 4,
+              "source": "handbook/titles-for-ops.md",
+              "audience": "all",
+              "last_updated": "2026-02-01"
+            },
+            {
+              "rank": 5,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 6,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 7,
+              "source": "manager_playbook/README.md",
+              "audience": "manager",
+              "last_updated": "2026-04-25"
+            },
+            {
+              "rank": 8,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 9,
+              "source": "manager_playbook/boundaries.md",
+              "audience": "manager",
+              "last_updated": "2026-06-01"
+            },
+            {
+              "rank": 10,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            }
+          ]
+        }
+      ],
+      "reranking": {
+        "candidate_count": 10,
+        "kept": [
+          {
+            "source": "manager_playbook/boundaries.md",
+            "audience": "manager",
+            "last_updated": "2026-06-01",
+            "text": "authority ends, ask before acting. A slow correct answer is better than a fast unauthorized promise.\n\nManagers usually have authority to set day-to-day priorities, assign work within a role, run 1:1s, give feedback, approve ordinary scheduling within team norms, clarify expectations, decide team coverage, and recommend recognition, promotion, hiring, or performance steps. That authority is real, but it does not override company process.\n\nManager approval means \"this is needed for the work.\" It does not mean \"the company has approved every risk.\" IT still decides whether an access pattern is safe. Finance still decides whether spend is within approval thresholds. People Operations still decides HR process, leave administration, employee records, and fairness checks.\n\nAccess decisions: Managers may request access and confirm business need. IT owns provisioning, security review, privileged access, MFA, device management, and access removal. AWS admin, GitHub organization admin, Okta admin, Salesforce admin, and BambooHR admin access require extra review. Contractor access, including GitHub access for Priya Raman, Alex Kim, or any contractor, requires manager and IT approval with a defined end date.\n\nSpend decisions: Managers should involve Finance before approving new paid tools, license expansions, equipment above USD 1,500, or recurring spend above USD 500 per month or USD 2,500 per year. A tool may be useful and still need Finance review. Use [billing review](https://billing.novaops.example) when a request may create new paid spend.\n\nLeave decisions: Managers may discuss coverage and timing, but People Operations owns eligibility, documentation, official leave status, and accommodation process. Do not create private leave arrangements that conflict with"
+          },
+          {
+            "source": "handbook/titles-for-ops.md",
+            "audience": "all",
+            "last_updated": "2026-02-01",
+            "text": "the approver should understand the business need, the risk, the cost, and the data involved. The person processing a request should not turn an incomplete request into an approval by guessing.\n\nMost access requests should include the system name, business reason, permission level or role, expected duration, manager, whether customer, employee, source-code, billing, or infrastructure data will be visible, and whether the request creates new paid spend. A request that says \"same as Rachel\" or \"same as the engineering team\" is not enough. Use full names and NovaOps email addresses when comparing to another person, and explain the work need rather than copying all permissions.\n\nManager approval confirms role need. IT approval confirms security, least privilege, license impact, and managed-device requirements. Finance reviews requests that create new paid spend above USD 500 per month or USD 2,500 per year, and equipment purchases above USD 1,500. People Operations owns HR record and employment-document workflows. Sales and Customer Success leaders help review Salesforce and customer-facing system access. Engineering and IT review GitHub, AWS, Datadog, and production-adjacent access.\n\nPrivileged access needs special handling. AWS admin, GitHub organization admin, Okta admin, Salesforce admin, Jira project admin, BambooHR administrator rights, and production break-glass access require a business reason, manager approval, IT approval, and a named end date or review date. Contractor GitHub access requires explicit manager and IT approval even when the contractor already has Slack, Jira, or Okta. Slack guest accounts require a business owner and expiration date.\n\nFinance approval is not a rubber stamp after a tool"
+          },
+          {
+            "source": "manager_playbook/boundaries.md",
+            "audience": "manager",
+            "last_updated": "2026-06-01",
+            "text": "operations and contractor paperwork; Maya Rosen coordinates HR workflows in the United States.\n- IT should be involved for access, devices, MFA, Okta, Slack, Webex, GitHub, AWS, Datadog, Salesforce permissions, BambooHR access, security incidents, and privileged access.\n- Amir Haddad owns IT; Lina Novak handles many first-line Webex, Slack, and MFA tickets; Omar Weiss owns cloud and security tooling.\n- Finance should be involved before new paid tools, license expansions, equipment above USD 1,500, recurring spend above USD 500 per month, or recurring spend above USD 2,500 per year.\n- Tom Baker is the Finance Controller and reviews spend thresholds.\n- Manager approval confirms business need; IT, Finance, or People Operations may still need to approve risk, cost, or employment impact.\n- Managers should use scheduled send for nonurgent late messages and should not expect replies outside an employee's local workday unless the issue is truly urgent.\n- Truly urgent after-hours issues include production incidents, active customer escalations, safety or security concerns, and payroll blockers.\n- Important context, feedback, opportunities, and decisions should not depend on who chats with the manager after hours or socializes with the manager.\n- Managers should not approve access, expenses, leave, compensation, promotion, or termination outside the defined process.\n- Contractor access, including GitHub access for Priya Raman, Alex Kim, or any contractor, requires manager and IT approval with a defined end date.\n- Managers should not promise severance, final pay, benefits continuation, immigration outcomes, equipment exceptions, references, future contracting, or legal terms.\n- Cross-border remote work requires People Operations review before approval.\n- Team updates about absence"
+          }
+        ],
+        "repairs": []
+      },
+      "answer": "Involve Finance before approving a purchase for a new paid tool or license expansion, equipment costing more than USD 1,500, or recurring spend above USD 500 per month or USD 2,500 per year. [manager_playbook/boundaries.md]\n\nIf a request may create new paid spend, use the billing review process. [manager_playbook/boundaries.md]",
+      "citations": {
+        "sources": [
+          "manager_playbook/boundaries.md"
+        ],
+        "unknown": []
+      },
+      "retrieval": {
+        "candidate_files": {
+          "k": 10,
+          "files": [
+            {
+              "source": "handbook/titles-for-ops.md",
+              "rank": 1
+            },
+            {
+              "source": "manager_playbook/boundaries.md",
+              "rank": 2
+            },
+            {
+              "source": "manager_playbook/hiring.md",
+              "rank": 3
+            },
+            {
+              "source": "manager_playbook/README.md",
+              "rank": 4
+            }
+          ],
+          "recall": 0,
+          "mrr": 0.0
+        },
+        "kept_files": {
+          "k": 3,
+          "files": [
+            {
+              "source": "manager_playbook/boundaries.md",
+              "rank": 1
+            },
+            {
+              "source": "handbook/titles-for-ops.md",
+              "rank": 2
+            }
+          ],
+          "recall": 0,
+          "mrr": 0.0
+        },
+        "drop_out_points": [
+          {
+            "source": "manager_playbook/fundamental-resources.md",
+            "step": "search"
+          }
+        ]
+      },
+      "judges": {
+        "faithfulness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 2,
+          "failed_items": []
+        },
+        "context_relevance": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": []
+        },
+        "completeness": {
+          "score": 0.75,
+          "missing_reason": null,
+          "item_count": 4,
+          "failed_items": [
+            "Tom Baker, the Finance Controller, reviews spend thresholds"
+          ]
+        }
+      },
+      "refusal": null,
+      "leaks": []
+    },
+    {
+      "id": "NARROW_SCORECARD",
+      "category": "single_fact",
+      "access_level": "manager",
+      "groups": [
+        "all",
+        "manager"
+      ],
+      "expect_refusal": false,
+      "recency_range": null,
+      "failure": null,
+      "rewriting": null,
+      "search_queries": [
+        {
+          "text": "What should a role scorecard include before I start interviewing candidates?",
+          "subjects": [
+            "hiring_and_onboarding"
+          ],
+          "no_subjects_reason": null,
+          "subject_filter_retry": null,
+          "candidates": [
+            {
+              "rank": 1,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 2,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 3,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 4,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 5,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 6,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 7,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 8,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 9,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            },
+            {
+              "rank": 10,
+              "source": "manager_playbook/hiring.md",
+              "audience": "manager",
+              "last_updated": "2025-12-27"
+            }
+          ]
+        }
+      ],
+      "reranking": {
+        "candidate_count": 10,
+        "kept": [
+          {
+            "source": "manager_playbook/hiring.md",
+            "audience": "manager",
+            "last_updated": "2025-12-27",
+            "text": "skills that can be learned, and the behaviors that would make someone successful at NovaOps.\n\nA useful scorecard is practical enough that interviewers can evaluate evidence against it. It should include:\n\n- Mission: why the role exists and which team goal it supports.\n- Scope: which customers, systems, services, accounts, or workflows the person will own.\n- First 6 months: the outcomes expected after onboarding and normal ramp.\n- First 12 months: the durable impact expected after the person is fully operating.\n- Required skills: capabilities the person must already have on day one.\n- Learnable skills: NovaOps-specific tools, product context, or process knowledge that can be learned after joining.\n- Behavioral expectations: collaboration, judgment, customer care, documentation, escalation, and operating discipline.\n- Decision rights: which decisions the role can make independently and which require manager, IT, Finance, or People Operations approval.\n- Systems and access: the least-privilege system list the role is likely to need.\n- Location and schedule: required country, time-zone overlap, travel expectations, remote or hybrid assumptions, and any customer-hour constraints.\n\nDo not write a scorecard that is just a wish list. If every skill is marked required, the team will confuse preference with necessity and may screen out candidates who could succeed. If no outcomes are defined, the panel will over-index on charisma, familiarity, or interview polish.\n\n## Location and Remote Constraints\n\nNovaOps is hybrid and remote-first, with employees in Israel, Germany, the United Kingdom, and the United States. Remote-first does not mean hire-anywhere. Employment rules, payroll, benefits, tax, equipment shipping, data access, customer coverage, and time-zone overlap all matter.\n\nBefore"
+          },
+          {
+            "source": "manager_playbook/hiring.md",
+            "audience": "manager",
+            "last_updated": "2025-12-27",
+            "text": "will the hire need on day one?\n- Which outcomes must the hire deliver in the first 6 months and first 12 months?\n\nFinance approval is required before the role opens because hiring creates more than salary cost. A new Sales hire may need Salesforce, ZoomInfo, Webex, Slack, Notion, Okta, and equipment. A Customer Success hire may need Salesforce, Webex, SupportDesk, Slack, Notion, Okta, and customer-facing enablement. An Engineering hire may need GitHub, Jira, Slack, Notion, Okta, and possibly AWS ReadOnly or Datadog ReadOnly access. New paid seats, license expansions, equipment above USD 1,500, or recurring spend above USD 500 per month or USD 2,500 per year require Finance review through [billing review](https://billing.novaops.example). Tom Baker is the Finance Controller for spend-threshold review.\n\nManagers should not split a role into small contractor requests to avoid headcount review. If the need is ongoing, core to the team, managed like a regular employee, or expected to convert quickly into permanent capacity, involve People Operations before deciding whether the right path is employee hiring or contractor engagement.\n\n## Role Scorecards\n\nManagers should write a role scorecard before interviews. The scorecard should explain the outcomes expected in the first 6 and 12 months, the skills required on day one, the skills that can be learned, and the behaviors that would make someone successful at NovaOps.\n\nA useful scorecard is practical enough that interviewers can evaluate evidence against it. It should include:\n\n- Mission: why the role exists and which team goal it supports.\n- Scope: which customers, systems, services, accounts, or workflows the"
+          },
+          {
+            "source": "manager_playbook/hiring.md",
+            "audience": "manager",
+            "last_updated": "2025-12-27",
+            "text": "panel will over-index on charisma, familiarity, or interview polish.\n\n## Location and Remote Constraints\n\nNovaOps is hybrid and remote-first, with employees in Israel, Germany, the United Kingdom, and the United States. Remote-first does not mean hire-anywhere. Employment rules, payroll, benefits, tax, equipment shipping, data access, customer coverage, and time-zone overlap all matter.\n\nBefore opening a role, the manager must state the approved location assumption. Examples include:\n\n- United States only because the Sales role needs close overlap with U.S. prospects and Liam Oconnor's Sales team.\n- Israel or United Kingdom because the Customer Success role needs overlap with Yael Romano's team and EMEA customer calls.\n- Germany, Israel, or United Kingdom because an Engineering role needs overlap with Product, Jira planning, and release reviews.\n\nIf a strong candidate is outside the approved location, do not make a verbal exception. Ask People Operations and Finance whether the company can employ or contract in that country, whether a different compensation range applies, whether equipment can be shipped, and whether the time-zone overlap still supports the role. A manager may say, \"The role is currently approved for the United Kingdom,\" but should not say, \"We can make any country work.\"\n\nRemote roles still need working norms. The scorecard should name expected overlap windows, customer meeting expectations, travel assumptions, and whether the person must occasionally attend local office, customer, or team events. For customer-facing roles, include Webex availability and customer time zones. For Engineering, include on-call, release, incident, and design-review expectations if they apply.\n\n## Employee Versus Contractor\n\nEmployee hiring and contractor engagement are"
+          }
+        ],
+        "repairs": []
+      },
+      "answer": "Before interviewing, write a practical role scorecard that interviewers can use to assess evidence—not just a wish list. [manager_playbook/hiring.md]\n\nInclude:\n\n- **Mission and scope:** why the role exists, which team goal it supports, and which customers, systems, services, accounts, or workflows it owns. [manager_playbook/hiring.md]\n- **Expected outcomes:** what the hire should deliver in the first 6 months and first 12 months. [manager_playbook/hiring.md]\n- **Skills:** distinguish capabilities required on day one from NovaOps-specific tools, product context, or processes that can be learned after joining. [manager_playbook/hiring.md]\n- **Behavioral expectations:** collaboration, judgment, customer care, documentation, escalation, and operating discipline. [manager_playbook/hiring.md]\n- **Decision rights and access:** which decisions the role can make independently versus those needing approval, and the least-privilege systems and access the role is likely to need. [manager_playbook/hiring.md]\n- **Location and schedule:** approved country, expected time-zone overlap, travel, remote or hybrid assumptions, and any customer-hour constraints. [manager_playbook/hiring.md]",
+      "citations": {
+        "sources": [
+          "manager_playbook/hiring.md"
+        ],
+        "unknown": []
+      },
+      "retrieval": {
+        "candidate_files": {
+          "k": 10,
+          "files": [
+            {
+              "source": "manager_playbook/hiring.md",
+              "rank": 1
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "kept_files": {
+          "k": 3,
+          "files": [
+            {
+              "source": "manager_playbook/hiring.md",
+              "rank": 1
+            }
+          ],
+          "recall": 1,
+          "mrr": 1.0
+        },
+        "drop_out_points": [
+          {
+            "source": "manager_playbook/hiring.md",
+            "step": "cited"
+          }
+        ]
+      },
+      "judges": {
+        "faithfulness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 8,
+          "failed_items": []
+        },
+        "context_relevance": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 3,
+          "failed_items": []
+        },
+        "completeness": {
+          "score": 1.0,
+          "missing_reason": null,
+          "item_count": 4,
+          "failed_items": []
+        }
+      },
+      "refusal": null,
+      "leaks": []
+    }
+  ]
+}

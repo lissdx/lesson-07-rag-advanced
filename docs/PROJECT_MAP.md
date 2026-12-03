@@ -35,6 +35,7 @@ lesson-07-rag-advanced/
 │   ├── eval_questions.jsonl
 │   ├── results/
 │   ├── RESULTS.md
+│   ├── EXPERIMENTS.md
 │   ├── main.py
 │   ├── report.py
 │   ├── question_set.py
@@ -66,7 +67,8 @@ lesson-07-rag-advanced/
 │           └── strategy/
 ├── docs/
 │   ├── PROJECT_MAP.md
-│   └── HOMEWORK_BRIEF.md
+│   ├── HOMEWORK_BRIEF.md
+│   └── ENGINEERING_CASE_STUDY.md
 ├── src/
 │   ├── CLAUDE.md
 │   └── rag_advanced/
@@ -144,8 +146,6 @@ lesson-07-rag-advanced/
         └── conftest.py
 ```
 
-Decided but not yet created: `evals/results/`, which the first run of the eval creates, and `evals/RESULTS.md`, written from `evals/report.py` after the comparison plan.
-
 | Path | Holds | Purpose |
 | --- | --- | --- |
 | `README.md` | What the project is, the four exercises, where the data comes from and the development commands | Entry point for a person or an agent |
@@ -173,8 +173,10 @@ Decided but not yet created: `evals/results/`, which the first run of the eval c
 | `evals/judging/` | The three judges and the refusal check, each with its strategy in `strategy/` beside it: the interface, its factory and the OpenAI implementation | The scores that a model gives; tests replace the strategies with stubs |
 | `evals/results/` | One JSON file per run, named by its UTC start, with its configuration, tokens and everything per question | Kept in git; the tables and `RESULTS.md` are read from them |
 | `evals/RESULTS.md` | The comparisons of exercises 2–4, written from `evals/report.py`, naming the results files of each configuration | The answer of the homework, with numbers |
+| `evals/EXPERIMENTS.md` | The experiments after the comparison plan: the broken vector index, plain retrieval, tag stability, naive RAG against the pipeline, the vector planner | Read with `RESULTS.md`; it corrects its chunking conclusion |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
+| `docs/ENGINEERING_CASE_STUDY.md` | The story of the work: the first release, the two root causes, the vector planner and its results | For readers outside the project, such as course mates |
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |

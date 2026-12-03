@@ -4,6 +4,8 @@ The comparison plan of stage 4, run on 2026-12-02: a baseline and six levers, on
 
 ## Verdict
 
+> **Correction, 2026-12-03.** C1 to C6 were measured on a broken vector index of `NovaOpsChunk`: 61 of its 388 chunks could not be reached by vector search. On healthy indexes both chunkings retrieve every expected file, so the chunking win below came mostly from the index, and so did issue #1. See [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
 - **One lever paid off clearly: the chunking.** `sentence_packing` raised Recall of the candidate files from 0.83 to 0.96 and their MRR from 0.81 to 0.96. It lost one expected source at search instead of four.
 - **Hybrid search is second:** Recall 0.83 to 0.89.
 - **The other four levers did not help.** `--retrieve-n 20` and `--rewriting` changed nothing. `--top-k 5` lowered context relevance. `--planner-max-subjects 1` lost sources, above all on `cross_source` questions.

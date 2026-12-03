@@ -1,0 +1,3 @@
+Root cause found in stage 4: neither hypothesis. The vector index (HNSW) of NovaOpsChunk was broken: 61 of its 388 chunks could not be reached by any vector search, all 7 chunks of manager_playbook/promotion.md among them. The stored chunks, subjects and vectors were correct; the planned subjects matched the file's subjects.
+
+Fixed on 2026-12-02 by recreating the collection (migrate --recreate, then ingest): 388 of 388 chunks reachable. In the baseline eval on the rebuilt collection (evals/results/2026-12-03T03-34-03Z, T03-40-51Z, T03-47-27Z), PROMO_REPORT_MANAGER retrieves and cites promotion.md in all three runs. Details: evals/EXPERIMENTS.md, section 1.
