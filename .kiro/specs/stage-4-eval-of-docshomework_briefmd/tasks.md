@@ -233,7 +233,8 @@ The build runs on `main` in this repository, without a worktree, as stages 1 to 
   - Problems outside the task, and open decisions.
   - _Requirements: all_
 
-- [ ] 17. Run the integration tests of the judges (on Yuri's word)
+- [x] 17. Run the integration tests of the judges (on Yuri's word)
+  - Skipped, Yuri's decision on 2026-12-03: the same judges ran against the real OpenAI API in more than 50 eval runs without a failure, so these tests would show nothing new.
   - `uv run pytest -m integration tests/evals`: the four judge strategy tests pass. Cost: four calls of `gpt-6.1-terra` at `"medium"` on short inputs, under USD 0.10, under the conditions of design "Cost".
   - _Requirements: 14.1.1, 15.3_
 

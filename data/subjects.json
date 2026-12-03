@@ -1,0 +1,38 @@
+[
+  {
+    "name": "pay_and_benefits",
+    "description": "compensation, insurance, retirement, perks, allowances"
+  },
+  {
+    "name": "time_off_and_leave",
+    "description": "vacation, holidays, sabbatical, parental/medical leave"
+  },
+  {
+    "name": "severance_and_termination",
+    "description": "severance pay + the offboarding/termination process"
+  },
+  {
+    "name": "hiring_and_onboarding",
+    "description": "recruiting, interviewing, new-hire onboarding"
+  },
+  {
+    "name": "careers_titles_and_promotions",
+    "description": "levels, titles, career growth, promotions"
+  },
+  {
+    "name": "performance_and_feedback",
+    "description": "reviews, performance management, feedback, coaching, recognition"
+  },
+  {
+    "name": "managing_people",
+    "description": "1:1s, manager standards, difficult conversations, boundaries"
+  },
+  {
+    "name": "devices_security_and_systems",
+    "description": "work devices, internal tools, access, moonlighting/conflicts"
+  },
+  {
+    "name": "company_culture_and_norms",
+    "description": "rituals, how we work, getting started, general guidance"
+  }
+]

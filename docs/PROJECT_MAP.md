@@ -28,7 +28,8 @@ lesson-07-rag-advanced/
 │   └── weaviate-ready.sh
 ├── data/
 │   ├── handbook/
-│   └── manager_playbook/
+│   ├── manager_playbook/
+│   └── subjects.json
 ├── evals/
 │   ├── CLAUDE.md
 │   ├── __init__.py
@@ -164,6 +165,7 @@ lesson-07-rag-advanced/
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
+| `data/subjects.json` | The subject vocabulary: the name and a short description of each of the nine subjects, from the course lab | What the subject ingest fills the subject collection from; until subjects are picked by vector, the LLM tagger and planner still read the names from `[subjects]` of `settings.toml` |
 | `evals/` | The test set, the eval that runs the query pipeline over it with the three judges and Recall@k/MRR, and the eval results; the code is the package `evals`, run from the root as `uv run python -m evals.main` (the command `eval`) and `uv run python -m evals.report` (the command `eval-report`), outside `[project.scripts]` | Proves each change with numbers (exercises 2–4) |
 | `evals/CLAUDE.md` | An import of `src/CLAUDE.md` | The code rules hold for the eval code too |
 | `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category; the `recency` questions with their `updated` | What the eval runs |
