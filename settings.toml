@@ -10,11 +10,13 @@
 # settings-from-toml skill; changing a key changes that model in the same edit.
 
 # --- Ingest ------------------------------------------------------------------
-# Defaults of ingest command-line parameters; a key is named like its
-# parameter (source -> --source).
+# Defaults of ingest command-line parameters. A key is named like its
+# parameter (source -> --source), except subjects_source, which --source of
+# ingest subjects sets.
 [ingest.defaults]
-source = "data"           # folder with the corpora (--source)
-strategy = "fixed_size"   # chunking strategy, a table below (--strategy)
+source = "data"                           # folder with the corpora (--source of ingest chunks)
+subjects_source = "data/subjects.json"    # the subject file (--source of ingest subjects)
+strategy = "fixed_size"                   # chunking strategy, a table below (--strategy)
 
 # The two strategies that tied in the Lesson 06 study, with the values it ran.
 # Keys and values follow Chonkie 1.7.0. The keys of the chosen strategy are

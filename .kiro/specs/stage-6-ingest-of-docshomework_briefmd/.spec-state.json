@@ -1,5 +1,5 @@
 {
-  "phase": "tasks",
+  "phase": "execution",
   "decisions": [
     {
       "id": "subjects-source-setting",
@@ -53,7 +53,7 @@
       "answer": "In the same ingest/ingest_pipeline/ tree, each beside its chunk counterpart in the folder of its role; the subject embedding handler sits beside the shared embedding strategy"
     }
   ],
-  "blocking": "tasks.md is ready; waiting for Yuri to review it and start the build.",
+  "blocking": null,
   "context": {
     "template": "the chunk ingest, src/rag_advanced/ingest/ (main.py and ingest_pipeline/), and the subcommands that stage 5 gave migrate and doctor"
   }

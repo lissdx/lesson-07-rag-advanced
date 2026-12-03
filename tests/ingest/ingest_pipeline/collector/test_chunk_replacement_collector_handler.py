@@ -6,7 +6,6 @@ import pytest
 
 from rag_advanced.db.chunk_database import ChunksRefusedError
 from rag_advanced.db.collection_definition import Audience, ChunkRecord
-from rag_advanced.db.collection_hints import incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.collector.chunk_replacement_collector_handler import (
     ChunkReplacementCollectorHandler,
     ChunkReplacementError,
@@ -21,7 +20,7 @@ SEVERANCE = DocumentMetadata("handbook/severance.md", "handbook", Audience.ALL, 
 PROMOTION_SUBJECTS = ("careers_titles_and_promotions",)
 SEVERANCE_SUBJECTS = ("severance_and_termination", "pay_and_benefits")
 COLLECTION_NAME = "TestOtherChunk"
-RUN_AGAIN = incomplete_collection_hint(COLLECTION_NAME)
+RUN_AGAIN = 'The collection may be incomplete; run "uv run ingest chunks --weaviate-collection TestOtherChunk" again.'
 
 
 def embedded(metadata: DocumentMetadata, subjects: tuple[str, ...], text: str, value: float) -> EmbeddedChunkMessage:

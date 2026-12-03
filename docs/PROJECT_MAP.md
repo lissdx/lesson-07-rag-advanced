@@ -80,6 +80,7 @@ lesson-07-rag-advanced/
 │       │   ├── collection_definition.py
 │       │   ├── weaviate_database.py
 │       │   ├── chunk_database.py
+│       │   ├── subject_database.py
 │       │   ├── collection_guard.py
 │       │   └── collection_hints.py
 │       ├── migrate/
@@ -90,22 +91,27 @@ lesson-07-rag-advanced/
 │       │   ├── main.py
 │       │   └── ingest_pipeline/
 │       │       ├── feeder/
-│       │       │   └── corpus_feeder_handler.py
+│       │       │   ├── corpus_feeder_handler.py
+│       │       │   └── subject_file_feeder_handler.py
 │       │       ├── processors/
 │       │       │   ├── tagging/
 │       │       │   │   ├── subject_tagging_processor_handler.py
 │       │       │   │   └── strategy/
 │       │       │   ├── chunking/
 │       │       │   │   ├── chunking_processor_handler.py
+│       │       │   │   ├── subject_chunking_processor_handler.py
 │       │       │   │   └── strategy/
 │       │       │   └── embedding/
 │       │       │       ├── embedding_processor_handler.py
+│       │       │       ├── subject_embedding_processor_handler.py
 │       │       │       └── strategy/
 │       │       ├── splitters/
 │       │       │   └── exploding/
-│       │       │       └── chunk_exploding_splitter_handler.py
+│       │       │       ├── chunk_exploding_splitter_handler.py
+│       │       │       └── subject_chunk_exploding_splitter_handler.py
 │       │       ├── collector/
-│       │       │   └── chunk_replacement_collector_handler.py
+│       │       │   ├── chunk_replacement_collector_handler.py
+│       │       │   └── subject_insertion_collector_handler.py
 │       │       └── shared/messages/
 │       └── query/
 │           ├── main.py
@@ -155,7 +161,7 @@ lesson-07-rag-advanced/
 | `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
 | `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down`; `migrate` and `doctor` run with the subcommand `chunks`, on the production chunk collection | Prepare the project and check that it is ready, before ingest |
 | `pyproject.toml` | The Python package, its dependencies and the pytest settings, whose `pythonpath` lets the tests import `evals` | Install and run everything with `uv` |
-| `settings.toml` | The non-secret settings of ingest, query and the eval (with the models of its judges), the empty `[migrate.defaults]` and `[doctor.defaults]`, and the shared access groups, embedding model, subjects, Weaviate connection and `[weaviate.collections]`, the names of the production collections keyed by the kind | The only list of settings and values; the settings module is built from it |
+| `settings.toml` | The non-secret settings of ingest (with `subjects_source` of `[ingest.defaults]`, the subject file of `ingest subjects`), query and the eval (with the models of its judges), the empty `[migrate.defaults]` and `[doctor.defaults]`, and the shared access groups, embedding model, subjects, Weaviate connection and `[weaviate.collections]`, the names of the production collections keyed by the kind | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
 | `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
@@ -166,7 +172,7 @@ lesson-07-rag-advanced/
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
-| `data/subjects.json` | The subject vocabulary: the name and a short description of each of the nine subjects, from the course lab | What the subject ingest fills the subject collection from; until subjects are picked by vector, the LLM tagger and planner still read the names from `[subjects]` of `settings.toml` |
+| `data/subjects.json` | The subject vocabulary: the name and a short description of each of the nine subjects, from the course lab | What `ingest subjects` fills an empty subject collection from, by default; until subjects are picked by vector, the LLM tagger and planner still read the names from `[subjects]` of `settings.toml` |
 | `evals/` | The test set, the eval that runs the query pipeline over it with the three judges and Recall@k/MRR, and the eval results; the code is the package `evals`, run from the root as `uv run python -m evals.main` (the command `eval`) and `uv run python -m evals.report` (the command `eval-report`), outside `[project.scripts]` | Proves each change with numbers (exercises 2–4) |
 | `evals/CLAUDE.md` | An import of `src/CLAUDE.md` | The code rules hold for the eval code too |
 | `evals/eval_questions.jsonl` | The labelled test set: the course lab's questions, our Lesson 06 questions and new ones, each with its expected source files and category; the `recency` questions with their `updated` | What the eval runs |
@@ -185,11 +191,11 @@ lesson-07-rag-advanced/
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
-| `src/rag_advanced/db/` | `collection_definition.py`, the kinds of collection (`chunks`, `subjects`) with the definition of each, its properties and what each holds, and the collection state; `weaviate_database.py`, `WeaviateDatabase`, the one Weaviate client, opened with the connection from the settings, and the check, creation and deletion of a collection of either kind; `chunk_database.py`, `ChunkDatabase`, built on it, the operations on chunks; `collection_guard.py`, the required `--weaviate-collection` and the question asked before a production collection is changed, and `collection_hints.py`, what the commands say to run for a missing, differing, empty or incomplete collection | The one place that knows the database; ingest, query, the eval, the setup and the doctor take it from here |
+| `src/rag_advanced/db/` | `collection_definition.py`, the kinds of collection (`chunks`, `subjects`) with the definition of each, its properties and what each holds, and the collection state; `weaviate_database.py`, `WeaviateDatabase`, the one Weaviate client, opened with the connection from the settings, and the check, creation and deletion of a collection of either kind; `chunk_database.py`, `ChunkDatabase`, built on it, the operations on chunks; `subject_database.py`, `SubjectDatabase`, built on it, which inserts and counts subjects, each with the id derived from its name, and never deletes or replaces one; `collection_guard.py`, the required `--weaviate-collection` and the question asked before a production collection is changed, and `collection_hints.py`, what the commands say to run for a missing, differing, empty, already filled or incomplete collection | The one place that knows the database; ingest, query, the eval, the setup and the doctor take it from here |
 | `src/rag_advanced/migrate/` | The database setup; `main.py` holds its entry point, the command `migrate`, with the required subcommand `chunks` or `subjects`: it creates a missing collection of that kind from its definition in `db/`, leaves a matching one and never changes a differing one; `--weaviate-collection` names another collection than the production one of the kind; `--recreate`, run by hand only and only with `--weaviate-collection`, deletes the collection with what it holds and creates it anew, after a `yes` for a production collection | `make migrate` and `make setup` run `migrate chunks` before the first ingest; by hand for the subject collection and for the collection of an experiment |
 | `src/rag_advanced/doctor/` | The doctor; `main.py` holds its entry point, the command `doctor`, with the required subcommand `chunks` or `subjects`: it checks the settings, the secrets, Weaviate over REST and gRPC, and the state of the collection of that kind, the production one or the one of `--weaviate-collection`, and says what to run | `make doctor` and the end of `make setup` run `doctor chunks`; by hand for the subject collection; changes nothing |
-| `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest`, which needs `--weaviate-collection` and, for the production collection, a `yes` | Fills a Weaviate collection with the chunks of `data/` |
-| `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of ingest, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
+| `src/rag_advanced/ingest/` | The ingest application; `main.py` holds its entry point, the command `ingest`, with the required subcommand `chunks` or `subjects`; each needs `--weaviate-collection` and, for a production collection, a `yes`. `ingest chunks` replaces the chunks of its collection; `ingest subjects` fills only an empty subject collection | Fills a chunk collection with the chunks of `data/`, or a subject collection with the subjects of `data/subjects.json` |
+| `src/rag_advanced/ingest/ingest_pipeline/` | The yapypl handlers of both pipelines of ingest, chunks and subjects, each in the folder of its role (`feeder/`, `processors/<area>/`, `splitters/<area>/`, `collector/`) in a module named after it, and the messages they pass (`shared/messages/`); a handler that calls a model holds a strategy in `strategy/` beside its module: the interface, its factory and one module per implementation | A new step is a new handler in the folder of its role |
 | `src/rag_advanced/query/` | The query application; `main.py` holds its entry point, the command `query`, which prints a report, and `create_query_strategies` and `create_query_pipeline` | Answers a question for an access level; `evals/` builds its pipeline with `create_query_strategies` and `create_query_pipeline` |
 | `src/rag_advanced/query/query_pipeline/` | The yapypl handlers of query, laid out as `ingest_pipeline/`; the message of a request never splits, so there is no `splitters/`. `shared/query_request.py` checks a request and creates its first message, for the command and the eval | A new step is a new handler in the folder of its role |
 | `tests/` | The tests; their folders mirror `src/rag_advanced/`, and `tests/evals/` mirrors `evals/`, with a `conftest.py` whose fixtures create final messages and run results; no `__init__.py`. Tests marked `integration` call OpenAI; tests marked `weaviate` need the local Weaviate and work on collections of their own, `Test` + a collection of `[weaviate.collections]` | Run them with `uv run pytest`, which leaves out both markers |

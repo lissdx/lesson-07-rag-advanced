@@ -81,6 +81,7 @@ class Root(Table):
 
 class IngestDefaults(Table):
     source: Path
+    subjects_source: Path
     strategy: str
 
 

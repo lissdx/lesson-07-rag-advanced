@@ -149,6 +149,15 @@ class ChunkRecord:
 
 
 @dataclass(frozen=True)
+class SubjectRecord:
+    """One subject as the collection holds it: the properties of the subject definition, in its order, and the vector."""
+
+    name: str
+    description: str
+    vector: tuple[float, ...]
+
+
+@dataclass(frozen=True)
 class FoundChunk:
     """A chunk as a search found it: its id, its rank, and the properties of the definition, in its order."""
 

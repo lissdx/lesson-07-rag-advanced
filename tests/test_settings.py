@@ -32,7 +32,7 @@ def settings_data() -> dict:
     """Explicit, valid values for every key of settings.toml."""
     return {
         "ingest": {
-            "defaults": {"source": "data", "strategy": "fixed_size"},
+            "defaults": {"source": "data", "subjects_source": "data/subjects.json", "strategy": "fixed_size"},
             "chunking": {
                 "fixed_size": {"tokenizer": "word", "chunk_size": 250, "chunk_overlap": 50},
                 "sentence_packing": {
@@ -417,3 +417,29 @@ def test_apply_parameters_returns_a_relative_path_parameter_under_the_current_fo
     monkeypatch.chdir(tmp_path)
     applied = apply_parameters(settings, "ingest", {"source": "other"})
     assert applied.ingest.defaults.source == tmp_path / "other"
+
+
+def test_real_settings_file_has_the_subject_file():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.ingest.defaults.subjects_source == settings.base_dir / "data" / "subjects.json"
+
+
+def test_apply_parameters_sets_the_subject_file_and_leaves_the_source(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "ingest", {"subjects_source": tmp_path / "other.json"})
+    assert applied.ingest.defaults.subjects_source == tmp_path / "other.json"
+    assert applied.ingest.defaults.source == tmp_path / "data"
+
+
+def test_apply_parameters_sets_the_source_and_leaves_the_subject_file(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "ingest", {"source": tmp_path / "other"})
+    assert applied.ingest.defaults.source == tmp_path / "other"
+    assert applied.ingest.defaults.subjects_source == tmp_path / "data" / "subjects.json"
+
+
+def test_apply_parameters_returns_a_relative_subject_file_under_the_current_folder(tmp_path, monkeypatch):
+    settings = build_settings(settings_data(), tmp_path / "project")
+    monkeypatch.chdir(tmp_path)
+    applied = apply_parameters(settings, "ingest", {"subjects_source": "other.json"})
+    assert applied.ingest.defaults.subjects_source == tmp_path / "other.json"

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from yapypl import CollectorHandler
 
 from rag_advanced.db.chunk_database import ChunkDatabase
-from rag_advanced.db.collection_definition import ChunkRecord
+from rag_advanced.db.collection_definition import ChunkRecord, CollectionKind
 from rag_advanced.db.collection_hints import incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
 from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message import EmbeddedChunkMessage
@@ -42,7 +42,8 @@ class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, In
     def __init__(self, chunk_database: ChunkDatabase, collection_name: str) -> None:
         super().__init__(name="chunk-replacement", description="replaces the chunks of the collection with the run's")
         self._chunk_database = chunk_database
-        self._run_again = incomplete_collection_hint(collection_name)  # the collection the database writes
+        # The collection the database writes.
+        self._run_again = incomplete_collection_hint(CollectionKind.CHUNKS, collection_name)
         self._records: list[ChunkRecord] = []
         self._documents: dict[str, DocumentReport] = {}  # by source, in the order the chunks came
 

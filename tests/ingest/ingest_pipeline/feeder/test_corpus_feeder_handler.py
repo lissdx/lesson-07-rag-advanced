@@ -31,7 +31,9 @@ def write_document(
 
 
 def feeder_for(source_folder: Path) -> CorpusFeederHandler:
-    return CorpusFeederHandler(IngestDefaults(source=source_folder, strategy="fixed_size"))
+    return CorpusFeederHandler(
+        IngestDefaults(source=source_folder, subjects_source=source_folder / "subjects.json", strategy="fixed_size")
+    )
 
 
 def test_corpus_feeder_handler_produce_returns_one_message_per_document_in_the_order_of_sources(tmp_path):

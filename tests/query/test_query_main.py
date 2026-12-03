@@ -366,7 +366,7 @@ def test_main_stops_on_a_collection_that_is_not_matching(project, monkeypatch, c
 def test_main_stops_on_an_empty_collection(project, monkeypatch, capsys):
     code, _, err, _, strategies = run_main(monkeypatch, capsys, EMPLOYEE_REQUEST, database=StubChunkDatabase(chunks=()))
     assert code == 1
-    assert err == "collection NovaOpsChunk holds no chunk\nRun: uv run ingest --weaviate-collection NovaOpsChunk\n"
+    assert err == "collection NovaOpsChunk holds no chunk\nRun: uv run ingest chunks --weaviate-collection NovaOpsChunk\n"
     assert strategies.log == []
 
 

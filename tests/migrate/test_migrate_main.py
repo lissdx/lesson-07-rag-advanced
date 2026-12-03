@@ -170,7 +170,7 @@ def test_migrate_collection_fails_on_a_differing_subject_collection_with_the_not
     note = differing_collection_note(CollectionKind.SUBJECTS, SUBJECT_COLLECTION_NAME)
     assert output.err == f"{SUBJECT_DIFFERING.message}\n{note}\n"
     assert "uv run migrate subjects --recreate --weaviate-collection NovaOpsSubject" in output.err
-    assert "ingest" not in output.err
+    assert '"uv run ingest subjects --weaviate-collection NovaOpsSubject" fills it again.' in output.err
 
 
 # --- main: the subcommand -----------------------------------------------------------------------------------------

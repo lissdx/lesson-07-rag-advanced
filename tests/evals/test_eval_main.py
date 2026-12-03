@@ -377,7 +377,7 @@ def test_main_stops_on_an_empty_collection(project, monkeypatch, capsys):
     stubbed = StubbedEval(monkeypatch, database=StubChunkDatabase(chunks=()))
     code, _, err = run_main(monkeypatch, capsys)
     assert code == 1
-    assert err == "collection NovaOpsChunk holds no chunk\nRun: uv run ingest --weaviate-collection NovaOpsChunk\n"
+    assert err == "collection NovaOpsChunk holds no chunk\nRun: uv run ingest chunks --weaviate-collection NovaOpsChunk\n"
     assert stubbed.log == []
 
 

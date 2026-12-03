@@ -16,6 +16,7 @@ from rag_advanced.db.collection_definition import (
     CollectionStateKind,
     FoundChunk,
     PropertyDefinition,
+    SubjectRecord,
     VectorDefinition,
     collection_definition_of,
     collection_name_of,
@@ -141,6 +142,13 @@ def test_chunk_record_holds_the_property_names_of_the_definition_and_the_vector(
     # added to the definition without the record, or the other way round, fails here.
     names = [field.name for field in fields(ChunkRecord)]
     assert names == [*(prop.name for prop in CHUNK_COLLECTION_DEFINITION.properties), "vector"]
+
+
+def test_subject_record_holds_the_property_names_of_the_subject_definition_and_the_vector():
+    # A write passes the fields of SubjectRecord as the properties, so a property
+    # added to the subject definition without the record, or the other way round, fails here.
+    names = [field.name for field in fields(SubjectRecord)]
+    assert names == [*(prop.name for prop in SUBJECT_COLLECTION_DEFINITION.properties), "vector"]
 
 
 def test_found_chunk_holds_its_id_its_rank_and_the_property_names_of_the_definition():
