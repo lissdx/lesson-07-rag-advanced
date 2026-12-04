@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from yapypl import CollectorHandler
 
 from rag_advanced.db.chunk_database import ChunkDatabase
-from rag_advanced.db.collection_definition import ChunkRecord, CollectionKind, FoundSubject
+from rag_advanced.db.collection_definition import ChunkRecord, CollectionKind
 from rag_advanced.db.collection_hints import incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
 from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message import EmbeddedChunkMessage
@@ -13,11 +13,15 @@ from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message 
 
 @dataclass(frozen=True)
 class DocumentReport:
-    """What the run wrote for one document: its metadata, its subjects with their similarities, its chunks."""
+    """What the run wrote for one document: its metadata and the names of each chunk's subjects, in the order of the
+    chunks."""
 
     metadata: DocumentMetadata
-    subjects: tuple[FoundSubject, ...]
-    chunk_count: int
+    chunk_subjects: tuple[tuple[str, ...], ...]
+
+    @property
+    def chunk_count(self) -> int:
+        return len(self.chunk_subjects)
 
 
 @dataclass(frozen=True)
@@ -50,20 +54,19 @@ class ChunkInsertionCollectorHandler(CollectorHandler[EmbeddedChunkMessage, Inge
     def handle(self, message: EmbeddedChunkMessage) -> None:
         chunk = message.chunk
         metadata = chunk.metadata
-        self._records.append(
-            ChunkRecord(
-                text=chunk.text,
-                source=metadata.source,
-                corpus=metadata.corpus,
-                audience=metadata.audience,
-                last_updated=metadata.last_updated,
-                subjects=tuple(subject.name for subject in chunk.subjects),
-                vector=message.vector,
-            )
+        record = ChunkRecord(
+            text=chunk.text,
+            source=metadata.source,
+            corpus=metadata.corpus,
+            audience=metadata.audience,
+            last_updated=metadata.last_updated,
+            subjects=tuple(subject.name for subject in chunk.subjects),
+            vector=message.vector,
         )
+        self._records.append(record)
         known = self._documents.get(metadata.source)
-        chunk_count = known.chunk_count + 1 if known is not None else 1
-        self._documents[metadata.source] = DocumentReport(metadata, chunk.subjects, chunk_count)
+        chunk_subjects = known.chunk_subjects if known is not None else ()
+        self._documents[metadata.source] = DocumentReport(metadata, (*chunk_subjects, record.subjects))
 
     def finish(self) -> IngestResult:
         try:

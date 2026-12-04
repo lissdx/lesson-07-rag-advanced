@@ -13,7 +13,7 @@ collection, one that [weaviate.collections] names, it first asks whether you
 are sure.
 
 ingest chunks fills only an empty chunk collection: it cuts each document into
-chunks, embeds each chunk, and takes the document's subjects by vector from the
+chunks, embeds each chunk, and takes each chunk's subjects by vector from the
 subject collection of [weaviate.collections], which ingest subjects fills
 first; only then does it insert all chunks. It never deletes or replaces a
 chunk; a refill is "uv run migrate chunks --recreate --weaviate-collection
@@ -29,6 +29,8 @@ calls OpenAI: one embedding call per subject.
 import argparse
 import sys
 import tomllib
+from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 import anyio
@@ -63,6 +65,7 @@ from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.ingest.ingest_pipeline.collector.chunk_insertion_collector_handler import (
     ChunkInsertionCollectorHandler,
     ChunkInsertionError,
+    DocumentReport,
     IngestResult,
 )
 from rag_advanced.ingest.ingest_pipeline.collector.subject_insertion_collector_handler import (
@@ -193,7 +196,7 @@ def format_parameters(settings: Settings) -> str:
         "strategy": f"{strategy_name}: " + ", ".join(f"{key}={value!r}" for key, value in strategy_values.items()),
         "embedding": settings.embedding.model,
         "tagging": (
-            f"by vector from {subject_collection_name}: tagging_sector={defaults.tagging_sector!r}, "
+            f"each chunk by vector from {subject_collection_name}: tagging_sector={defaults.tagging_sector!r}, "
             f"tagging_min_subjects={defaults.tagging_min_subjects!r}"
         ),
     }
@@ -210,19 +213,20 @@ def format_subject_parameters(settings: Settings) -> str:
 
 
 def format_report(result: IngestResult, collection_name: str) -> str:
-    """One line per document, its columns padded to their longest value, and the line of what was written. The
-    subjects of a document come with their similarities, two decimals."""
+    """One line per document, its columns padded to their longest value, with each subject its chunks carry and the
+    number of chunks that carry it; the line of subjects per chunk; and the line of what was written."""
     rows = [
         (
             report.metadata.source,
             report.metadata.audience.value,
             report.metadata.last_updated.isoformat(),
-            ", ".join(f"{subject.name} {subject.similarity:.2f}" for subject in report.subjects),
+            ", ".join(f"{name} {count}" for name, count in _subject_counts(report.chunk_subjects)),
             f"{report.chunk_count} chunk{'' if report.chunk_count == 1 else 's'}",
         )
         for report in result.documents
     ]
     lines = _padded_rows(rows)
+    lines.append(_subjects_per_chunk_line(result.documents))
     lines.append(f"wrote {result.chunk_count} chunks of {len(result.documents)} documents to {collection_name}")
     return "\n".join(lines)
 
@@ -274,7 +278,7 @@ def _ingest_chunks(settings: Settings, production_weaviate_settings: Weaviate) -
             if subject_count == 0:
                 print(
                     f"subject collection {subject_collection_name} holds no subjects; "
-                    "ingest chunks takes the subjects of each document from it\n"
+                    "ingest chunks takes from it the subjects nearest to each chunk\n"
                     f"{empty_collection_hint(CollectionKind.SUBJECTS, subject_collection_name)}",
                     file=sys.stderr,
                 )
@@ -347,6 +351,20 @@ def _collection_problem(state: CollectionState, kind: CollectionKind, production
     return f"{state.message}\n{hint}"
 
 
+def _subject_counts(chunk_subjects: Sequence[Sequence[str]]) -> list[tuple[str, int]]:
+    """Every subject that one or more chunks carry, with the number of chunks that carry it; the highest count
+    first, equal counts in the order of their names."""
+    counts = Counter(name for subjects in chunk_subjects for name in subjects)
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+def _subjects_per_chunk_line(documents: Sequence[DocumentReport]) -> str:
+    """The mean, the fewest and the most subjects of the chunks of every document. A run always has a chunk: the
+    feeder refuses a corpus without a document, and the tagging a document without a chunk."""
+    sizes = [len(subjects) for report in documents for subjects in report.chunk_subjects]
+    return f"subjects per chunk: {sum(sizes) / len(sizes):.2f} on average, {min(sizes)} to {max(sizes)}"
+
+
 def _format_lines(lines: dict[str, str]) -> str:
     return "\n".join(f"{label:<{_LABEL_WIDTH}} {value}" for label, value in lines.items())
 
@@ -371,8 +389,8 @@ def _parse_arguments() -> dict[str, object]:
             CollectionKind.CHUNKS.value,
             help="a chunk collection",
             description=(
-                "Fill an empty chunk collection with the chunked and embedded documents of the corpora, each tagged "
-                "by vector with the subjects of the subject collection."
+                "Fill an empty chunk collection with the chunked and embedded documents of the corpora, each chunk "
+                "tagged by vector with the subjects of the subject collection."
             ),
             argument_default=argparse.SUPPRESS,
         )
@@ -401,13 +419,13 @@ def _add_chunk_arguments(parser: argparse.ArgumentParser) -> None:
         "--tagging-sector",
         type=float,
         metavar="DELTA",
-        help="a document takes the subjects within this similarity of its best one; 0 or more ([ingest.defaults])",
+        help="a chunk takes the subjects within this similarity of its best one; 0 or more ([ingest.defaults])",
     )
     parser.add_argument(
         "--tagging-min-subjects",
         type=int,
         metavar="COUNT",
-        help="subjects of a document at least; 1 or more ([ingest.defaults])",
+        help="subjects of a chunk at least; 1 or more ([ingest.defaults])",
     )
     parser.add_argument("--tokenizer", help="size unit of the chunking strategy ([ingest.chunking.*])")
     parser.add_argument("--chunk-size", type=int, help="chunk size, in units ([ingest.chunking.*])")

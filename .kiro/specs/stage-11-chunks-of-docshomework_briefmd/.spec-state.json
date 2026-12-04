@@ -22,7 +22,7 @@
       "answer": "A, with Yuri's text: 'subject collection <name> holds no subjects; ingest chunks takes from it the subjects nearest to each chunk'"
     }
   ],
-  "blocking": "tasks.md is written; waiting for Yuri to review it and start the build.",
+  "blocking": "Every task of tasks.md is done.",
   "context": {
     "template": "stage-7-tagging-of-docshomework_briefmd (SubjectTaggingProcessorHandler) and the stage-10 tasks"
   }

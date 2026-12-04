@@ -37,7 +37,7 @@ def settings_data() -> dict:
                 "subjects_source": "data/subjects.json",
                 "strategy": "fixed_size",
                 "tagging_sector": 0.04,
-                "tagging_min_subjects": 3,
+                "tagging_min_subjects": 2,
             },
             "chunking": {
                 "fixed_size": {"tokenizer": "word", "chunk_size": 250, "chunk_overlap": 50},
@@ -446,20 +446,20 @@ def test_apply_parameters_returns_a_relative_subject_file_under_the_current_fold
 def test_real_settings_file_has_the_tagging_levers():
     settings = load_settings(Path(__file__).parent)
     assert settings.ingest.defaults.tagging_sector == 0.04
-    assert settings.ingest.defaults.tagging_min_subjects == 3
+    assert settings.ingest.defaults.tagging_min_subjects == 2
 
 
 def test_apply_parameters_sets_the_tagging_sector_and_leaves_the_minimum(tmp_path):
     settings = build_settings(settings_data(), tmp_path)
     applied = apply_parameters(settings, "ingest", {"tagging_sector": 0.1})
     assert applied.ingest.defaults.tagging_sector == 0.1
-    assert applied.ingest.defaults.tagging_min_subjects == 3
+    assert applied.ingest.defaults.tagging_min_subjects == 2
 
 
 def test_apply_parameters_sets_the_tagging_minimum_and_leaves_the_sector(tmp_path):
     settings = build_settings(settings_data(), tmp_path)
-    applied = apply_parameters(settings, "ingest", {"tagging_min_subjects": 2})
-    assert applied.ingest.defaults.tagging_min_subjects == 2
+    applied = apply_parameters(settings, "ingest", {"tagging_min_subjects": 3})
+    assert applied.ingest.defaults.tagging_min_subjects == 3
     assert applied.ingest.defaults.tagging_sector == 0.04
 
 

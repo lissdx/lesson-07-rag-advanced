@@ -10,8 +10,8 @@ from rag_advanced.ingest.ingest_pipeline.shared.messages.tagged_document_message
 
 
 class ChunkExplodingSplitterHandler(SplitterHandler[TaggedDocumentMessage, EmbeddedChunkMessage]):
-    """Turns the embedded chunks of a document into chunk messages, each with its vector and the document's
-    metadata and subjects."""
+    """Turns the tagged chunks of a document into chunk messages, each with its vector, its document's metadata and
+    its own subjects."""
 
     def __init__(self) -> None:
         super().__init__(name="chunk-exploding", description="sends one message per chunk of a document")
@@ -19,7 +19,7 @@ class ChunkExplodingSplitterHandler(SplitterHandler[TaggedDocumentMessage, Embed
     def handle(self, message: TaggedDocumentMessage) -> Sequence[EmbeddedChunkMessage]:
         return [
             EmbeddedChunkMessage(
-                chunk=ChunkMessage(metadata=message.metadata, subjects=message.subjects, text=chunk.text),
+                chunk=ChunkMessage(metadata=message.metadata, subjects=chunk.subjects, text=chunk.text),
                 vector=chunk.vector,
             )
             for chunk in message.chunks

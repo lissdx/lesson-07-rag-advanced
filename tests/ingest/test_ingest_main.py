@@ -51,13 +51,21 @@ SUBJECT_DIFFERING = CollectionState(
 )
 # The subject collection that ingest chunks reads: the one of settings.toml, which no parameter of it changes.
 TAGGING_SUBJECTS_MATCHING = CollectionState(PRODUCTION_SUBJECT_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
-# What the stub search of the subject collection answers for every document.
+# What the stub search of the subject collection answers for a chunk, unless its length has an answer of its own.
 FOUND_SUBJECTS = (
     FoundSubject("careers_titles_and_promotions", 0.52),
     FoundSubject("severance_and_termination", 0.47),
     FoundSubject("managing_people", 0.44),
     FoundSubject("pay_and_benefits", 0.30),
 )
+# What it answers for the chunk "Promotion cycles run twice per year.", of length 36.
+OTHER_FOUND_SUBJECTS = (
+    FoundSubject("pay_and_benefits", 0.50),
+    FoundSubject("careers_titles_and_promotions", 0.49),
+    FoundSubject("managing_people", 0.47),
+    FoundSubject("severance_and_termination", 0.30),
+)
+PROMOTION_CYCLES_LENGTH = 36.0
 CHUNK_REFILL = (
     'Run "uv run migrate chunks --recreate --weaviate-collection TestOtherChunk" first, '
     'then "uv run ingest chunks --weaviate-collection TestOtherChunk".'
@@ -127,18 +135,21 @@ class UnavailableChunkDatabase:
 
 class StubSubjectDatabase:
     """Stands in for SubjectDatabase: returns the given state and counts the subjects it holds before the run and
-    those inserted; answers every search with the given subjects. Records the operations in `log`, the subjects in
-    `records` and each search in `requests` as (vector, limit)."""
+    those inserted; answers a search with the subjects of `found_subjects_by_length` for the first element of its
+    vector, which the stub embedding makes the length of the text, and with `found_subjects` for any other. Records
+    the operations in `log`, the subjects in `records` and each search in `requests` as (vector, limit)."""
 
     def __init__(
         self,
         state: CollectionState = SUBJECT_MATCHING,
         held_count: int = 0,
         found_subjects: tuple[FoundSubject, ...] = FOUND_SUBJECTS,
+        found_subjects_by_length: dict[float, tuple[FoundSubject, ...]] | None = None,
     ) -> None:
         self.state = state
         self.held_count = held_count
         self.found_subjects = found_subjects
+        self.found_subjects_by_length = found_subjects_by_length or {}
         self.log: list[str] = []
         self.records: list = []
         self.requests: list = []
@@ -162,12 +173,20 @@ class StubSubjectDatabase:
 
     def search_by_vector(self, vector, limit: int) -> list[FoundSubject]:
         self.requests.append((tuple(vector), limit))
-        return list(self.found_subjects)
+        return list(self.found_subjects_by_length.get(vector[0], self.found_subjects))
 
 
 def tagging_subject_database(**changes) -> StubSubjectDatabase:
-    """The subject collection of a chunk run: the production one, matching, holding the four subjects it finds."""
-    return StubSubjectDatabase(**{"state": TAGGING_SUBJECTS_MATCHING, "held_count": len(FOUND_SUBJECTS), **changes})
+    """The subject collection of a chunk run: the production one, matching, holding the four subjects it finds; the
+    chunk of length 36 finds them in another order."""
+    return StubSubjectDatabase(
+        **{
+            "state": TAGGING_SUBJECTS_MATCHING,
+            "held_count": len(FOUND_SUBJECTS),
+            "found_subjects_by_length": {PROMOTION_CYCLES_LENGTH: OTHER_FOUND_SUBJECTS},
+            **changes,
+        }
+    )
 
 
 class FailingSubjectSearchDatabase(StubSubjectDatabase):
@@ -288,7 +307,7 @@ def run_main_with_arguments(monkeypatch, *arguments: str) -> int:
     return main()
 
 
-def test_create_ingest_pipeline_run_inserts_every_chunk_with_its_document_subjects_and_counts(project):
+def test_create_ingest_pipeline_run_inserts_every_chunk_with_its_own_subjects_and_counts(project):
     database = StubChunkDatabase()
     subject_database = tagging_subject_database()
     settings = load_settings(project)
@@ -306,14 +325,24 @@ def test_create_ingest_pipeline_run_inserts_every_chunk_with_its_document_subjec
     ]
     promotion_record = database.records[2]
     assert promotion_record.audience is Audience.MANAGER
-    assert promotion_record.subjects == ("careers_titles_and_promotions", "severance_and_termination", "managing_people")
     assert promotion_record.vector == (float(len("# Promotion")), 1.0)
-    assert [limit for _, limit in subject_database.requests] == [4, 4]
+    # One search per chunk, with the chunk's own vector; the documents may be tagged in any order.
+    assert sorted(subject_database.requests) == sorted(
+        [((11.0, 1.0), 4), ((29.0, 1.0), 4), ((11.0, 1.0), 4), ((36.0, 1.0), 4), ((33.0, 1.0), 4)]
+    )
+    # Δ 0.04 and the minimum 2: the sector of 0.52 holds one subject and is filled up with the next; the sector of
+    # 0.50 holds three (0.50 - 0.04 = 0.46).
+    assert [record.subjects for record in database.records] == [
+        ("careers_titles_and_promotions", "severance_and_termination"),
+        ("careers_titles_and_promotions", "severance_and_termination"),
+        ("careers_titles_and_promotions", "severance_and_termination"),
+        ("pay_and_benefits", "careers_titles_and_promotions", "managing_people"),
+        ("careers_titles_and_promotions", "severance_and_termination"),
+    ]
     assert [(report.metadata.source, report.chunk_count) for report in result.documents] == [
         ("handbook/severance.md", 2),
         ("manager_playbook/promotion.md", 3),
     ]
-    assert result.documents[0].subjects == FOUND_SUBJECTS[:3]
     assert result.chunk_count == 5
 
 
@@ -325,11 +354,14 @@ def test_main_prints_the_parameters_and_the_report(project, monkeypatch, capsys)
         f"source     {load_settings(project).ingest.defaults.source}",
         "strategy   fixed_size: tokenizer='word', chunk_size=250, chunk_overlap=50",
         "embedding  text-embedding-3-large",
-        "tagging    by vector from NovaOpsSubject: tagging_sector=0.04, tagging_min_subjects=3",
-        "handbook/severance.md          all      2024-08-05  careers_titles_and_promotions 0.52, "
-        "severance_and_termination 0.47, managing_people 0.44  2 chunks",
-        "manager_playbook/promotion.md  manager  2024-08-05  careers_titles_and_promotions 0.52, "
-        "severance_and_termination 0.47, managing_people 0.44  3 chunks",
+        "tagging    each chunk by vector from NovaOpsSubject: tagging_sector=0.04, tagging_min_subjects=2",
+        # The subjects column is padded to the promotion document's 99 characters: 39 spaces, then the 2 between
+        # columns.
+        "handbook/severance.md          all      2024-08-05  careers_titles_and_promotions 2, "
+        "severance_and_termination 2" + " " * 41 + "2 chunks",
+        "manager_playbook/promotion.md  manager  2024-08-05  careers_titles_and_promotions 3, "
+        "severance_and_termination 2, managing_people 1, pay_and_benefits 1  3 chunks",
+        "subjects per chunk: 2.20 on average, 2 to 3",
         "wrote 5 chunks of 2 documents to TestOtherChunk",
     ]
     assert output.err == ""
@@ -340,11 +372,14 @@ def test_main_prints_the_parameters_and_the_report(project, monkeypatch, capsys)
 
 def test_main_passes_the_given_levers_to_the_vector_tagging(project, monkeypatch, capsys):
     StubbedRun(monkeypatch, StubChunkDatabase())
-    assert run_main(monkeypatch, "--tagging-sector", "0.06", "--tagging-min-subjects", "1") == 0
+    assert run_main(monkeypatch, "--tagging-sector", "0.1", "--tagging-min-subjects", "1") == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[3] == "tagging    by vector from NovaOpsSubject: tagging_sector=0.06, tagging_min_subjects=1"
-    # 0.52 - 0.06 = 0.46 keeps two subjects; the defaults keep the three best.
-    assert lines[4].endswith("careers_titles_and_promotions 0.52, severance_and_termination 0.47  2 chunks")
+    assert lines[3] == "tagging    each chunk by vector from NovaOpsSubject: tagging_sector=0.1, tagging_min_subjects=1"
+    # 0.52 - 0.1 = 0.42 keeps three subjects of each severance chunk; the defaults keep two.
+    assert " ".join(lines[4].split()) == (
+        "handbook/severance.md all 2024-08-05 careers_titles_and_promotions 2, managing_people 2, "
+        "severance_and_termination 2 2 chunks"
+    )
 
 
 def test_main_passes_a_given_chunk_size_to_the_chunking_strategy(project, monkeypatch):
@@ -473,8 +508,8 @@ def test_main_fails_on_an_empty_subject_collection_before_any_model_call(project
     )
     assert run_main(monkeypatch) == 1
     assert capsys.readouterr().err == (
-        "subject collection NovaOpsSubject holds no subjects; ingest chunks takes the subjects of each document "
-        "from it\nRun: uv run ingest subjects --weaviate-collection NovaOpsSubject\n"
+        "subject collection NovaOpsSubject holds no subjects; ingest chunks takes from it the subjects nearest to "
+        "each chunk\nRun: uv run ingest subjects --weaviate-collection NovaOpsSubject\n"
     )
     assert run.database.log == ["count_chunks"]
     assert run.subject_database.log == ["count_subjects"]
@@ -542,6 +577,20 @@ def test_main_leaves_the_collection_unchanged_when_the_subject_search_fails(proj
     )
     assert run_main(monkeypatch) == 1
     assert capsys.readouterr().err == "ingest: the search failed\nThe collection was not changed.\n"
+    assert run.database.log == ["count_chunks"]
+
+
+def test_main_leaves_the_collection_unchanged_when_the_search_finds_no_subject_for_a_chunk(project, monkeypatch, capsys):
+    run = StubbedRun(
+        monkeypatch,
+        StubChunkDatabase(),
+        tagging_subject_database(found_subjects_by_length={PROMOTION_CYCLES_LENGTH: ()}),
+    )
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == (
+        "ingest: manager_playbook/promotion.md, chunk 2: the subject collection returned no subject\n"
+        "The collection was not changed.\n"
+    )
     assert run.database.log == ["count_chunks"]
 
 
@@ -645,6 +694,21 @@ def test_main_help_of_a_subcommand_lists_its_own_options(tmp_path, monkeypatch, 
     help_text = capsys.readouterr().out
     assert all(option in help_text for option in listed)
     assert not any(option in help_text for option in not_listed)
+
+
+def test_main_help_of_chunks_gives_the_tagging_levers_of_a_chunk(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as caught:
+        run_main_with_arguments(monkeypatch, "chunks", "--help")
+    assert caught.value.code == 0
+    # argparse wraps the help to the width of the terminal; the words stay in their order.
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert (
+        "Fill an empty chunk collection with the chunked and embedded documents of the corpora, each chunk tagged by "
+        "vector with the subjects of the subject collection."
+    ) in help_text
+    assert "a chunk takes the subjects within this similarity of its best one; 0 or more ([ingest.defaults])" in help_text
+    assert "subjects of a chunk at least; 1 or more ([ingest.defaults])" in help_text
 
 
 # --- ingest subjects --------------------------------------------------------------------------------------------

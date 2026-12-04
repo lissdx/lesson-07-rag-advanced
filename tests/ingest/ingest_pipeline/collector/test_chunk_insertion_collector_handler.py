@@ -19,6 +19,8 @@ PROMOTION = DocumentMetadata("manager_playbook/promotion.md", "manager_playbook"
 SEVERANCE = DocumentMetadata("handbook/severance.md", "handbook", Audience.ALL, date(2023, 11, 14))
 PROMOTION_SUBJECTS = (FoundSubject("careers_titles_and_promotions", 0.52),)
 SEVERANCE_SUBJECTS = (FoundSubject("severance_and_termination", 0.5), FoundSubject("pay_and_benefits", 0.47))
+# The subjects of the second severance chunk, by its own vector: not those of the first.
+SEVERANCE_PAY_SUBJECTS = (FoundSubject("pay_and_benefits", 0.51), FoundSubject("time_off_and_leave", 0.48))
 COLLECTION_NAME = "TestOtherChunk"
 REFILL = (
     'The collection may be incomplete; run "uv run migrate chunks --recreate --weaviate-collection TestOtherChunk" '
@@ -34,7 +36,7 @@ def embedded(
 
 MESSAGES = (
     embedded(SEVERANCE, SEVERANCE_SUBJECTS, "Severance depends on tenure.", 0.25),
-    embedded(SEVERANCE, SEVERANCE_SUBJECTS, "It is paid in one sum.", 0.5),
+    embedded(SEVERANCE, SEVERANCE_PAY_SUBJECTS, "It is paid in one sum.", 0.5),
     embedded(PROMOTION, PROMOTION_SUBJECTS, "Promotion cycles run twice per year.", 0.75),
 )
 
@@ -78,7 +80,7 @@ def collect(database: StubChunkDatabase):
     return collector.finish()
 
 
-def test_chunk_insertion_collector_handler_finish_inserts_every_record_once_in_order_and_counts():
+def test_chunk_insertion_collector_handler_finish_inserts_every_record_once_in_order_with_its_own_subjects_and_counts():
     database = StubChunkDatabase()
     collect(database)
     assert database.log == ["insert_chunks", "count_chunks"]
@@ -98,7 +100,7 @@ def test_chunk_insertion_collector_handler_finish_inserts_every_record_once_in_o
             corpus="handbook",
             audience=Audience.ALL,
             last_updated=date(2023, 11, 14),
-            subjects=("severance_and_termination", "pay_and_benefits"),
+            subjects=("pay_and_benefits", "time_off_and_leave"),
             vector=(0.5, 0.5),
         ),
         ChunkRecord(
@@ -113,12 +115,16 @@ def test_chunk_insertion_collector_handler_finish_inserts_every_record_once_in_o
     ]
 
 
-def test_chunk_insertion_collector_handler_finish_returns_the_documents_with_their_similarities_and_the_count():
+def test_chunk_insertion_collector_handler_finish_returns_the_documents_with_the_subjects_of_each_chunk_and_the_count():
     result = collect(StubChunkDatabase())
     assert result.documents == (
-        DocumentReport(metadata=SEVERANCE, subjects=SEVERANCE_SUBJECTS, chunk_count=2),
-        DocumentReport(metadata=PROMOTION, subjects=PROMOTION_SUBJECTS, chunk_count=1),
+        DocumentReport(
+            metadata=SEVERANCE,
+            chunk_subjects=(("severance_and_termination", "pay_and_benefits"), ("pay_and_benefits", "time_off_and_leave")),
+        ),
+        DocumentReport(metadata=PROMOTION, chunk_subjects=(("careers_titles_and_promotions",),)),
     )
+    assert [report.chunk_count for report in result.documents] == [2, 1]
     assert result.chunk_count == 3
 
 

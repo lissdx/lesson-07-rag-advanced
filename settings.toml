@@ -17,8 +17,8 @@
 source = "data"                           # folder with the corpora (--source of ingest chunks)
 subjects_source = "data/subjects.json"    # the subject file (--source of ingest subjects)
 strategy = "fixed_size"                   # chunking strategy, a table below (--strategy)
-tagging_sector = 0.04                     # subjects within this similarity of the best one; 0 or more (--tagging-sector)
-tagging_min_subjects = 3                  # subjects of a document at least; 1 or more (--tagging-min-subjects)
+tagging_sector = 0.04                     # a chunk takes the subjects within this similarity of its best one; 0 or more (--tagging-sector)
+tagging_min_subjects = 2                  # subjects of a chunk at least; 1 or more (--tagging-min-subjects)
 
 # The two strategies that tied in the Lesson 06 study, with the values it ran.
 # Keys and values follow Chonkie 1.7.0. The keys of the chosen strategy are
