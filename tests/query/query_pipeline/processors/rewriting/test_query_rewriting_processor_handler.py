@@ -43,6 +43,7 @@ def query_defaults(rewriting_max_queries: int) -> QueryDefaults:
         rewriting_max_queries=rewriting_max_queries,
         planner_max_subjects="all",
         planner_sector=0.04,
+        planner_min_subjects=2,
         retrieve_n=10,
         top_k=3,
     )

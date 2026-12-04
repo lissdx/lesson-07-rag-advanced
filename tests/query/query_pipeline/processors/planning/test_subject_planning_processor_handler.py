@@ -53,23 +53,26 @@ def embedded_message(*search_queries: EmbeddedSearchQuery) -> EmbeddedQuestionMe
     return EmbeddedQuestionMessage(metadata=metadata, rewriting=None, search_queries=search_queries)
 
 
-def query_defaults(planner_max_subjects="all", planner_sector=0.04) -> QueryDefaults:
+def query_defaults(planner_max_subjects="all", planner_sector=0.04, planner_min_subjects=1) -> QueryDefaults:
+    """The run parameters of a test; a minimum of 1 by default, under which the planner keeps the sector alone, as
+    the planner of stage 8 did."""
     return QueryDefaults(
         search="vector",
         rewriting=False,
         rewriting_max_queries=5,
         planner_max_subjects=planner_max_subjects,
         planner_sector=planner_sector,
+        planner_min_subjects=planner_min_subjects,
         retrieve_n=10,
         top_k=3,
     )
 
 
-def plan(found_subjects, planner_max_subjects="all", planner_sector=0.04):
+def plan(found_subjects, planner_max_subjects="all", planner_sector=0.04, planner_min_subjects=1):
     """Plan the one search query QUESTION, whose search returns `found_subjects`; return its planned search query."""
     database = StubSubjectDatabase({QUESTION_VECTOR: found_subjects})
     handler = SubjectPlanningProcessorHandler(
-        query_defaults(planner_max_subjects, planner_sector), database, SUBJECT_COUNT
+        query_defaults(planner_max_subjects, planner_sector, planner_min_subjects), database, SUBJECT_COUNT
     )
     (planned,) = handler.handle(embedded_message(EmbeddedSearchQuery(QUESTION, QUESTION_VECTOR))).search_queries
     return planned.search_query
@@ -128,6 +131,61 @@ def test_subject_planning_processor_handler_gives_the_same_subjects_for_the_same
     handler = SubjectPlanningProcessorHandler(query_defaults(), database, SUBJECT_COUNT)
     message = embedded_message(EmbeddedSearchQuery(QUESTION, QUESTION_VECTOR))
     assert handler.handle(message) == handler.handle(message)
+
+
+FAR_PERFORMANCE = FoundSubject("performance_and_feedback", 0.40)  # outside the sector of 0.04 around CAREERS
+FAR_MANAGING = FoundSubject("managing_people", 0.35)
+
+
+def test_subject_planning_processor_handler_fills_a_sector_smaller_than_the_minimum_by_similarity():
+    planned = plan((PAY, FAR_MANAGING, FAR_PERFORMANCE, CAREERS), planner_min_subjects=3)
+    assert planned.subjects == (CAREERS, FAR_PERFORMANCE, FAR_MANAGING)
+
+
+def test_subject_planning_processor_handler_keeps_a_sector_larger_than_the_minimum_whole():
+    hiring = FoundSubject("hiring_and_onboarding", 0.46)
+    planned = plan((PAY, hiring, MANAGING, PERFORMANCE, CAREERS), planner_min_subjects=3)
+    assert planned.subjects == (CAREERS, hiring, PERFORMANCE, MANAGING)
+
+
+def test_subject_planning_processor_handler_keeps_a_sector_of_exactly_the_minimum():
+    planned = plan((PAY, MANAGING, PERFORMANCE, CAREERS), planner_min_subjects=3)
+    assert planned.subjects == (CAREERS, PERFORMANCE, MANAGING)
+
+
+def test_subject_planning_processor_handler_keeps_every_subject_when_the_search_returns_fewer_than_the_minimum():
+    planned = plan((PAY, CAREERS), planner_min_subjects=3)
+    assert planned.subjects == (CAREERS, PAY)
+
+
+def test_subject_planning_processor_handler_fills_equal_similarities_in_the_order_of_their_names():
+    later, earlier = FoundSubject("time_off_and_leave", 0.30), FoundSubject("company_culture_and_norms", 0.30)
+    planned = plan((later, CAREERS, PAY, earlier), planner_min_subjects=3)
+    assert planned.subjects == (CAREERS, earlier, PAY)
+
+
+def test_subject_planning_processor_handler_keeps_the_minimum_when_it_equals_planner_max_subjects():
+    planned = plan((PAY, FAR_PERFORMANCE, CAREERS), planner_max_subjects=2, planner_min_subjects=2)
+    assert planned.subjects == (CAREERS, FAR_PERFORMANCE)
+
+
+def test_subject_planning_processor_handler_keeps_the_sector_alone_for_a_minimum_of_one():
+    planned = plan((PAY, FAR_PERFORMANCE, CAREERS), planner_min_subjects=1)
+    assert planned.subjects == (CAREERS,)
+
+
+def test_subject_planning_processor_handler_drops_the_subject_filter_when_no_subject_is_found_whatever_the_minimum():
+    planned = plan((), planner_min_subjects=3)
+    assert planned == PlannedSearchQuery(QUESTION, (), NO_SUBJECT_REASON)
+
+
+def test_subject_planning_processor_handler_gives_the_same_filled_subjects_for_the_same_message():
+    database = StubSubjectDatabase({QUESTION_VECTOR: (PAY, FAR_PERFORMANCE, CAREERS)})
+    handler = SubjectPlanningProcessorHandler(query_defaults(planner_min_subjects=3), database, SUBJECT_COUNT)
+    message = embedded_message(EmbeddedSearchQuery(QUESTION, QUESTION_VECTOR))
+    first = handler.handle(message)
+    assert first == handler.handle(message)
+    assert len(first.search_queries[0].search_query.subjects) == 3
 
 
 def test_subject_planning_processor_handler_drops_the_subject_filter_when_no_subject_is_found():

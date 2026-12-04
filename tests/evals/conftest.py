@@ -74,6 +74,7 @@ def create_cited_answer_message(
         rewriting_max_queries=5,
         planner_max_subjects="all",
         planner_sector=0.04,
+        planner_min_subjects=2,
         retrieve_n=retrieve_n,
         top_k=top_k,
     )

@@ -122,8 +122,19 @@ class QueryDefaults(Table):
     rewriting_max_queries: PositiveInt  # by hand: a count of 1 or more
     planner_max_subjects: Literal["all"] | PositiveInt
     planner_sector: NonNegativeFloat  # by hand: 0 or more
+    planner_min_subjects: PositiveInt  # by hand: a count of 1 or more
     retrieve_n: PositiveInt  # by hand: a count of 1 or more
     top_k: PositiveInt  # by hand: a count of 1 or more
+
+    @model_validator(mode="after")
+    def _planner_min_subjects_not_above_planner_max_subjects(self) -> Self:
+        # by hand: the planner fills up to the minimum, then cuts to the maximum; a minimum above it contradicts it.
+        if self.planner_max_subjects != "all" and self.planner_min_subjects > self.planner_max_subjects:
+            raise ValueError(
+                f"planner_min_subjects ({self.planner_min_subjects}) is above "
+                f"planner_max_subjects ({self.planner_max_subjects})"
+            )
+        return self
 
 
 class QueryRewriting(Table):

@@ -1,5 +1,5 @@
 {
-  "phase": "tasks",
+  "phase": "execution",
   "decisions": [
     {
       "id": "planner-name",
@@ -20,7 +20,7 @@
         "C: only the uv run query of TOPIC_HOME_OFFICE: about USD 0.0016 to 0.0046; the minimum stays unmeasured on the other 40 questions"
       ],
       "recommended": "A: one eval run (--runs 1) of the 41 questions on NovaOpsChunk at the defaults, into evals/experiments/results-healthy-index/, compared with the stage 9 run 2026-12-04T08-00-20Z.json and by eval-report --compare; about USD 0.18 at the tokens of the stage 9 run, at most about USD 2.58 at the README's assumptions",
-      "answer": "A: one eval run (--runs 1) of the 41 questions on NovaOpsChunk at the defaults, into evals/experiments/results-healthy-index/, compared with the stage 9 run 2026-12-04T08-00-20Z.json and by eval-report --compare; about USD 0.18 at the tokens of the stage 9 run, at most about USD 2.58 at the README's assumptions"
+      "answer": "Changed by Yuri at execution: no paid run in this stage; the acceptance is the tests and the free checks of task 4.1; the eval run of the 41 questions comes after stage 11 and the refill of NovaOpsChunk"
     },
     {
       "id": "default-minimum",
@@ -33,7 +33,7 @@
       "answer": "2: Yuri's word at the design approval; requirements.md and design.md keep 3 and are read as 2; TOPIC_HOME_OFFICE may still miss in the acceptance, which is expected and listed"
     }
   ],
-  "blocking": "Yuri's review of tasks.md before execution.",
+  "blocking": "Yuri's review of the build; nothing is committed.",
   "context": {
     "template": "stage 8, .kiro/specs/stage-8-planning-of-docshomework_briefmd/ (the vector planner), with the minimum rule of stage 7's vector tagging (subject_tagging_processor_handler.py)"
   }

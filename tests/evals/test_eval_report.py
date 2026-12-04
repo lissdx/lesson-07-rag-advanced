@@ -114,9 +114,11 @@ def test_format_comparison_notes_that_two_collections_have_their_own_subjects(tm
 
 
 def llm_planner_configuration():
-    """The configuration of a run of the LLM planner, as the files of evals/results/ hold it: no planner_sector, and
-    the planning step of gpt-6-luna before the embedding."""
-    parameters = {name: value for name, value in BASE.parameters.items() if name != "planner_sector"}
+    """The configuration of a run of the LLM planner, as the files of evals/results/ hold it: no planner_sector, no
+    planner_min_subjects, and the planning step of gpt-6-luna before the embedding."""
+    parameters = {
+        name: value for name, value in BASE.parameters.items() if name not in ("planner_sector", "planner_min_subjects")
+    }
     steps = dict(BASE.query_steps)
     query_steps = (
         ("rewriting", steps["rewriting"]),
@@ -140,7 +142,25 @@ def test_format_comparison_keeps_the_two_planners_apart_and_names_both_differenc
     assert [len(configuration.run_records) for configuration in (first, second)] == [3, 3]
     text = format_comparison(first, second)
     assert "- planner_sector: None → 0.04" in text
+    assert "- planner_min_subjects: None → 2" in text
     assert "- planning: gpt-6-luna (low) → vector: NovaOpsSubject, sector 0.04" in text
+
+
+def test_format_comparison_keeps_the_planner_without_a_minimum_apart_and_names_the_minimum(
+    tmp_path, create_question, create_run
+):
+    without_minimum = replace(
+        BASE, parameters={name: value for name, value in BASE.parameters.items() if name != "planner_min_subjects"}
+    )
+    runs = two_question_runs(create_question, [(1, 1)])
+    records = [
+        *write_runs(tmp_path, create_run, runs, without_minimum),
+        *write_runs(tmp_path, create_run, runs, BASE, START + timedelta(hours=1)),
+    ]
+    first, second = group_configurations(records)
+    text = format_comparison(first, second)
+    assert "- planner_min_subjects: None → 2" in text
+    assert "- planning:" not in text
 
 
 def test_group_configurations_keeps_two_planner_sectors_apart(tmp_path, create_question, create_run):

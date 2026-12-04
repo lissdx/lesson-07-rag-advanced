@@ -286,6 +286,12 @@ def _parse_arguments() -> argparse.Namespace:
         type=float,
         help="subjects within this similarity of the best one; 0 or more ([query.defaults])",
     )
+    parser.add_argument(
+        "--planner-min-subjects",
+        type=int,
+        help="subjects the planner keeps at least; 1 or more, not above a numeric --planner-max-subjects "
+        "([query.defaults])",
+    )
     parser.add_argument("--retrieve-n", type=int, help="candidates per search query ([query.defaults])")
     parser.add_argument("--top-k", type=int, help="chunks the reranker keeps ([query.defaults])")
     parser.add_argument("--questions", type=Path, help="the test set ([evals.defaults])")

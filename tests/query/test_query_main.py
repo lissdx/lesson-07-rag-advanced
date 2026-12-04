@@ -68,7 +68,8 @@ SUBJECTS_DIFFERING = CollectionState(
     SUBJECT_COLLECTION_NAME, CollectionStateKind.DIFFERING, ("property 'description' is missing",)
 )
 EMPLOYEE_REQUEST = '{"question": "How do promotions work?", "access_level": "employee", "id": "L6_PROMO"}'
-# What a search of the subject collection finds for a promotion question: the sector of 0.04 holds careers only.
+# What a search of the subject collection finds for a promotion question: the sector of 0.04 holds careers only, and
+# the default minimum of 2 adds performance_and_feedback.
 PROMOTION_FOUND_SUBJECTS = (
     FoundSubject("performance_and_feedback", 0.36),
     FoundSubject("careers_titles_and_promotions", 0.47),
@@ -344,7 +345,7 @@ def test_main_prints_the_report_of_an_employee_and_returns_0(project, monkeypatc
     assert "Period:        none" in out
     assert "manager_playbook/" not in out
     assert "[handbook/making-a-career.md]" in out
-    assert "    subjects:    careers_titles_and_promotions 0.47\n" in out
+    assert "    subjects:    careers_titles_and_promotions 0.47,\n                 performance_and_feedback 0.36\n" in out
 
 
 def test_main_passes_a_given_top_k_to_the_reranking(project, monkeypatch, capsys):
@@ -355,12 +356,26 @@ def test_main_passes_a_given_top_k_to_the_reranking(project, monkeypatch, capsys
 
 
 def test_main_passes_a_given_planner_sector_to_the_planner(project, monkeypatch, capsys):
-    request = '{"question": "How do promotions work?", "access_level": "employee", "parameters": {"planner_sector": 0.12}}'
+    # A minimum of 1, so that the sector alone decides the subjects.
+    request = (
+        '{"question": "How do promotions work?", "access_level": "employee",'
+        ' "parameters": {"planner_sector": 0.12, "planner_min_subjects": 1}}'
+    )
     code, out, _, _, _ = run_main(monkeypatch, capsys, request)
     assert code == 0
     assert (
         "    subjects:    careers_titles_and_promotions 0.47,\n"
         "                 performance_and_feedback 0.36\n"
+    ) in out
+
+
+def test_main_passes_a_given_planner_minimum_to_the_planner(project, monkeypatch, capsys):
+    request = '{"question": "How do promotions work?", "access_level": "employee", "parameters": {"planner_min_subjects": 3}}'
+    code, out, _, _, _ = run_main(monkeypatch, capsys, request)
+    assert code == 0
+    assert (
+        "    subjects:    careers_titles_and_promotions 0.47,\n"
+        "                 performance_and_feedback 0.36, pay_and_benefits 0.30\n"
     ) in out
 
 
@@ -384,8 +399,24 @@ def test_main_adds_the_rewriting_when_it_is_on(project, monkeypatch, capsys):
         ),
         ('{"question": "x", "access_level": "employee", "parameters": {"top_k": 0}}', "parameters: "),
         ('{"question": "x", "access_level": "employee", "parameters": {"planner_sector": -1}}', "parameters: "),
+        ('{"question": "x", "access_level": "employee", "parameters": {"planner_max_subjects": 1}}', "parameters: "),
+        (
+            '{"question": "x", "access_level": "employee",'
+            ' "parameters": {"planner_min_subjects": 4, "planner_max_subjects": 3}}',
+            "parameters: ",
+        ),
+        ('{"question": "x", "access_level": "employee", "parameters": {"planner_min_subjects": 0}}', "parameters: "),
     ],
-    ids=["not-json", "unknown-access-level", "parameter-of-access", "invalid-value", "negative-planner-sector"],
+    ids=[
+        "not-json",
+        "unknown-access-level",
+        "parameter-of-access",
+        "invalid-value",
+        "negative-planner-sector",
+        "planner-maximum-below-the-default-minimum",
+        "planner-minimum-above-the-maximum",
+        "planner-minimum-of-zero",
+    ],
 )
 def test_main_refuses_a_request_before_weaviate_and_any_strategy(project, monkeypatch, capsys, request_text, line):
     subject_database = StubSubjectDatabase()
@@ -598,8 +629,11 @@ def test_create_query_pipeline_without_rewriting_embeds_then_plans_the_original_
     assert cited_answer.rewriting is None
     assert steps == [("embed", "How do promotions work?"), ("search_subjects", (23.0, 0.0), 3)]
     [retrieved] = cited_answer.search_queries
+    # The sector holds careers alone; the default minimum of 2 adds the next subject.
     assert retrieved.search_query == PlannedSearchQuery(
-        "How do promotions work?", (FoundSubject("careers_titles_and_promotions", 0.47),), None
+        "How do promotions work?",
+        (FoundSubject("careers_titles_and_promotions", 0.47), FoundSubject("performance_and_feedback", 0.36)),
+        None,
     )
 
 
@@ -616,7 +650,9 @@ def test_create_query_pipeline_with_rewriting_embeds_plans_and_retrieves_each_se
         ("search_subjects", (9.0, 0.0), 3),
     ]
     searches = [entry for entry in database.log if entry != "open"]
-    assert [entry[1].subjects for entry in searches] == [("careers_titles_and_promotions",)] * 2
+    assert [entry[1].subjects for entry in searches] == [
+        ("careers_titles_and_promotions", "performance_and_feedback")
+    ] * 2
     assert [item.search_query.text for item in cited_answer.search_queries] == ["promotion cycles", "QA levels"]
 
 

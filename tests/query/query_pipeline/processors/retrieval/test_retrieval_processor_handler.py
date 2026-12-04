@@ -26,6 +26,7 @@ QUERY_DEFAULTS = QueryDefaults(
     rewriting_max_queries=5,
     planner_max_subjects="all",
     planner_sector=0.04,
+    planner_min_subjects=2,
     retrieve_n=7,
     top_k=3,
 )

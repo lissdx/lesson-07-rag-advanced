@@ -51,6 +51,7 @@ rewriting = false              # rewrite the question into search queries before
 rewriting_max_queries = 5      # the most search queries the rewriting may keep; 1 or more
 planner_max_subjects = "all"   # subjects the planner keeps at most: "all", or a number to narrow
 planner_sector = 0.04          # subjects within this similarity of the best one; 0 or more
+planner_min_subjects = 2       # subjects the planner keeps at least; 1 or more, not above a numeric planner_max_subjects
 retrieve_n = 10               # candidates retrieved per search query; 1 or more
 top_k = 3                      # chunks the reranker keeps for the answer; 1 or more
 

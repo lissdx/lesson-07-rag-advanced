@@ -20,7 +20,10 @@ from rag_advanced.settings import Access, apply_parameters, load_settings
 REPOSITORY_ROOT = Path(__file__).parents[4]
 ACCESS = Access(employee=("all",), manager=("all", "manager"))
 QUESTION = "How do promotions work?"
-RUN_PARAMETERS = "search, rewriting, rewriting_max_queries, planner_max_subjects, planner_sector, retrieve_n, top_k"
+RUN_PARAMETERS = (
+    "search, rewriting, rewriting_max_queries, planner_max_subjects, planner_sector, planner_min_subjects, "
+    "retrieve_n, top_k"
+)
 
 
 def request(**fields) -> dict:
@@ -185,3 +188,17 @@ def test_create_question_message_names_the_planner_by_the_sector_of_the_request(
     run_settings = apply_parameters(settings, "query", query_request.parameters)
     models = dict(create_question_message(query_request, run_settings).metadata.run.models)
     assert models["planning"] == "vector: NovaOpsSubject, sector 0.06"
+
+
+def test_check_query_request_keeps_the_planner_minimum_among_its_parameters():
+    settings = load_settings(REPOSITORY_ROOT)
+    query_request = check_query_request(request(parameters={"planner_min_subjects": 1}), settings.access)
+    assert query_request.parameters == {"planner_min_subjects": 1}
+    run_settings = apply_parameters(settings, "query", query_request.parameters)
+    assert create_question_message(query_request, run_settings).metadata.run.parameters.planner_min_subjects == 1
+
+
+def test_create_question_message_holds_the_default_planner_minimum_in_the_description_of_the_run():
+    settings = load_settings(REPOSITORY_ROOT)
+    query_request = check_query_request(request(), settings.access)
+    assert create_question_message(query_request, settings).metadata.run.parameters.planner_min_subjects == 2

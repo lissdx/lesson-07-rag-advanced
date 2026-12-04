@@ -60,6 +60,7 @@ def settings_data() -> dict:
                 "rewriting_max_queries": 5,
                 "planner_max_subjects": "all",
                 "planner_sector": 0.04,
+                "planner_min_subjects": 2,
                 "retrieve_n": 10,
                 "top_k": 3,
             },
@@ -311,7 +312,8 @@ def test_build_settings_keeps_an_absolute_path(tmp_path):
 @pytest.mark.parametrize("value", ["all", 1, 9])
 def test_build_settings_accepts_planner_max_subjects(tmp_path, value):
     data = settings_data()
-    data["query"]["defaults"]["planner_max_subjects"] = value
+    # A minimum of 1, so that a maximum of 1 is accepted for its own sake.
+    data["query"]["defaults"].update(planner_max_subjects=value, planner_min_subjects=1)
     assert build_settings(data, tmp_path).query.defaults.planner_max_subjects == value
 
 
@@ -338,7 +340,7 @@ def test_build_settings_refuses_reasoning_effort(tmp_path, value):
         build_settings(data, tmp_path)
 
 
-@pytest.mark.parametrize("name", ["rewriting_max_queries", "retrieve_n", "top_k"])
+@pytest.mark.parametrize("name", ["rewriting_max_queries", "planner_min_subjects", "retrieve_n", "top_k"])
 def test_apply_parameters_refuses_a_query_count_below_one(tmp_path, name):
     settings = build_settings(settings_data(), tmp_path)
     with pytest.raises(ValidationError, match=name):
@@ -505,3 +507,60 @@ def test_apply_parameters_refuses_a_negative_planner_sector(tmp_path):
     settings = build_settings(settings_data(), tmp_path)
     with pytest.raises(ValidationError, match="planner_sector"):
         apply_parameters(settings, "query", {"planner_sector": -0.01})
+
+
+def test_real_settings_file_has_the_planner_minimum():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.query.defaults.planner_min_subjects == 2
+
+
+def test_apply_parameters_sets_the_planner_minimum_and_leaves_the_other_query_keys(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "query", {"planner_min_subjects": 1})
+    assert applied.query.defaults.planner_min_subjects == 1
+    assert (applied.query.defaults.planner_max_subjects, applied.query.defaults.planner_sector) == ("all", 0.04)
+    assert applied.query.defaults.top_k == 3
+
+
+def test_apply_parameters_refuses_a_planner_minimum_that_is_not_a_whole_number(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="planner_min_subjects"):
+        apply_parameters(settings, "query", {"planner_min_subjects": 1.5})
+
+
+def test_build_settings_refuses_a_planner_minimum_above_a_numeric_planner_max_subjects(tmp_path):
+    data = settings_data()
+    data["query"]["defaults"].update(planner_max_subjects=2, planner_min_subjects=3)
+    with pytest.raises(ValidationError, match=r"planner_min_subjects \(3\) is above planner_max_subjects \(2\)"):
+        build_settings(data, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("planner_max_subjects", "parameters", "text"),
+    [
+        ("all", {"planner_max_subjects": 1}, r"planner_min_subjects \(2\) is above planner_max_subjects \(1\)"),
+        (3, {"planner_min_subjects": 4}, r"planner_min_subjects \(4\) is above planner_max_subjects \(3\)"),
+    ],
+    ids=["maximum-given", "minimum-given"],
+)
+def test_apply_parameters_refuses_a_planner_minimum_above_planner_max_subjects(
+    tmp_path, planner_max_subjects, parameters, text
+):
+    data = settings_data()
+    data["query"]["defaults"]["planner_max_subjects"] = planner_max_subjects
+    settings = build_settings(data, tmp_path)
+    with pytest.raises(ValidationError, match=text):
+        apply_parameters(settings, "query", parameters)
+
+
+def test_build_settings_accepts_a_planner_minimum_equal_to_planner_max_subjects(tmp_path):
+    data = settings_data()
+    data["query"]["defaults"].update(planner_max_subjects=2, planner_min_subjects=2)
+    defaults = build_settings(data, tmp_path).query.defaults
+    assert (defaults.planner_min_subjects, defaults.planner_max_subjects) == (2, 2)
+
+
+def test_build_settings_accepts_a_planner_minimum_above_the_subject_count_for_all(tmp_path):
+    data = settings_data()
+    data["query"]["defaults"].update(planner_max_subjects="all", planner_min_subjects=12)
+    assert build_settings(data, tmp_path).query.defaults.planner_min_subjects == 12

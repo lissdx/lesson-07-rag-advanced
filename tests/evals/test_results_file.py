@@ -102,6 +102,7 @@ def test_create_run_configuration_takes_every_value_from_the_settings():
     configuration = create_run_configuration(SETTINGS, 388)
     assert dict(configuration.parameters) == SETTINGS.query.defaults.model_dump()
     assert configuration.parameters["planner_sector"] == 0.04
+    assert configuration.parameters["planner_min_subjects"] == 2
     assert configuration.query_steps == (
         ("rewriting", StepModel("gpt-6-luna", "low")),
         ("embedding", StepModel("text-embedding-3-large", None)),
@@ -140,7 +141,8 @@ def test_write_results_file_names_the_file_by_the_start_and_reads_back(tmp_path,
     }
     assert list(record.configuration["query_steps"]) == ["rewriting", "embedding", "planning", "reranking", "answering"]
     assert record.configuration["parameters"]["planner_sector"] == 0.04
-    assert record.model_tokens == (ModelTokens("gpt-6-luna", 4, 5000, 3000, 2500),)
+    assert record.configuration["parameters"]["planner_min_subjects"] == 2
+    assert record.model_tokens ==(ModelTokens("gpt-6-luna", 4, 5000, 3000, 2500),)
     answered, failed, refusal = record.question_records
     assert (answered.question_id, answered.failed, answered.kept_recall, answered.kept_mrr) == ("SEV_3YR", False, 1, 1.0)
     assert answered.judge_scores == {"faithfulness": 1.0, "context_relevance": None, "completeness": 0.5}
@@ -207,7 +209,16 @@ def test_read_results_file_reads_a_file_saved_before_the_vector_planner():
     record = read_results_file(path)
     assert record.configuration["query_steps"]["planning"] == {"model": "gpt-6-luna", "reasoning_effort": "low"}
     assert "planner_sector" not in record.configuration["parameters"]
+    assert "planner_min_subjects" not in record.configuration["parameters"]
     assert len(record.question_records) == 30
+
+
+def test_read_results_file_reads_a_file_saved_before_the_planner_minimum():
+    path = REPOSITORY_ROOT / "evals" / "experiments" / "results-healthy-index" / "2026-12-04T08-00-20Z.json"
+    record = read_results_file(path)
+    assert record.configuration["parameters"]["planner_sector"] == 0.04
+    assert "planner_min_subjects" not in record.configuration["parameters"]
+    assert len(record.question_records) == 41
 
 
 def test_read_results_file_refuses_another_format(tmp_path):

@@ -63,7 +63,9 @@ def test_format_run_summary_gives_every_line_of_the_form(create_question, create
     ]
     text = "\n".join(lines)
     assert " ".join(text.split()).count("search=vector, rewriting=false, rewriting_max_queries=5,") == 1
-    assert "planner_max_subjects=all, planner_sector=0.04, retrieve_n=10, top_k=3" in " ".join(text.split())
+    assert "planner_max_subjects=all, planner_sector=0.04, planner_min_subjects=2, retrieve_n=10, top_k=3" in " ".join(
+        text.split()
+    )
     assert "Test set: evals/eval_questions.jsonl, 7 questions: 4 answerable, 3 refusal" in " ".join(text.split())
     assert "Failed:                  1" in lines
     assert "                         Q4: step: OpenAI: lost" in lines

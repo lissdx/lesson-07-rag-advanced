@@ -53,7 +53,8 @@ REPOSITORY_ROOT = Path(__file__).parents[2]
 SECRET_NAME = "OPENAI_API_KEY"
 SECRET_VALUE = "test-value-of-the-secret"
 SUBJECT = "severance_and_termination"
-# What a search of the subject collection finds for every question: the sector of 0.04 holds SUBJECT only.
+# What a search of the subject collection finds for every question: the sector of 0.04 holds SUBJECT only, and the
+# default minimum of 2 adds pay_and_benefits.
 FOUND_SUBJECTS = (FoundSubject(SUBJECT, 0.52), FoundSubject("pay_and_benefits", 0.30))
 
 
@@ -492,6 +493,7 @@ def test_main_passes_each_parameter_to_the_settings(project, monkeypatch, capsys
         "--search", "hybrid",
         "--rewriting-max-queries", "2",
         "--planner-max-subjects", "1",
+        "--planner-min-subjects", "1",
         "--no-rewriting",
         "--runs", "1",
         "--questions", "other/evals/eval_questions.jsonl",
@@ -503,6 +505,7 @@ def test_main_passes_each_parameter_to_the_settings(project, monkeypatch, capsys
     defaults = settings.query.defaults
     assert (defaults.top_k, defaults.retrieve_n, defaults.search) == (5, 20, "hybrid")
     assert (defaults.rewriting_max_queries, defaults.planner_max_subjects, defaults.rewriting) == (2, 1, False)
+    assert defaults.planner_min_subjects == 1
     assert settings.evals.defaults.runs == 1
     assert settings.evals.defaults.questions == project / "other" / "evals" / "eval_questions.jsonl"
     assert stubbed.collection_names == ["TestOtherChunk"]
@@ -535,6 +538,39 @@ def test_main_refuses_a_negative_planner_sector_before_any_strategy(project, mon
     assert code == 1
     assert err.startswith("parameters: ")
     assert "planner_sector" in err
+    assert (stubbed.log, stubbed.collection_names) == ([], [])
+
+
+def test_main_passes_the_planner_minimum_to_the_settings(project, monkeypatch, capsys):
+    stubbed = StubbedEval(monkeypatch)
+    code, _, _ = run_main(monkeypatch, capsys, "--runs", "1", "--planner-min-subjects", "3")
+    assert code == 0
+    assert stubbed.settings[0].query.defaults.planner_min_subjects == 3
+    record = read_results_file(results_files(project)[0])
+    assert record.configuration["parameters"]["planner_min_subjects"] == 3
+
+
+def test_main_refuses_a_planner_minimum_that_is_not_a_whole_number_with_the_usage(project, monkeypatch, capsys):
+    stubbed = StubbedEval(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["eval", "--planner-min-subjects", "1.5"])
+    with pytest.raises(SystemExit) as stopped:
+        eval_main.main()
+    assert stopped.value.code == 2
+    assert "usage: eval" in capsys.readouterr().err
+    assert stubbed.log == []
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [("--planner-max-subjects", "1"), ("--planner-min-subjects", "0")],
+    ids=["maximum-below-the-default-minimum", "minimum-of-zero"],
+)
+def test_main_refuses_a_planner_minimum_out_of_range_before_any_strategy(project, monkeypatch, capsys, arguments):
+    stubbed = StubbedEval(monkeypatch)
+    code, _, err = run_main(monkeypatch, capsys, *arguments)
+    assert code == 1
+    assert err.startswith("parameters: ")
+    assert "planner_min_subjects" in err
     assert (stubbed.log, stubbed.collection_names) == ([], [])
 
 
@@ -576,7 +612,7 @@ def test_main_runs_the_test_set_each_run_and_saves_a_file_per_run(project, monke
     assert stubbed.checked_subject_collections == [CheckedSubjectCollection(stubbed.subject_database, 2)] * 8
     assert stubbed.subject_database.log == ["search_by_vector"] * 8
     data = json.loads(files[0].read_text())
-    assert data["questions"][0]["search_queries"][0]["similarities"] == {SUBJECT: 0.52}
+    assert data["questions"][0]["search_queries"][0]["similarities"] == {SUBJECT: 0.52, "pay_and_benefits": 0.30}
 
 
 def test_main_records_a_failed_question_and_runs_the_next(project, monkeypatch, capsys):
