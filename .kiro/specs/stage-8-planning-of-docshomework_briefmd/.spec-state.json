@@ -1,0 +1,51 @@
+{
+  "phase": "tasks",
+  "decisions": [
+    {
+      "id": "similarities",
+      "title": "Do the query report and the results file show the similarity of each planned subject?",
+      "options": [
+        "A: both: the report prints <subject> <similarity> with two decimals, as ingest chunks does since stage 7; the results file records each similarity beside its subject, names kept as they are",
+        "B: the report only; the results file keeps the names only",
+        "C: neither; names only, as today"
+      ],
+      "recommended": "A: both: the report prints <subject> <similarity> with two decimals, as ingest chunks does since stage 7; the results file records each similarity beside its subject, names kept as they are",
+      "answer": "A: both: the report prints <subject> <similarity> with two decimals, as ingest chunks does since stage 7; the results file records each similarity beside its subject, names kept as they are"
+    },
+    {
+      "id": "planner-name",
+      "title": "How do the final message and the configuration of a results file name the vector planner?",
+      "options": [
+        "A: query_steps.planning = {\"model\": \"vector: <subject collection>, sector <Δ>\", \"reasoning_effort\": null}, the form of the section-7 results files; Δ also stays in parameters as planner_sector",
+        "B: query_steps.planning = {\"model\": \"vector\", \"reasoning_effort\": null}; Δ only in parameters, and the subject collection added to the configuration's collection block"
+      ],
+      "recommended": "A: query_steps.planning = {\"model\": \"vector: <subject collection>, sector <Δ>\", \"reasoning_effort\": null}, the form of the section-7 results files; Δ also stays in parameters as planner_sector",
+      "answer": "A: query_steps.planning = {\"model\": \"vector: <subject collection>, sector <Δ>\", \"reasoning_effort\": null}, the form of the section-7 results files; Δ also stays in parameters as planner_sector"
+    },
+    {
+      "id": "acceptance",
+      "title": "Which paid steps does the acceptance run, on Yuri's word?",
+      "options": [
+        "A: one eval run (--runs 1) on NovaOpsChunkVectorSubjects, compared with the five section-7 runs, plus the two query requests of the first acceptance point on NovaOpsChunk as it stands; about USD 0.13 at measured tokens, at most about USD 1.83 at the assumed ones; the refill of NovaOpsChunk stays Yuri's own run",
+        "B: as A, plus a refill of NovaOpsChunk by ingest chunks before the two query requests, after Yuri's yes: about USD 0.017 more; cannot be undone, the LLM tags of NovaOpsChunk are gone",
+        "C: only the two query requests: about USD 0.003 to 0.009; no eval run in the acceptance"
+      ],
+      "recommended": "A: one eval run (--runs 1) on NovaOpsChunkVectorSubjects, compared with the five section-7 runs, plus the two query requests of the first acceptance point on NovaOpsChunk as it stands; about USD 0.13 at measured tokens, at most about USD 1.83 at the assumed ones; the refill of NovaOpsChunk stays Yuri's own run",
+      "answer": "Yuri's own: NovaOpsChunk and NovaOpsSubject were refilled by Yuri on 2026-12-04, so no refill; on Yuri's word, one eval run (--runs 1) on NovaOpsChunk, its planned subjects compared with the five section-7 runs, and the two query requests of the first acceptance point"
+    },
+    {
+      "id": "D1-sector-owner",
+      "title": "Does the rule of the sector get one owner shared by the vector tagging of ingest and the vector planner?",
+      "options": [
+        "A: yes: new src/rag_advanced/subject_sector.py with ranked_subjects and subjects_in_sector; the stage 7 tagging calls it and keeps its minimum, behaviour unchanged; the planner calls it and cuts to planner_max_subjects",
+        "B: no: the planner keeps a private copy of the rule; the stage 7 tagging is not touched"
+      ],
+      "recommended": "A: yes: new src/rag_advanced/subject_sector.py with ranked_subjects and subjects_in_sector; the stage 7 tagging calls it and keeps its minimum, behaviour unchanged; the planner calls it and cuts to planner_max_subjects",
+      "answer": "B: the vector planner keeps its own sector rule in its own module; the vector tagging of stage 7 is not touched, because the rule of query may change apart from the rule of ingest"
+    }
+  ],
+  "blocking": "Yuri's review of tasks.md.",
+  "context": {
+    "template": "stage 7, .kiro/specs/stage-7-tagging-of-docshomework_briefmd/ (subjects by vector at ingest), and the method of evals/experiments/scripts/vector_planning.py"
+  }
+}
