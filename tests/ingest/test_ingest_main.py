@@ -2,6 +2,7 @@
 strategies."""
 
 import io
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -706,11 +707,12 @@ def test_create_subject_ingest_pipeline_run_inserts_every_subject_of_the_file_an
     database = StubSubjectDatabase()
     settings = load_settings(project)
     result = anyio.run(create_subject_ingest_pipeline(settings, database, StubEmbeddingStrategy()).run)
+    subject_names = [item["name"] for item in json.loads(settings.ingest.defaults.subjects_source.read_text())]
     assert database.log == ["insert_subjects", "count_subjects"]
-    assert [record.name for record in database.records] == list(settings.subjects.names)
+    assert [record.name for record in database.records] == subject_names
     assert database.records[0].vector == (float(len("pay and benefits: " + database.records[0].description)), 1.0)
     assert result.subject_count == 9
-    assert [entry.name for entry in result.subjects] == list(settings.subjects.names)
+    assert [entry.name for entry in result.subjects] == subject_names
 
 
 def test_main_subjects_prints_the_parameters_and_the_report(project, monkeypatch, capsys):

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from evals.results_file import (
 from evals.scoring.access_checking import Leak
 from evals.scoring.retrieval_scoring import score_retrieval
 from evals.token_counting import ModelTokens
+from rag_advanced.db.collection_definition import FoundSubject
 from rag_advanced.query.query_pipeline.shared.query_request import check_query_request, create_question_message
 from rag_advanced.settings import load_settings
 
@@ -99,10 +101,11 @@ def create_run_result(create_cited_answer) -> RunResult:
 def test_create_run_configuration_takes_every_value_from_the_settings():
     configuration = create_run_configuration(SETTINGS, 388)
     assert dict(configuration.parameters) == SETTINGS.query.defaults.model_dump()
+    assert configuration.parameters["planner_sector"] == 0.04
     assert configuration.query_steps == (
         ("rewriting", StepModel("gpt-6-luna", "low")),
-        ("planning", StepModel("gpt-6-luna", "low")),
         ("embedding", StepModel("text-embedding-3-large", None)),
+        ("planning", StepModel("vector: NovaOpsSubject, sector 0.04", None)),
         ("reranking", StepModel("gpt-6-luna", "medium")),
         ("answering", StepModel("gpt-6-luna", "medium")),
     )
@@ -131,6 +134,12 @@ def test_write_results_file_names_the_file_by_the_start_and_reads_back(tmp_path,
     assert record.configuration["collection"] == {"name": "NovaOpsChunk", "chunk_count": 388}
     assert record.configuration["judges"]["refusal"] == {"model": "gpt-6.1-terra", "reasoning_effort": "medium"}
     assert record.configuration["query_steps"]["embedding"] == {"model": "text-embedding-3-large", "reasoning_effort": None}
+    assert record.configuration["query_steps"]["planning"] == {
+        "model": "vector: NovaOpsSubject, sector 0.04",
+        "reasoning_effort": None,
+    }
+    assert list(record.configuration["query_steps"]) == ["rewriting", "embedding", "planning", "reranking", "answering"]
+    assert record.configuration["parameters"]["planner_sector"] == 0.04
     assert record.model_tokens == (ModelTokens("gpt-6-luna", 4, 5000, 3000, 2500),)
     answered, failed, refusal = record.question_records
     assert (answered.question_id, answered.failed, answered.kept_recall, answered.kept_mrr) == ("SEV_3YR", False, 1, 1.0)
@@ -155,6 +164,8 @@ def test_write_results_file_keeps_everything_the_run_measured(tmp_path, create_c
         "audience": "all",
         "last_updated": "2024-08-05",
     }
+    assert answered["search_queries"][0]["subjects"] == ["severance_and_termination"]
+    assert answered["search_queries"][0]["similarities"] == {"severance_and_termination": 0.52}
     assert answered["search_queries"][0]["subject_filter_retry"] == {
         "subjects": ["devices_security_and_systems"],
         "candidate_count": 2,
@@ -173,6 +184,30 @@ def test_write_results_file_adds_a_number_to_a_name_that_exists(tmp_path, create
     write_results_file(run_result, tmp_path)
     assert write_results_file(run_result, tmp_path).name == "2026-12-02T08-15-04Z-2.json"
     assert write_results_file(run_result, tmp_path).name == "2026-12-02T08-15-04Z-3.json"
+
+
+def test_write_results_file_records_the_similarities_in_the_order_of_the_planner(tmp_path, create_cited_answer):
+    run_result = create_run_result(create_cited_answer)
+    [answered_result, *others] = run_result.question_results
+    [retrieved] = answered_result.cited_answer.search_queries
+    subjects = (FoundSubject("severance_and_termination", 0.52), FoundSubject("pay_and_benefits", 0.49))
+    planned = replace(retrieved, search_query=replace(retrieved.search_query, subjects=subjects))
+    cited_answer = replace(answered_result.cited_answer, search_queries=(planned,))
+    run_result = replace(run_result, question_results=(replace(answered_result, cited_answer=cited_answer), *others))
+    data = json.loads(write_results_file(run_result, tmp_path).read_text())
+    [search_query] = data["questions"][0]["search_queries"]
+    assert search_query["subjects"] == ["severance_and_termination", "pay_and_benefits"]
+    assert list(search_query["similarities"].items()) == [("severance_and_termination", 0.52), ("pay_and_benefits", 0.49)]
+
+
+def test_read_results_file_reads_a_file_saved_before_the_vector_planner():
+    path = REPOSITORY_ROOT / "evals" / "results" / "2026-12-02T11-27-21Z.json"
+    data = json.loads(path.read_text())
+    assert "similarities" not in data["questions"][0]["search_queries"][0]
+    record = read_results_file(path)
+    assert record.configuration["query_steps"]["planning"] == {"model": "gpt-6-luna", "reasoning_effort": "low"}
+    assert "planner_sector" not in record.configuration["parameters"]
+    assert len(record.question_records) == 30
 
 
 def test_read_results_file_refuses_another_format(tmp_path):

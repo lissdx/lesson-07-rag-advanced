@@ -113,6 +113,50 @@ def test_format_comparison_notes_that_two_collections_have_their_own_subjects(tm
     assert "each collection has the subjects that its own ingest tagged" in text
 
 
+def llm_planner_configuration():
+    """The configuration of a run of the LLM planner, as the files of evals/results/ hold it: no planner_sector, and
+    the planning step of gpt-6-luna before the embedding."""
+    parameters = {name: value for name, value in BASE.parameters.items() if name != "planner_sector"}
+    steps = dict(BASE.query_steps)
+    query_steps = (
+        ("rewriting", steps["rewriting"]),
+        ("planning", StepModel("gpt-6-luna", "low")),
+        ("embedding", steps["embedding"]),
+        ("reranking", steps["reranking"]),
+        ("answering", steps["answering"]),
+    )
+    return replace(BASE, parameters=parameters, query_steps=query_steps)
+
+
+def test_format_comparison_keeps_the_two_planners_apart_and_names_both_differences(
+    tmp_path, create_question, create_run
+):
+    runs = two_question_runs(create_question, [(1, 1)])
+    records = [
+        *write_runs(tmp_path, create_run, runs * 3, llm_planner_configuration()),
+        *write_runs(tmp_path, create_run, runs * 3, BASE, START + timedelta(hours=2)),
+    ]
+    first, second = group_configurations(records)
+    assert [len(configuration.run_records) for configuration in (first, second)] == [3, 3]
+    text = format_comparison(first, second)
+    assert "- planner_sector: None → 0.04" in text
+    assert "- planning: gpt-6-luna (low) → vector: NovaOpsSubject, sector 0.04" in text
+
+
+def test_group_configurations_keeps_two_planner_sectors_apart(tmp_path, create_question, create_run):
+    query_steps = tuple(
+        (step, StepModel("vector: NovaOpsSubject, sector 0.06", None) if step == "planning" else model)
+        for step, model in BASE.query_steps
+    )
+    other_sector = replace(BASE, parameters={**BASE.parameters, "planner_sector": 0.06}, query_steps=query_steps)
+    runs = two_question_runs(create_question, [(1, 1)])
+    records = [
+        *write_runs(tmp_path, create_run, runs),
+        *write_runs(tmp_path, create_run, runs, other_sector, START + timedelta(hours=1)),
+    ]
+    assert len(group_configurations(records)) == 2
+
+
 def test_format_comparison_refuses_two_test_sets(tmp_path, create_question, create_run):
     runs = two_question_runs(create_question, [(1, 1)])
     records = [

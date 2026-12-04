@@ -121,17 +121,12 @@ class QueryDefaults(Table):
     rewriting: bool
     rewriting_max_queries: PositiveInt  # by hand: a count of 1 or more
     planner_max_subjects: Literal["all"] | PositiveInt
+    planner_sector: NonNegativeFloat  # by hand: 0 or more
     retrieve_n: PositiveInt  # by hand: a count of 1 or more
     top_k: PositiveInt  # by hand: a count of 1 or more
 
 
 class QueryRewriting(Table):
-    model: str
-    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
-    instructions: str
-
-
-class QueryPlanning(Table):
     model: str
     reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
     instructions: str
@@ -152,7 +147,6 @@ class QueryAnswering(Table):
 class Query(Component):
     defaults: QueryDefaults
     rewriting: QueryRewriting
-    planning: QueryPlanning
     reranking: QueryReranking
     answering: QueryAnswering
 
@@ -220,10 +214,6 @@ class Embedding(Table):
     model: str
 
 
-class Subjects(Table):
-    names: tuple[str, ...]
-
-
 class WeaviateCollections(Table):
     chunks: str
     subjects: str
@@ -246,7 +236,6 @@ class Settings(Root):
     doctor: Doctor
     access: Access
     embedding: Embedding
-    subjects: Subjects
     weaviate: Weaviate
 
 

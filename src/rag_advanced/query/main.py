@@ -6,8 +6,10 @@
 
 It reads only the chunks the access level may read, keeps the passages that
 answer the question, and prints a report: the answer with its citations, the
-sources, and how they were found. It calls OpenAI: the rewriting when it is
-on, the planning and embedding of each search query, the reranking and the answer.
+sources, and how they were found. It takes the subjects of each search query
+by vector from the subject collection, which it checks before any model call.
+It calls OpenAI: the rewriting when it is on, the embedding of each search
+query, the reranking and the answer.
 """
 
 import argparse
@@ -27,6 +29,7 @@ from yapypl import CollectorHandler, FeederHandler, Pipeline, PipelineRunError
 from rag_advanced.db.chunk_database import ChunkDatabase, RecencyRange
 from rag_advanced.db.collection_definition import CollectionKind, CollectionStateKind, FoundChunk, collection_name_of
 from rag_advanced.db.collection_hints import differing_collection_note, empty_collection_hint, missing_collection_hint
+from rag_advanced.db.subject_database import SubjectDatabase
 from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
 from rag_advanced.query.query_pipeline.collector.cited_answer_collector_handler import CitedAnswerCollectorHandler
@@ -39,12 +42,6 @@ from rag_advanced.query.query_pipeline.processors.answering.strategy.answering_s
     AnsweringStrategyFactory,
 )
 from rag_advanced.query.query_pipeline.processors.citation.citation_processor_handler import CitationProcessorHandler
-from rag_advanced.query.query_pipeline.processors.planning.strategy.subject_planning_strategy import (
-    SubjectPlanningStrategy,
-)
-from rag_advanced.query.query_pipeline.processors.planning.strategy.subject_planning_strategy_factory import (
-    SubjectPlanningStrategyFactory,
-)
 from rag_advanced.query.query_pipeline.processors.planning.subject_planning_processor_handler import (
     SubjectPlanningProcessorHandler,
 )
@@ -104,14 +101,25 @@ _CHUNK_START_LENGTH = 70
 
 @dataclass(frozen=True)
 class QueryStrategies:
-    """The six strategies of a run."""
+    """The five strategies of a run, one per step that calls a model or searches the chunks."""
 
     query_rewriting: QueryRewritingStrategy
-    subject_planning: SubjectPlanningStrategy
     query_embedding: QueryEmbeddingStrategy
     retrieval: RetrievalStrategy
     reranking: RerankingStrategy
     answering: AnsweringStrategy
+
+
+@dataclass(frozen=True)
+class CheckedSubjectCollection:
+    """The subject collection of a run, checked before any model call, and the number of subjects it holds."""
+
+    subject_database: SubjectDatabase
+    subject_count: int
+
+
+class SubjectCollectionError(Exception):
+    """The subject collection cannot be planned from; the message is what to print."""
 
 
 def main() -> int:
@@ -138,8 +146,11 @@ def main() -> int:
         print(f"secrets: {error}\n{_FILL_ENV}", file=sys.stderr)
         return 1
     try:
-        with ChunkDatabase(settings.weaviate) as chunk_database:
-            # query reads the production collection only, so it is both the collection and the production one.
+        with (
+            ChunkDatabase(settings.weaviate) as chunk_database,
+            SubjectDatabase(settings.weaviate) as subject_database,
+        ):
+            # query reads the production collections only, so each is both the collection and the production one.
             collection_name = collection_name_of(settings.weaviate, CollectionKind.CHUNKS)
             state = chunk_database.check_collection()
             if state.kind is not CollectionStateKind.MATCHING:
@@ -153,6 +164,13 @@ def main() -> int:
                 hint = empty_collection_hint(CollectionKind.CHUNKS, collection_name)
                 print(f"collection {collection_name} holds no chunk\n{hint}", file=sys.stderr)
                 return 1
+            try:
+                checked_subject_collection = check_subject_collection(
+                    subject_database, collection_name_of(settings.weaviate, CollectionKind.SUBJECTS)
+                )
+            except SubjectCollectionError as error:
+                print(error, file=sys.stderr)
+                return 1
             with OpenAIClient() as openai_client:
                 query_strategies = create_query_strategies(settings, openai_client, chunk_database)
                 question_message = create_question_message(query_request, settings)
@@ -161,6 +179,7 @@ def main() -> int:
                     QuestionFeederHandler((question_message,)),
                     CitedAnswerCollectorHandler(),
                     query_strategies,
+                    checked_subject_collection,
                 )
                 cited_answers = anyio.run(pipeline.run)
     except DatabaseUnavailableError as error:
@@ -176,10 +195,9 @@ def main() -> int:
 def create_query_strategies(
     settings: Settings, openai_client: OpenAIClient, chunk_database: ChunkDatabase
 ) -> QueryStrategies:
-    """Return the six strategies of a run, each from its factory; the eval of stage 4 uses the same."""
+    """Return the five strategies of a run, each from its factory; the eval of stage 4 uses the same."""
     return QueryStrategies(
         query_rewriting=QueryRewritingStrategyFactory.create(settings, openai_client),
-        subject_planning=SubjectPlanningStrategyFactory.create(settings, openai_client),
         query_embedding=QueryEmbeddingStrategyFactory.create(settings, openai_client),
         retrieval=RetrievalStrategyFactory.create(settings, chunk_database),
         reranking=RerankingStrategyFactory.create(settings, openai_client),
@@ -187,13 +205,36 @@ def create_query_strategies(
     )
 
 
+def check_subject_collection(
+    subject_database: SubjectDatabase, production_collection_name: str
+) -> CheckedSubjectCollection:
+    """Return the checked subject collection; raise SubjectCollectionError when it is missing, differs from the
+    subject definition or holds no subject. The eval makes the same check, with the same texts."""
+    state = subject_database.check_collection()
+    name = state.collection_name
+    if state.kind is CollectionStateKind.MISSING:
+        hint = missing_collection_hint(CollectionKind.SUBJECTS, name, production_collection_name)
+        raise SubjectCollectionError(f"{state.message}\n{hint}")
+    if state.kind is CollectionStateKind.DIFFERING:
+        raise SubjectCollectionError(f"{state.message}\n{differing_collection_note(CollectionKind.SUBJECTS, name)}")
+    subject_count = subject_database.count_subjects()
+    if subject_count == 0:
+        raise SubjectCollectionError(
+            f"subject collection {name} holds no subjects; query takes the subjects of each search query from it\n"
+            f"{empty_collection_hint(CollectionKind.SUBJECTS, name)}"
+        )
+    return CheckedSubjectCollection(subject_database=subject_database, subject_count=subject_count)
+
+
 def create_query_pipeline[ResultT](
     settings: Settings,
     question_feeder: FeederHandler[QuestionMessage],
     cited_answer_collector: CollectorHandler[CitedAnswerMessage, ResultT],
     query_strategies: QueryStrategies,
+    checked_subject_collection: CheckedSubjectCollection,
 ) -> Pipeline[ResultT]:
-    """Return the query pipeline with the given feeder and collector; the rewriting only when it is on."""
+    """Return the query pipeline with the given feeder and collector; the rewriting only when it is on. The query
+    embedding runs before the planner, which picks the subjects of each search query by its vector."""
     query_defaults = settings.query.defaults
     pipeline = Pipeline(PIPELINE_NAME).add_feeder(question_feeder)
     if query_defaults.rewriting:
@@ -201,10 +242,14 @@ def create_query_pipeline[ResultT](
             QueryRewritingProcessorHandler(query_defaults, query_strategies.query_rewriting)
         )
     return (
-        pipeline.add_processor(
-            SubjectPlanningProcessorHandler(query_defaults, settings.subjects, query_strategies.subject_planning)
+        pipeline.add_processor(QueryEmbeddingProcessorHandler(query_strategies.query_embedding))
+        .add_processor(
+            SubjectPlanningProcessorHandler(
+                query_defaults,
+                checked_subject_collection.subject_database,
+                checked_subject_collection.subject_count,
+            )
         )
-        .add_processor(QueryEmbeddingProcessorHandler(query_strategies.query_embedding))
         .add_processor(RetrievalProcessorHandler(query_defaults, query_strategies.retrieval))
         .add_processor(RerankingProcessorHandler(query_defaults, query_strategies.reranking))
         .add_processor(AnsweringProcessorHandler(query_strategies.answering))
@@ -299,17 +344,22 @@ def _found_lines(cited_answer: CitedAnswerMessage) -> list[str]:
 
 
 def _subject_lines(retrieved: RetrievedSearchQuery) -> list[str]:
+    """The planned subjects as "<subject> <similarity>", two decimals, or none and why; a line breaks only between
+    subjects. With a search again, "-> 0 candidates" ends them and the next line gives what it found."""
     prefix = f"    {'subjects:':<13}"
     search_query = retrieved.search_query
+    if not search_query.subjects:
+        return _wrapped(prefix, f"none ({search_query.no_subjects_reason})", _VALUE_INDENT)
+    items = [f"{subject.name} {subject.similarity:.2f}," for subject in search_query.subjects]
+    items[-1] = items[-1].removesuffix(",")
     retry = retrieved.subject_filter_retry
-    if retry is not None:
-        return [
-            *_wrapped(prefix, f"{', '.join(retry.subjects)} -> 0 candidates", _VALUE_INDENT),
-            f"{_VALUE_INDENT}searched again without the subject filter -> {retry.candidate_count} candidates",
-        ]
-    if search_query.subjects:
-        return _wrapped(prefix, ", ".join(search_query.subjects), _VALUE_INDENT)
-    return _wrapped(prefix, f"none ({search_query.no_subjects_reason})", _VALUE_INDENT)
+    if retry is None:
+        return _packed_lines(prefix, items)
+    items[-1] = f"{items[-1]} -> 0 candidates"
+    return [
+        *_packed_lines(prefix, items),
+        f"{_VALUE_INDENT}searched again without the subject filter -> {retry.candidate_count} candidates",
+    ]
 
 
 def _candidate_lines(candidates: Sequence[FoundChunk]) -> list[str]:
@@ -319,6 +369,12 @@ def _candidate_lines(candidates: Sequence[FoundChunk]) -> list[str]:
         return [f"{prefix}none (0)"]
     items = [f"{chunk.rank} {chunk.source}," for chunk in candidates[:-1]]
     items.append(f"{candidates[-1].rank} {candidates[-1].source} ({len(candidates)})")
+    return _packed_lines(prefix, items)
+
+
+def _packed_lines(prefix: str, items: Sequence[str]) -> list[str]:
+    """The items after `prefix`, joined by spaces, at most 80 characters a line; a line breaks only between items,
+    and its next lines start in the value column."""
     lines: list[str] = []
     current = prefix + items[0]
     for item in items[1:]:

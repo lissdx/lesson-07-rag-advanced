@@ -10,10 +10,7 @@ from rag_advanced.ingest.ingest_pipeline.feeder.subject_file_feeder_handler impo
     SubjectFileFormatError,
 )
 from rag_advanced.ingest.ingest_pipeline.shared.messages.subject_entry import SubjectEntry
-from rag_advanced.ingest.ingest_pipeline.shared.messages.subject_vocabulary_message import SubjectVocabularyMessage
-from rag_advanced.settings import IngestDefaults, load_settings
-
-REPOSITORY_ROOT = Path(__file__).parents[4]
+from rag_advanced.settings import IngestDefaults
 
 
 def feeder_for(subject_file: Path) -> SubjectFileFeederHandler:
@@ -40,18 +37,8 @@ def problems_of(subject_file: Path) -> tuple[str, ...]:
     return caught.value.problems
 
 
-def test_subject_file_feeder_handler_produce_returns_the_nine_subjects_of_the_real_file_in_order():
-    messages = list(feeder_for(REPOSITORY_ROOT / "data" / "subjects.json").produce())
-    assert len(messages) == 1
-    assert isinstance(messages[0], SubjectVocabularyMessage)
-    assert [entry.name for entry in messages[0].subjects] == list(load_settings(REPOSITORY_ROOT).subjects.names)
-    assert messages[0].subjects[0] == SubjectEntry(
-        name="pay_and_benefits", description="compensation, insurance, retirement, perks, allowances"
-    )
-
-
 def test_subject_file_feeder_handler_produce_returns_another_number_of_subjects_as_the_file_gives_them(tmp_path):
-    # Neither name is one of [subjects]: the feeder does not compare them (decision vocabulary-check).
+    # Neither name is one of data/subjects.json: the feeder takes the names the file gives (decision vocabulary-check).
     subject_file = write_subject_file(
         tmp_path,
         [{"name": "travel", "description": "trips, expenses"}, {"name": "equipment", "description": "laptops, desks"}],

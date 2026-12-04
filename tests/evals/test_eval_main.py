@@ -1,4 +1,5 @@
-"""Tests of the command eval, with stubs in place of ChunkDatabase, the OpenAI client, the strategies and the judges."""
+"""Tests of the command eval, with stubs in place of both databases, the OpenAI client, the strategies and the
+judges."""
 
 import json
 import shutil
@@ -24,13 +25,19 @@ from evals.judging.refusal.strategy.refusal_checking_strategy import RefusalChec
 from evals.judging.verdicts import ClaimVerdict, ItemVerdict, RefusalVerdict
 from evals.main import AnswerJudges
 from evals.results_file import read_results_file
-from rag_advanced.db.weaviate_database import DatabaseUnavailableError
-from rag_advanced.db.collection_definition import Audience, CollectionState, CollectionStateKind, FoundChunk
-from rag_advanced.query.main import QueryStrategies
-from rag_advanced.query.query_pipeline.processors.answering.strategy.answering_strategy import AnsweringStrategy
-from rag_advanced.query.query_pipeline.processors.planning.strategy.subject_planning_strategy import (
-    SubjectPlanningStrategy,
+import rag_advanced.query.main as query_main
+from rag_advanced.db.collection_definition import (
+    Audience,
+    CollectionKind,
+    CollectionState,
+    CollectionStateKind,
+    FoundChunk,
+    FoundSubject,
 )
+from rag_advanced.db.collection_hints import differing_collection_note
+from rag_advanced.db.weaviate_database import DatabaseUnavailableError
+from rag_advanced.query.main import CheckedSubjectCollection, QueryStrategies
+from rag_advanced.query.query_pipeline.processors.answering.strategy.answering_strategy import AnsweringStrategy
 from rag_advanced.query.query_pipeline.processors.query_embedding.strategy.query_embedding_strategy import (
     QueryEmbeddingStrategy,
 )
@@ -46,10 +53,16 @@ REPOSITORY_ROOT = Path(__file__).parents[2]
 SECRET_NAME = "OPENAI_API_KEY"
 SECRET_VALUE = "test-value-of-the-secret"
 SUBJECT = "severance_and_termination"
+# What a search of the subject collection finds for every question: the sector of 0.04 holds SUBJECT only.
+FOUND_SUBJECTS = (FoundSubject(SUBJECT, 0.52), FoundSubject("pay_and_benefits", 0.30))
 
 
 def collection_state(kind: CollectionStateKind, name: str = "NovaOpsChunk") -> CollectionState:
     return CollectionState(name, kind, ("property 'subjects' is missing",) if kind is CollectionStateKind.DIFFERING else ())
+
+
+SUBJECTS_MISSING = collection_state(CollectionStateKind.MISSING, "NovaOpsSubject")
+SUBJECTS_DIFFERING = collection_state(CollectionStateKind.DIFFERING, "NovaOpsSubject")
 
 
 def chunk(chunk_id: str, source: str, text: str) -> FoundChunk:
@@ -150,6 +163,32 @@ class LostChunkDatabase(StubChunkDatabase):
         return super().search_by_vector(vector, chunk_filter, limit)
 
 
+class StubSubjectDatabase:
+    """Stands in for SubjectDatabase: its state, its subjects, and a search that finds every subject; records the
+    searches in `log`."""
+
+    def __init__(self, state=None, found_subjects=FOUND_SUBJECTS) -> None:
+        self.state = state or collection_state(CollectionStateKind.MATCHING, "NovaOpsSubject")
+        self.found_subjects = found_subjects
+        self.log: list[str] = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return None
+
+    def check_collection(self) -> CollectionState:
+        return self.state
+
+    def count_subjects(self) -> int:
+        return len(self.found_subjects)
+
+    def search_by_vector(self, vector, limit):
+        self.log.append("search_by_vector")
+        return list(self.found_subjects)
+
+
 class UnavailableChunkDatabase:
     def __enter__(self):
         raise DatabaseUnavailableError("REST", "127.0.0.1", 8080, "connection refused")
@@ -174,11 +213,6 @@ class StubOpenAIClient:
 class StubQueryRewritingStrategy(QueryRewritingStrategy):
     def rewrite(self, question, max_queries):
         return (question,)
-
-
-class StubSubjectPlanningStrategy(SubjectPlanningStrategy):
-    def plan(self, search_query, max_subjects):
-        return (SUBJECT,)
 
 
 class StubQueryEmbeddingStrategy(QueryEmbeddingStrategy):
@@ -228,29 +262,45 @@ class StubRefusalCheckingStrategy(RefusalCheckingStrategy):
 
 
 class StubbedEval:
-    """Replaces ChunkDatabase, the OpenAI client, create_query_strategies and create_answer_judges; records the settings."""
+    """Replaces both databases, the OpenAI client, create_query_strategies and create_answer_judges; records the
+    settings and the checked subject collection each pipeline gets."""
 
-    def __init__(self, monkeypatch, database=None, answering: AnsweringStrategy | None = None) -> None:
+    def __init__(
+        self,
+        monkeypatch,
+        database=None,
+        answering: AnsweringStrategy | None = None,
+        subject_database: StubSubjectDatabase | None = None,
+    ) -> None:
         self.database = database if database is not None else StubChunkDatabase()
+        self.subject_database = subject_database if subject_database is not None else StubSubjectDatabase()
         self.answering = answering or StubAnsweringStrategy()
         self.settings = []
         self.collection_names: list[str] = []
+        self.checked_subject_collections: list[CheckedSubjectCollection] = []
         self.log: list[str] = []
         monkeypatch.setattr(eval_main, "ChunkDatabase", self._open_database)
+        monkeypatch.setattr(eval_main, "SubjectDatabase", lambda weaviate_settings: self.subject_database)
         monkeypatch.setattr(eval_main, "OpenAIClient", StubOpenAIClient)
         monkeypatch.setattr(eval_main, "create_query_strategies", self._create_query_strategies)
         monkeypatch.setattr(eval_main, "create_answer_judges", self._create_answer_judges)
+        monkeypatch.setattr(eval_main, "create_query_pipeline", self._create_query_pipeline)
 
     def _open_database(self, weaviate_settings):
         self.collection_names.append(weaviate_settings.collections.chunks)
         return self.database
+
+    def _create_query_pipeline(self, settings, question_feeder, cited_answer_collector, query_strategies, checked):
+        self.checked_subject_collections.append(checked)
+        return query_main.create_query_pipeline(
+            settings, question_feeder, cited_answer_collector, query_strategies, checked
+        )
 
     def _create_query_strategies(self, settings, openai_client, chunk_database) -> QueryStrategies:
         self.log.append("create_query_strategies")
         self.settings.append(settings)
         return QueryStrategies(
             query_rewriting=StubQueryRewritingStrategy(),
-            subject_planning=StubSubjectPlanningStrategy(),
             query_embedding=StubQueryEmbeddingStrategy(),
             retrieval=VectorRetrievalStrategy(chunk_database),
             reranking=StubRerankingStrategy(),
@@ -381,6 +431,44 @@ def test_main_stops_on_an_empty_collection(project, monkeypatch, capsys):
     assert stubbed.log == []
 
 
+@pytest.mark.parametrize(
+    ("subject_database", "text"),
+    [
+        (StubSubjectDatabase(SUBJECTS_MISSING), f"{SUBJECTS_MISSING.message}\nRun: uv run migrate subjects"),
+        (
+            StubSubjectDatabase(SUBJECTS_DIFFERING),
+            f"{SUBJECTS_DIFFERING.message}\n{differing_collection_note(CollectionKind.SUBJECTS, 'NovaOpsSubject')}",
+        ),
+        (
+            StubSubjectDatabase(found_subjects=()),
+            "subject collection NovaOpsSubject holds no subjects; query takes the subjects of each search query from it"
+            "\nRun: uv run ingest subjects --weaviate-collection NovaOpsSubject",
+        ),
+    ],
+    ids=["missing", "differing", "empty"],
+)
+def test_main_stops_on_a_subject_collection_that_cannot_be_planned_from(
+    project, monkeypatch, capsys, subject_database, text
+):
+    stubbed = StubbedEval(monkeypatch, subject_database=subject_database)
+    code, out, err = run_main(monkeypatch, capsys)
+    assert code == 1
+    assert (out, err) == ("", f"{text}\n")
+    assert stubbed.log == []
+    assert results_files(project) == []
+
+
+def test_main_checks_the_subject_collection_after_the_measured_collection(project, monkeypatch, capsys):
+    StubbedEval(
+        monkeypatch,
+        database=StubChunkDatabase(collection_state(CollectionStateKind.MISSING)),
+        subject_database=StubSubjectDatabase(SUBJECTS_MISSING),
+    )
+    code, _, err = run_main(monkeypatch, capsys)
+    assert code == 1
+    assert err == "collection NovaOpsChunk is missing\nRun: make migrate\n"
+
+
 def test_main_reports_weaviate_not_answering(project, monkeypatch, capsys):
     StubbedEval(monkeypatch, database=UnavailableChunkDatabase())
     code, _, err = run_main(monkeypatch, capsys)
@@ -421,6 +509,35 @@ def test_main_passes_each_parameter_to_the_settings(project, monkeypatch, capsys
     assert len(list((project / "out").glob("*.json"))) == 1
 
 
+def test_main_passes_the_planner_sector_to_the_settings(project, monkeypatch, capsys):
+    stubbed = StubbedEval(monkeypatch)
+    code, _, _ = run_main(monkeypatch, capsys, "--runs", "1", "--planner-sector", "0.06")
+    assert code == 0
+    assert stubbed.settings[0].query.defaults.planner_sector == 0.06
+    record = read_results_file(results_files(project)[0])
+    assert record.configuration["parameters"]["planner_sector"] == 0.06
+    assert record.configuration["query_steps"]["planning"]["model"] == "vector: NovaOpsSubject, sector 0.06"
+
+
+def test_main_refuses_a_planner_sector_that_is_not_a_number_with_the_usage(project, monkeypatch, capsys):
+    stubbed = StubbedEval(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["eval", "--planner-sector", "abc"])
+    with pytest.raises(SystemExit) as stopped:
+        eval_main.main()
+    assert stopped.value.code == 2
+    assert "usage: eval" in capsys.readouterr().err
+    assert stubbed.log == []
+
+
+def test_main_refuses_a_negative_planner_sector_before_any_strategy(project, monkeypatch, capsys):
+    stubbed = StubbedEval(monkeypatch)
+    code, _, err = run_main(monkeypatch, capsys, "--planner-sector", "-1")
+    assert code == 1
+    assert err.startswith("parameters: ")
+    assert "planner_sector" in err
+    assert (stubbed.log, stubbed.collection_names) == ([], [])
+
+
 @pytest.mark.parametrize(("arguments", "rewriting", "planner"), [(("--rewriting",), True, "all"), ((), False, "all")])
 def test_main_passes_rewriting_and_the_planner_breadth(project, monkeypatch, capsys, arguments, rewriting, planner):
     stubbed = StubbedEval(monkeypatch)
@@ -451,6 +568,15 @@ def test_main_runs_the_test_set_each_run_and_saves_a_file_per_run(project, monke
     assert promo.kept_recall == 1
     assert record.configuration["judges"]["faithfulness"] == {"model": "gpt-6.1-terra", "reasoning_effort": "medium"}
     assert record.configuration["collection"] == {"name": "NovaOpsChunk", "chunk_count": 3}
+    assert record.configuration["query_steps"]["planning"] == {
+        "model": "vector: NovaOpsSubject, sector 0.04",
+        "reasoning_effort": None,
+    }
+    # Every question of both runs got its pipeline with the one checked subject collection, and was planned by it.
+    assert stubbed.checked_subject_collections == [CheckedSubjectCollection(stubbed.subject_database, 2)] * 8
+    assert stubbed.subject_database.log == ["search_by_vector"] * 8
+    data = json.loads(files[0].read_text())
+    assert data["questions"][0]["search_queries"][0]["similarities"] == {SUBJECT: 0.52}
 
 
 def test_main_records_a_failed_question_and_runs_the_next(project, monkeypatch, capsys):

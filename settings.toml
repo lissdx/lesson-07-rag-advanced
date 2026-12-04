@@ -5,7 +5,7 @@
 #
 # Tables are grouped by owner: [ingest...] belongs to ingest, [query...] to
 # query, [evals...] to the eval, [migrate...] to migrate and [doctor...] to the
-# doctor; [access], [embedding], [subjects] and [weaviate] are shared.
+# doctor; [access], [embedding] and [weaviate] are shared.
 # Each table maps to a model of the settings module, built by the
 # settings-from-toml skill; changing a key changes that model in the same edit.
 
@@ -49,8 +49,9 @@ include_delim = "prev"             # delimiter stays with the previous sentence 
 search = "vector"              # vector, or hybrid: vector and BM25 fused by reciprocal rank (exercise 3)
 rewriting = false              # rewrite the question into search queries before retrieval (exercise 4)
 rewriting_max_queries = 5      # the most search queries the rewriting may keep; 1 or more
-planner_max_subjects = "all"   # subjects the planner may pick: "all", or a number to narrow
-retrieve_n = 10                # candidates retrieved per search query; 1 or more
+planner_max_subjects = "all"   # subjects the planner keeps at most: "all", or a number to narrow
+planner_sector = 0.04          # subjects within this similarity of the best one; 0 or more
+retrieve_n = 10               # candidates retrieved per search query; 1 or more
 top_k = 3                      # chunks the reranker keeps for the answer; 1 or more
 
 # The rewriting: one call per request, when rewriting is on.
@@ -64,17 +65,6 @@ keep its key terms, names, levels and numbers, and leave out greetings and fille
 When it asks several things, return one search query per thing. \
 Return no more search queries than you are told. \
 Do not answer the question."""
-
-# The subject planner: one call per search query, which picks names of [subjects].
-[query.planning]
-model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
-reasoning_effort = "low"     # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
-instructions = """\
-You pick the subjects under which a company would file the documents \
-that answer a search query. \
-Pick only names from the list you are given, each name once, \
-and no more names than you are told. \
-Pick none when no subject fits."""
 
 # The listwise reranker: one call per request over the candidates of all search queries.
 [query.reranking]
@@ -169,23 +159,6 @@ manager = ["all", "manager"]
 # model for the whole homework. Another model needs a new ingest.
 [embedding]
 model = "text-embedding-3-large"   # USD 0.13 / 1M tokens, 3072 dimensions (developers.openai.com, checked 2026-12-01)
-
-# The subjects the LLM planner of query picks from for a search query. Ingest
-# takes the subjects of a document from the subject collection instead, which
-# ingest subjects fills from data/subjects.json, with the same names. The
-# lab's nine broad subjects are the starting point.
-[subjects]
-names = [
-    "pay_and_benefits",
-    "time_off_and_leave",
-    "severance_and_termination",
-    "hiring_and_onboarding",
-    "careers_titles_and_promotions",
-    "performance_and_feedback",
-    "managing_people",
-    "devices_security_and_systems",
-    "company_culture_and_norms",
-]
 
 # The local Weaviate of devenv/docker/compose.yaml.
 [weaviate]

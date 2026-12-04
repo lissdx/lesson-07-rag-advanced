@@ -18,7 +18,7 @@ from evals.results_file import (
 from evals.scoring.access_checking import Leak
 from evals.scoring.retrieval_scoring import FileListScores, RankedFile, RetrievalScores
 from evals.token_counting import ModelTokens
-from rag_advanced.db.collection_definition import Audience, FoundChunk
+from rag_advanced.db.collection_definition import Audience, FoundChunk, FoundSubject
 from rag_advanced.query.query_pipeline.shared.messages.cited_answer_message import CitedAnswerMessage, Citations
 from rag_advanced.query.query_pipeline.shared.messages.planned_question_message import PlannedSearchQuery
 from rag_advanced.query.query_pipeline.shared.messages.question_message import RewritingReport
@@ -73,6 +73,7 @@ def create_cited_answer_message(
         rewriting=bool(rewriting_repairs),
         rewriting_max_queries=5,
         planner_max_subjects="all",
+        planner_sector=0.04,
         retrieve_n=retrieve_n,
         top_k=top_k,
     )
@@ -87,7 +88,9 @@ def create_cited_answer_message(
     retrieved = tuple(
         RetrievedSearchQuery(
             search_query=PlannedSearchQuery(
-                text=f"search query {index + 1}", subjects=("severance_and_termination",), no_subjects_reason=None
+                text=f"search query {index + 1}",
+                subjects=(FoundSubject("severance_and_termination", 0.52),),
+                no_subjects_reason=None,
             ),
             candidates=tuple(
                 found_chunk(source, rank, f"q{index + 1}-c{rank}") for rank, source in enumerate(sources, start=1)

@@ -59,6 +59,7 @@ def settings_data() -> dict:
                 "rewriting": False,
                 "rewriting_max_queries": 5,
                 "planner_max_subjects": "all",
+                "planner_sector": 0.04,
                 "retrieve_n": 10,
                 "top_k": 3,
             },
@@ -66,11 +67,6 @@ def settings_data() -> dict:
                 "model": "gpt-6-luna",
                 "reasoning_effort": "low",
                 "instructions": "Return no more search queries than you are told.",
-            },
-            "planning": {
-                "model": "gpt-6-luna",
-                "reasoning_effort": "low",
-                "instructions": "Pick only names from the list you are given.",
             },
             "reranking": {
                 "model": "gpt-6-luna",
@@ -110,7 +106,6 @@ def settings_data() -> dict:
         "doctor": {"defaults": {}},
         "access": {"employee": ["all"], "manager": ["all", "manager"]},
         "embedding": {"model": "text-embedding-3-large"},
-        "subjects": {"names": ["pay_and_benefits", "time_off_and_leave"]},
         "weaviate": {
             "host": "127.0.0.1",
             "http_port": 8080,
@@ -331,14 +326,14 @@ def test_build_settings_refuses_planner_max_subjects(tmp_path, value):
 @pytest.mark.parametrize("value", ["none", "low", "medium", "high", "xhigh", "max"])
 def test_build_settings_accepts_reasoning_effort(tmp_path, value):
     data = settings_data()
-    data["query"]["planning"]["reasoning_effort"] = value
-    assert build_settings(data, tmp_path).query.planning.reasoning_effort == value
+    data["query"]["rewriting"]["reasoning_effort"] = value
+    assert build_settings(data, tmp_path).query.rewriting.reasoning_effort == value
 
 
 @pytest.mark.parametrize("value", ["minimal", "highest", ""])
 def test_build_settings_refuses_reasoning_effort(tmp_path, value):
     data = settings_data()
-    data["query"]["planning"]["reasoning_effort"] = value
+    data["query"]["rewriting"]["reasoning_effort"] = value
     with pytest.raises(ValidationError, match="reasoning_effort"):
         build_settings(data, tmp_path)
 
@@ -478,3 +473,35 @@ def test_apply_parameters_refuses_a_tagging_lever_out_of_range(tmp_path, name, v
     settings = build_settings(settings_data(), tmp_path)
     with pytest.raises(ValidationError, match=name):
         apply_parameters(settings, "ingest", {name: value})
+
+
+def test_real_settings_file_has_the_planner_sector():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.query.defaults.planner_sector == 0.04
+
+
+def test_real_settings_file_has_no_llm_planner_and_no_subject_list():
+    settings = load_settings(Path(__file__).parent)
+    assert "planning" not in type(settings.query).model_fields
+    assert "subjects" not in type(settings).model_fields
+
+
+def test_apply_parameters_sets_the_planner_sector_and_leaves_the_other_query_keys(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "query", {"planner_sector": 0.06})
+    assert applied.query.defaults.planner_sector == 0.06
+    assert applied.query.defaults.planner_max_subjects == "all"
+    assert applied.query.defaults.top_k == 3
+
+
+@pytest.mark.parametrize("value", [0, 0.0, 0.5])
+def test_build_settings_accepts_a_planner_sector_of_zero_or_more(tmp_path, value):
+    data = settings_data()
+    data["query"]["defaults"]["planner_sector"] = value
+    assert build_settings(data, tmp_path).query.defaults.planner_sector == value
+
+
+def test_apply_parameters_refuses_a_negative_planner_sector(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match="planner_sector"):
+        apply_parameters(settings, "query", {"planner_sector": -0.01})

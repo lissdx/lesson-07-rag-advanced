@@ -15,6 +15,7 @@ from typing import Any
 
 from rag_advanced.db.chunk_database import RecencyRange
 from rag_advanced.db.collection_definition import Audience
+from rag_advanced.query.query_pipeline.processors.planning.subject_planning_processor_handler import vector_planner_name
 from rag_advanced.query.query_pipeline.shared.messages.question_message import QuestionMessage
 from rag_advanced.query.query_pipeline.shared.messages.request_metadata import RequestMetadata, RunDescription
 from rag_advanced.settings import Access, QueryDefaults, Settings
@@ -101,12 +102,13 @@ def check_query_request(request: object, access_settings: Access) -> QueryReques
 def create_question_message(query_request: QueryRequest, settings: Settings) -> QuestionMessage:
     """Return the first message of a request: its metadata, and the original question as the one search query."""
     query_settings = settings.query
+    # In the order of the steps: the query embedding runs before the vector planner (stage 8 design D14).
     run = RunDescription(
         parameters=query_settings.defaults,
         models=(
             ("rewriting", query_settings.rewriting.model),
-            ("planning", query_settings.planning.model),
             ("embedding", settings.embedding.model),
+            ("planning", vector_planner_name(settings)),
             ("reranking", query_settings.reranking.model),
             ("answering", query_settings.answering.model),
         ),

@@ -63,9 +63,17 @@ from rag_advanced.db.collection_definition import (
     collection_parameter_name,
 )
 from rag_advanced.db.collection_hints import differing_collection_note, empty_collection_hint, missing_collection_hint
+from rag_advanced.db.subject_database import SubjectDatabase
 from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
-from rag_advanced.query.main import QueryStrategies, create_query_pipeline, create_query_strategies
+from rag_advanced.query.main import (
+    CheckedSubjectCollection,
+    QueryStrategies,
+    SubjectCollectionError,
+    check_subject_collection,
+    create_query_pipeline,
+    create_query_strategies,
+)
 from rag_advanced.query.query_pipeline.shared.query_request import (
     AccessSettingsError,
     QueryRequest,
@@ -112,13 +120,24 @@ def main() -> int:
         print("\n".join([f"test set: {error.path}", *error.problems]), file=sys.stderr)
         return 1
     production_collection_name = collection_name_of(file_settings.weaviate, CollectionKind.CHUNKS)
+    production_subject_collection_name = collection_name_of(file_settings.weaviate, CollectionKind.SUBJECTS)
     runs = settings.evals.defaults.runs
     leak_count = 0
     try:
-        with ChunkDatabase(settings.weaviate) as chunk_database:
+        with (
+            ChunkDatabase(settings.weaviate) as chunk_database,
+            SubjectDatabase(settings.weaviate) as subject_database,
+        ):
             stop_text = _collection_stop_text(chunk_database, production_collection_name)
             if stop_text is not None:
                 print(stop_text, file=sys.stderr)
+                return 1
+            try:
+                checked_subject_collection = check_subject_collection(
+                    subject_database, production_subject_collection_name
+                )
+            except SubjectCollectionError as error:
+                print(error, file=sys.stderr)
                 return 1
             configuration = create_run_configuration(settings, chunk_database.count_chunks())
             token_counter = TokenCounter()
@@ -128,7 +147,13 @@ def main() -> int:
                 answer_judges = create_answer_judges(settings, openai_client)
                 for run_number in range(1, runs + 1):
                     run_result = run_question_set(
-                        settings, configuration, checked_questions, query_strategies, answer_judges, token_counter
+                        settings,
+                        configuration,
+                        checked_questions,
+                        query_strategies,
+                        checked_subject_collection,
+                        answer_judges,
+                        token_counter,
                     )
                     path = write_results_file(run_result, settings.evals.defaults.results)
                     print(format_run_summary(run_result, _shown_path(path), run_number, runs))
@@ -158,13 +183,16 @@ def run_question_set(
     configuration: RunConfiguration,
     checked_questions: Sequence[tuple[EvalQuestion, QueryRequest]],
     query_strategies: QueryStrategies,
+    checked_subject_collection: CheckedSubjectCollection,
     answer_judges: AnswerJudges,
     token_counter: TokenCounter,
 ) -> RunResult:
     """Return one run over every question, in the order of the test set, with the tokens it spent."""
     started = datetime.now(UTC).replace(microsecond=0)
     question_results = tuple(
-        evaluate_question(eval_question, query_request, settings, query_strategies, answer_judges)
+        evaluate_question(
+            eval_question, query_request, settings, query_strategies, checked_subject_collection, answer_judges
+        )
         for eval_question, query_request in checked_questions
     )
     ended = datetime.now(UTC).replace(microsecond=0)
@@ -176,6 +204,7 @@ def evaluate_question(
     query_request: QueryRequest,
     settings: Settings,
     query_strategies: QueryStrategies,
+    checked_subject_collection: CheckedSubjectCollection,
     answer_judges: AnswerJudges,
 ) -> QuestionResult:
     """Return what the eval found for one question; a failed step is recorded, a lost Weaviate is raised."""
@@ -184,6 +213,7 @@ def evaluate_question(
         EvalQuestionFeederHandler(query_request, settings),
         EvalAnswerCollectorHandler(),
         query_strategies,
+        checked_subject_collection,
     )
     try:
         cited_answer = anyio.run(pipeline.run)
@@ -251,6 +281,11 @@ def _parse_arguments() -> argparse.Namespace:
     parser.add_argument("--rewriting", action=argparse.BooleanOptionalAction, help="query rewriting ([query.defaults])")
     parser.add_argument("--rewriting-max-queries", type=int, help="most search queries of the rewriting ([query.defaults])")
     parser.add_argument("--planner-max-subjects", type=_all_or_number, help="all, or a number ([query.defaults])")
+    parser.add_argument(
+        "--planner-sector",
+        type=float,
+        help="subjects within this similarity of the best one; 0 or more ([query.defaults])",
+    )
     parser.add_argument("--retrieve-n", type=int, help="candidates per search query ([query.defaults])")
     parser.add_argument("--top-k", type=int, help="chunks the reranker keeps ([query.defaults])")
     parser.add_argument("--questions", type=Path, help="the test set ([evals.defaults])")

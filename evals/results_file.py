@@ -21,6 +21,7 @@ from evals.scoring.access_checking import Leak
 from evals.scoring.retrieval_scoring import FileListScores, RetrievalScores
 from evals.token_counting import ModelTokens
 from rag_advanced.db.collection_definition import CollectionKind, collection_name_of
+from rag_advanced.query.query_pipeline.processors.planning.subject_planning_processor_handler import vector_planner_name
 from rag_advanced.query.query_pipeline.shared.messages.cited_answer_message import CitedAnswerMessage
 from rag_advanced.settings import Settings
 
@@ -125,10 +126,11 @@ def create_run_configuration(settings: Settings, chunk_count: int) -> RunConfigu
         shown_path = str(questions_path)
     return RunConfiguration(
         parameters=query.defaults.model_dump(),
+        # In the order of the steps: the query embedding runs before the vector planner (stage 8 design D14).
         query_steps=(
             ("rewriting", StepModel(query.rewriting.model, query.rewriting.reasoning_effort)),
-            ("planning", StepModel(query.planning.model, query.planning.reasoning_effort)),
             ("embedding", StepModel(settings.embedding.model, None)),
+            ("planning", StepModel(vector_planner_name(settings), None)),
             ("reranking", StepModel(query.reranking.model, query.reranking.reasoning_effort)),
             ("answering", StepModel(query.answering.model, query.answering.reasoning_effort)),
         ),
@@ -283,7 +285,8 @@ def _found_data(cited_answer: CitedAnswerMessage) -> dict[str, Any]:
         "search_queries": [
             {
                 "text": retrieved.search_query.text,
-                "subjects": list(retrieved.search_query.subjects),
+                "subjects": [subject.name for subject in retrieved.search_query.subjects],
+                "similarities": {subject.name: subject.similarity for subject in retrieved.search_query.subjects},
                 "no_subjects_reason": retrieved.search_query.no_subjects_reason,
                 "subject_filter_retry": (
                     {

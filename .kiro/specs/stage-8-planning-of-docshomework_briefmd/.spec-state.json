@@ -1,5 +1,5 @@
 {
-  "phase": "tasks",
+  "phase": "execution",
   "decisions": [
     {
       "id": "similarities",
@@ -44,7 +44,7 @@
       "answer": "B: the vector planner keeps its own sector rule in its own module; the vector tagging of stage 7 is not touched, because the rule of query may change apart from the rule of ingest"
     }
   ],
-  "blocking": "Yuri's review of tasks.md.",
+  "blocking": "Yuri's review of the build; nothing is committed.",
   "context": {
     "template": "stage 7, .kiro/specs/stage-7-tagging-of-docshomework_briefmd/ (subjects by vector at ingest), and the method of evals/experiments/scripts/vector_planning.py"
   }

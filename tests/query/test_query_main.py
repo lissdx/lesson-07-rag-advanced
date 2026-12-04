@@ -1,4 +1,4 @@
-"""Tests of the command query, with stubs in place of ChunkDatabase, the OpenAI client and the model strategies."""
+"""Tests of the command query, with stubs in place of both databases, the OpenAI client and the model strategies."""
 
 import shutil
 import sys
@@ -17,17 +17,22 @@ from rag_advanced.db.collection_definition import (
     CollectionState,
     CollectionStateKind,
     FoundChunk,
+    FoundSubject,
 )
 from rag_advanced.db.collection_hints import differing_collection_note
 from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
-from rag_advanced.query.main import QueryStrategies, create_query_pipeline, format_report
+from rag_advanced.query.main import (
+    CheckedSubjectCollection,
+    QueryStrategies,
+    SubjectCollectionError,
+    check_subject_collection,
+    create_query_pipeline,
+    format_report,
+)
 from rag_advanced.query.query_pipeline.collector.cited_answer_collector_handler import CitedAnswerCollectorHandler
 from rag_advanced.query.query_pipeline.feeder.question_feeder_handler import QuestionFeederHandler
 from rag_advanced.query.query_pipeline.processors.answering.strategy.answering_strategy import AnsweringStrategy
-from rag_advanced.query.query_pipeline.processors.planning.strategy.subject_planning_strategy import (
-    SubjectPlanningStrategy,
-)
 from rag_advanced.query.query_pipeline.processors.query_embedding.strategy.query_embedding_strategy import (
     QueryEmbeddingStrategy,
 )
@@ -51,12 +56,28 @@ from rag_advanced.settings import apply_parameters, load_settings
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
 COLLECTION_NAME = "NovaOpsChunk"
+SUBJECT_COLLECTION_NAME = "NovaOpsSubject"
 SECRET_NAME = "OPENAI_API_KEY"
 SECRET_VALUE = "test-value-of-the-secret"
 MATCHING = CollectionState(COLLECTION_NAME, CollectionStateKind.MATCHING, ())
 MISSING = CollectionState(COLLECTION_NAME, CollectionStateKind.MISSING, ())
 DIFFERING = CollectionState(COLLECTION_NAME, CollectionStateKind.DIFFERING, ("property 'subjects' is missing",))
+SUBJECTS_MATCHING = CollectionState(SUBJECT_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
+SUBJECTS_MISSING = CollectionState(SUBJECT_COLLECTION_NAME, CollectionStateKind.MISSING, ())
+SUBJECTS_DIFFERING = CollectionState(
+    SUBJECT_COLLECTION_NAME, CollectionStateKind.DIFFERING, ("property 'description' is missing",)
+)
 EMPLOYEE_REQUEST = '{"question": "How do promotions work?", "access_level": "employee", "id": "L6_PROMO"}'
+# What a search of the subject collection finds for a promotion question: the sector of 0.04 holds careers only.
+PROMOTION_FOUND_SUBJECTS = (
+    FoundSubject("performance_and_feedback", 0.36),
+    FoundSubject("careers_titles_and_promotions", 0.47),
+    FoundSubject("pay_and_benefits", 0.30),
+)
+EMPTY_SUBJECTS_TEXT = (
+    "subject collection NovaOpsSubject holds no subjects; query takes the subjects of each search query from it\n"
+    "Run: uv run ingest subjects --weaviate-collection NovaOpsSubject"
+)
 
 
 def chunk(chunk_id: str, source: str, text: str, last_updated: date, subjects: tuple[str, ...]) -> FoundChunk:
@@ -140,6 +161,41 @@ class StubChunkDatabase:
         return [replace(item, rank=rank) for rank, item in enumerate(found[:limit], start=1)]
 
 
+class StubSubjectDatabase:
+    """Stands in for SubjectDatabase: its state, its subjects, and a search that finds every subject; records the
+    check and the count in `log`, and each search in `steps`, which the stub embedding strategy may share."""
+
+    def __init__(
+        self,
+        state: CollectionState = SUBJECTS_MATCHING,
+        found_subjects: tuple[FoundSubject, ...] = PROMOTION_FOUND_SUBJECTS,
+        steps: list | None = None,
+    ) -> None:
+        self.state = state
+        self.found_subjects = found_subjects
+        self.steps = steps if steps is not None else []
+        self.log: list[str] = []
+
+    def __enter__(self):
+        self.log.append("open")
+        return self
+
+    def __exit__(self, *exc_info):
+        return None
+
+    def check_collection(self) -> CollectionState:
+        self.log.append("check_collection")
+        return self.state
+
+    def count_subjects(self) -> int:
+        self.log.append("count_subjects")
+        return len(self.found_subjects)
+
+    def search_by_vector(self, vector, limit):
+        self.steps.append(("search_subjects", tuple(vector), limit))
+        return list(self.found_subjects)
+
+
 class UnavailableChunkDatabase:
     """Stands in for ChunkDatabase when Weaviate does not answer over REST."""
 
@@ -177,22 +233,17 @@ class StubQueryRewritingStrategy(QueryRewritingStrategy):
         return self.answer
 
 
-class StubSubjectPlanningStrategy(SubjectPlanningStrategy):
-    def __init__(self) -> None:
-        self.requests: list[str] = []
-
-    def plan(self, search_query, max_subjects):
-        self.requests.append(search_query)
-        return ("careers_titles_and_promotions",)
-
-
 class StubQueryEmbeddingStrategy(QueryEmbeddingStrategy):
-    def __init__(self) -> None:
+    """Returns a vector of the text's length and records each text in `texts` and in `steps`."""
+
+    def __init__(self, steps: list | None = None) -> None:
         self.texts: list[str] = []
+        self.steps = steps if steps is not None else []
 
     def embed(self, text):
         self.texts.append(text)
-        return (1.0, 0.0)
+        self.steps.append(("embed", text))
+        return (float(len(text)), 0.0)
 
 
 class StubRerankingStrategy(RerankingStrategy):
@@ -227,10 +278,14 @@ class FailingAnsweringStrategy(AnsweringStrategy):
 class StubStrategies:
     """The stub strategies of a run; the retrieval is the real vector strategy over the given database."""
 
-    def __init__(self, rewriting_answer: tuple[str, ...] = (), answering: AnsweringStrategy | None = None) -> None:
+    def __init__(
+        self,
+        rewriting_answer: tuple[str, ...] = (),
+        answering: AnsweringStrategy | None = None,
+        steps: list | None = None,
+    ) -> None:
         self.query_rewriting = StubQueryRewritingStrategy(rewriting_answer)
-        self.subject_planning = StubSubjectPlanningStrategy()
-        self.query_embedding = StubQueryEmbeddingStrategy()
+        self.query_embedding = StubQueryEmbeddingStrategy(steps)
         self.reranking = StubRerankingStrategy()
         self.answering = answering or StubAnsweringStrategy()
         self.log: list[str] = []
@@ -239,7 +294,6 @@ class StubStrategies:
         self.log.append("create_query_strategies")
         return QueryStrategies(
             query_rewriting=self.query_rewriting,
-            subject_planning=self.subject_planning,
             query_embedding=self.query_embedding,
             retrieval=VectorRetrievalStrategy(chunk_database),
             reranking=self.reranking,
@@ -257,11 +311,20 @@ def project(tmp_path, monkeypatch) -> Path:
     return tmp_path
 
 
-def run_main(monkeypatch, capsys, request: str, database=None, strategies: StubStrategies | None = None):
+def run_main(
+    monkeypatch,
+    capsys,
+    request: str,
+    database=None,
+    strategies: StubStrategies | None = None,
+    subject_database: StubSubjectDatabase | None = None,
+):
     """Run main with the given request; return the exit code, standard output, standard error and the stubs."""
     database = database if database is not None else StubChunkDatabase()
     strategies = strategies or StubStrategies()
+    subject_database = subject_database if subject_database is not None else StubSubjectDatabase()
     monkeypatch.setattr(query_main, "ChunkDatabase", lambda weaviate_settings: database)
+    monkeypatch.setattr(query_main, "SubjectDatabase", lambda weaviate_settings: subject_database)
     monkeypatch.setattr(query_main, "OpenAIClient", StubOpenAIClient)
     monkeypatch.setattr(query_main, "create_query_strategies", strategies.create)
     monkeypatch.setattr(sys, "argv", ["query", request])
@@ -281,6 +344,7 @@ def test_main_prints_the_report_of_an_employee_and_returns_0(project, monkeypatc
     assert "Period:        none" in out
     assert "manager_playbook/" not in out
     assert "[handbook/making-a-career.md]" in out
+    assert "    subjects:    careers_titles_and_promotions 0.47\n" in out
 
 
 def test_main_passes_a_given_top_k_to_the_reranking(project, monkeypatch, capsys):
@@ -288,6 +352,16 @@ def test_main_passes_a_given_top_k_to_the_reranking(project, monkeypatch, capsys
     code, _, _, _, strategies = run_main(monkeypatch, capsys, request)
     assert code == 0
     assert strategies.reranking.requests == [2]
+
+
+def test_main_passes_a_given_planner_sector_to_the_planner(project, monkeypatch, capsys):
+    request = '{"question": "How do promotions work?", "access_level": "employee", "parameters": {"planner_sector": 0.12}}'
+    code, out, _, _, _ = run_main(monkeypatch, capsys, request)
+    assert code == 0
+    assert (
+        "    subjects:    careers_titles_and_promotions 0.47,\n"
+        "                 performance_and_feedback 0.36\n"
+    ) in out
 
 
 def test_main_adds_the_rewriting_when_it_is_on(project, monkeypatch, capsys):
@@ -309,15 +383,20 @@ def test_main_adds_the_rewriting_when_it_is_on(project, monkeypatch, capsys):
             "invalid request: 'access_employee' is not a run parameter",
         ),
         ('{"question": "x", "access_level": "employee", "parameters": {"top_k": 0}}', "parameters: "),
+        ('{"question": "x", "access_level": "employee", "parameters": {"planner_sector": -1}}', "parameters: "),
     ],
-    ids=["not-json", "unknown-access-level", "parameter-of-access", "invalid-value"],
+    ids=["not-json", "unknown-access-level", "parameter-of-access", "invalid-value", "negative-planner-sector"],
 )
 def test_main_refuses_a_request_before_weaviate_and_any_strategy(project, monkeypatch, capsys, request_text, line):
-    code, out, err, database, strategies = run_main(monkeypatch, capsys, request_text)
+    subject_database = StubSubjectDatabase()
+    code, out, err, database, strategies = run_main(
+        monkeypatch, capsys, request_text, subject_database=subject_database
+    )
     assert code == 1
     assert out == ""
     assert err.startswith(line)
     assert database.log == []
+    assert subject_database.log == []
     assert strategies.log == []
 
 
@@ -370,6 +449,42 @@ def test_main_stops_on_an_empty_collection(project, monkeypatch, capsys):
     assert strategies.log == []
 
 
+@pytest.mark.parametrize(
+    ("subject_database", "text"),
+    [
+        (
+            StubSubjectDatabase(SUBJECTS_MISSING),
+            f"{SUBJECTS_MISSING.message}\nRun: uv run migrate subjects",
+        ),
+        (
+            StubSubjectDatabase(SUBJECTS_DIFFERING),
+            f"{SUBJECTS_DIFFERING.message}\n{differing_collection_note(CollectionKind.SUBJECTS, 'NovaOpsSubject')}",
+        ),
+        (StubSubjectDatabase(found_subjects=()), EMPTY_SUBJECTS_TEXT),
+    ],
+    ids=["missing", "differing", "empty"],
+)
+def test_main_stops_on_a_subject_collection_that_cannot_be_planned_from(
+    project, monkeypatch, capsys, subject_database, text
+):
+    code, out, err, _, strategies = run_main(monkeypatch, capsys, EMPLOYEE_REQUEST, subject_database=subject_database)
+    assert code == 1
+    assert out == ""
+    assert err == f"{text}\n"
+    assert strategies.log == []
+    assert subject_database.steps == []
+
+
+def test_main_checks_the_subject_collection_after_the_chunk_collection(project, monkeypatch, capsys):
+    subject_database = StubSubjectDatabase(SUBJECTS_MISSING)
+    code, _, err, _, _ = run_main(
+        monkeypatch, capsys, EMPLOYEE_REQUEST, database=StubChunkDatabase(MISSING), subject_database=subject_database
+    )
+    assert code == 1
+    assert err == f"{MISSING.message}\nRun: make migrate\n"
+    assert "check_collection" not in subject_database.log
+
+
 def test_main_reports_weaviate_not_answering(project, monkeypatch, capsys):
     code, _, err, _, _ = run_main(monkeypatch, capsys, EMPLOYEE_REQUEST, database=UnavailableChunkDatabase())
     assert code == 1
@@ -390,15 +505,63 @@ def test_main_reports_a_failed_model_call(project, monkeypatch, capsys):
     assert err == "OpenAI: the connection to OpenAI was lost\n"
 
 
+# --- check_subject_collection --------------------------------------------------------
+
+
+def test_check_subject_collection_returns_the_database_and_the_number_of_its_subjects():
+    subject_database = StubSubjectDatabase()
+    checked = check_subject_collection(subject_database, SUBJECT_COLLECTION_NAME)
+    assert checked == CheckedSubjectCollection(subject_database=subject_database, subject_count=3)
+    assert subject_database.log == ["check_collection", "count_subjects"]
+
+
+@pytest.mark.parametrize(
+    ("subject_database", "production_collection_name", "text"),
+    [
+        (StubSubjectDatabase(SUBJECTS_MISSING), SUBJECT_COLLECTION_NAME, f"{SUBJECTS_MISSING.message}\nRun: uv run migrate subjects"),
+        (
+            StubSubjectDatabase(SUBJECTS_MISSING),
+            "OtherSubject",
+            f"{SUBJECTS_MISSING.message}\nRun: uv run migrate subjects --weaviate-collection NovaOpsSubject",
+        ),
+        (
+            StubSubjectDatabase(SUBJECTS_DIFFERING),
+            SUBJECT_COLLECTION_NAME,
+            f"{SUBJECTS_DIFFERING.message}\n{differing_collection_note(CollectionKind.SUBJECTS, 'NovaOpsSubject')}",
+        ),
+        (StubSubjectDatabase(found_subjects=()), SUBJECT_COLLECTION_NAME, EMPTY_SUBJECTS_TEXT),
+    ],
+    ids=["missing-production", "missing-other", "differing", "empty"],
+)
+def test_check_subject_collection_raises_subject_collection_error_with_what_to_print(
+    subject_database, production_collection_name, text
+):
+    with pytest.raises(SubjectCollectionError) as refused:
+        check_subject_collection(subject_database, production_collection_name)
+    assert str(refused.value) == text
+
+
 # --- create_query_pipeline ----------------------------------------------------------
 
 
-def run_pipeline(request: dict, parameters: dict, strategies: StubStrategies, database: StubChunkDatabase):
+def run_pipeline(
+    request: dict,
+    parameters: dict,
+    strategies: StubStrategies,
+    database: StubChunkDatabase,
+    subject_database: StubSubjectDatabase | None = None,
+):
     settings = apply_parameters(load_settings(REPOSITORY_ROOT), "query", parameters)
     message = create_question_message(check_query_request(request, settings.access), settings)
     query_strategies = strategies.create(settings, StubOpenAIClient(), database)
+    subject_database = subject_database if subject_database is not None else StubSubjectDatabase()
+    checked_subject_collection = CheckedSubjectCollection(subject_database, subject_database.count_subjects())
     pipeline = create_query_pipeline(
-        settings, QuestionFeederHandler((message,)), CitedAnswerCollectorHandler(), query_strategies
+        settings,
+        QuestionFeederHandler((message,)),
+        CitedAnswerCollectorHandler(),
+        query_strategies,
+        checked_subject_collection,
     )
     return anyio.run(pipeline.run)
 
@@ -421,23 +584,39 @@ def test_create_query_pipeline_gives_a_manager_both_groups():
     assert {item.source for item in cited_answer.search_queries[0].candidates} == {item.source for item in ALL_CHUNKS}
 
 
-def test_create_query_pipeline_without_rewriting_makes_no_rewriting_call():
-    strategies = StubStrategies(rewriting_answer=("never",))
+def test_create_query_pipeline_without_rewriting_embeds_then_plans_the_original_question():
+    steps: list = []
+    strategies = StubStrategies(rewriting_answer=("never",), steps=steps)
     [cited_answer] = run_pipeline(
-        {"question": "How do promotions work?", "access_level": "employee"}, {}, strategies, StubChunkDatabase()
+        {"question": "How do promotions work?", "access_level": "employee"},
+        {},
+        strategies,
+        StubChunkDatabase(),
+        StubSubjectDatabase(steps=steps),
     )
     assert strategies.query_rewriting.requests == []
     assert cited_answer.rewriting is None
-    assert strategies.subject_planning.requests == ["How do promotions work?"]
+    assert steps == [("embed", "How do promotions work?"), ("search_subjects", (23.0, 0.0), 3)]
+    [retrieved] = cited_answer.search_queries
+    assert retrieved.search_query == PlannedSearchQuery(
+        "How do promotions work?", (FoundSubject("careers_titles_and_promotions", 0.47),), None
+    )
 
 
-def test_create_query_pipeline_with_rewriting_plans_embeds_and_retrieves_each_search_query():
-    strategies, database = StubStrategies(rewriting_answer=("promotion cycles", "QA levels")), StubChunkDatabase()
+def test_create_query_pipeline_with_rewriting_embeds_plans_and_retrieves_each_search_query():
+    steps: list = []
+    strategies = StubStrategies(rewriting_answer=("promotion cycles", "QA levels"), steps=steps)
+    database = StubChunkDatabase()
     request = {"question": "How do promotions work?", "access_level": "employee"}
-    [cited_answer] = run_pipeline(request, {"rewriting": True}, strategies, database)
-    assert strategies.subject_planning.requests == ["promotion cycles", "QA levels"]
-    assert strategies.query_embedding.texts == ["promotion cycles", "QA levels"]
-    assert len([entry for entry in database.log if entry != "open"]) == 2
+    [cited_answer] = run_pipeline(request, {"rewriting": True}, strategies, database, StubSubjectDatabase(steps=steps))
+    assert steps == [
+        ("embed", "promotion cycles"),
+        ("embed", "QA levels"),
+        ("search_subjects", (16.0, 0.0), 3),
+        ("search_subjects", (9.0, 0.0), 3),
+    ]
+    searches = [entry for entry in database.log if entry != "open"]
+    assert [entry[1].subjects for entry in searches] == [("careers_titles_and_promotions",)] * 2
     assert [item.search_query.text for item in cited_answer.search_queries] == ["promotion cycles", "QA levels"]
 
 
@@ -468,6 +647,8 @@ EXAMPLE_ANSWER = (
     "For QA, the move from O3 to O4 asks for ... [handbook/titles-for-QA.md]. For programmers, "
     "the next level asks for ... [handbook/titles-for-programmers.md]."
 )
+DEVICES = FoundSubject("devices_security_and_systems", 0.31)
+CAREERS = FoundSubject("careers_titles_and_promotions", 0.47)
 
 
 def ranked(*chunks: FoundChunk) -> tuple[FoundChunk, ...]:
@@ -492,7 +673,7 @@ def cited_answer(
     if search_queries is None:
         search_queries = (
             RetrievedSearchQuery(
-                search_query=PlannedSearchQuery("How do I get promoted?", ("devices_security_and_systems",), None),
+                search_query=PlannedSearchQuery("How do I get promoted?", (DEVICES,), None),
                 candidates=ranked(TITLES_QA, TITLES_PROGRAMMERS, TITLES_DESIGNERS),
                 subject_filter_retry=SubjectFilterRetry(("devices_security_and_systems",), 3),
             ),
@@ -504,6 +685,14 @@ def cited_answer(
         reranking=RerankingReport(candidate_count=candidate_count, kept=kept, repairs=reranking_repairs),
         answer=answer,
         citations=citations,
+    )
+
+
+def planned_only(*subjects: FoundSubject) -> RetrievedSearchQuery:
+    return RetrievedSearchQuery(
+        search_query=PlannedSearchQuery("How do I get promoted?", subjects, None),
+        candidates=ranked(TITLES_QA),
+        subject_filter_retry=None,
     )
 
 
@@ -527,7 +716,7 @@ def test_format_report_returns_the_report_of_the_design_example():
         "\n"
         "How it was found:\n"
         "  Search query 1: How do I get promoted?\n"
-        "    subjects:    devices_security_and_systems -> 0 candidates\n"
+        "    subjects:    devices_security_and_systems 0.31 -> 0 candidates\n"
         "                 searched again without the subject filter -> 3 candidates\n"
         "    candidates:  1 handbook/titles-for-QA.md,\n"
         "                 2 handbook/titles-for-programmers.md,\n"
@@ -555,20 +744,34 @@ def test_format_report_shows_the_period(updated, period):
     assert f"\nPeriod:        {period}\n" in format_report(cited_answer(updated=updated))
 
 
-def test_format_report_shows_the_planned_subjects_without_a_search_again():
-    search_query = RetrievedSearchQuery(
-        search_query=PlannedSearchQuery("How do I get promoted?", ("careers_titles_and_promotions",), None),
-        candidates=ranked(TITLES_QA),
-        subject_filter_retry=None,
-    )
-    report = format_report(cited_answer(search_queries=(search_query,)))
-    assert "    subjects:    careers_titles_and_promotions\n    candidates:  1 handbook/titles-for-QA.md (1)\n" in report
+def test_format_report_shows_the_planned_subject_with_its_similarity_as_requirement_6_4():
+    report = format_report(cited_answer(search_queries=(planned_only(CAREERS),)))
+    assert (
+        "  Search query 1: How do I get promoted?\n"
+        "    subjects:    careers_titles_and_promotions 0.47\n"
+        "    candidates:  1 handbook/titles-for-QA.md (1)\n"
+    ) in report
     assert "searched again" not in report
+
+
+def test_format_report_breaks_the_subjects_only_between_subjects():
+    subjects = (
+        CAREERS,
+        FoundSubject("performance_and_feedback", 0.45),
+        FoundSubject("managing_people", 0.44),
+    )
+    report = format_report(cited_answer(search_queries=(planned_only(*subjects),)))
+    assert (
+        "    subjects:    careers_titles_and_promotions 0.47,\n"
+        "                 performance_and_feedback 0.45, managing_people 0.44\n"
+        "    candidates:  "
+    ) in report
+    assert max(len(line) for line in report.splitlines()) <= 80
 
 
 def test_format_report_shows_why_a_search_query_has_no_subject_filter_and_no_candidate():
     search_query = RetrievedSearchQuery(
-        search_query=PlannedSearchQuery("What was the AWS bill?", (), "the planner picked no subject"),
+        search_query=PlannedSearchQuery("What was the AWS bill?", (), "the subject collection returned no subject"),
         candidates=(),
         subject_filter_retry=None,
     )
@@ -581,7 +784,7 @@ def test_format_report_shows_why_a_search_query_has_no_subject_filter_and_no_can
             citations=Citations((), ()),
         )
     )
-    assert "    subjects:    none (the planner picked no subject)\n    candidates:  none (0)\n" in report
+    assert "    subjects:    none (the subject collection returned no subject)\n    candidates:  none (0)\n" in report
     assert "  Reranker:      kept 0 of 0\n  Repairs:       none" in report
     assert "Answer:\n  The documents do not answer the question.\n" in report
     assert "Sources:\n  none\n  Unknown citations: none\n" in report
@@ -620,7 +823,7 @@ def test_format_report_lists_the_repairs_of_the_rewriting_then_of_the_reranking(
 def test_format_report_wraps_the_candidates_at_80_characters():
     many = ranked(*(replace(TITLES_QA, chunk_id=f"uuid-{number}") for number in range(10)))
     search_query = RetrievedSearchQuery(
-        search_query=PlannedSearchQuery("How do I get promoted?", ("careers_titles_and_promotions",), None),
+        search_query=PlannedSearchQuery("How do I get promoted?", (CAREERS,), None),
         candidates=many,
         subject_filter_retry=None,
     )

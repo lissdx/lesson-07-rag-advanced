@@ -15,12 +15,12 @@ from rag_advanced.query.query_pipeline.shared.query_request import (
     check_query_request,
     create_question_message,
 )
-from rag_advanced.settings import Access, load_settings
+from rag_advanced.settings import Access, apply_parameters, load_settings
 
 REPOSITORY_ROOT = Path(__file__).parents[4]
 ACCESS = Access(employee=("all",), manager=("all", "manager"))
 QUESTION = "How do promotions work?"
-RUN_PARAMETERS = "search, rewriting, rewriting_max_queries, planner_max_subjects, retrieve_n, top_k"
+RUN_PARAMETERS = "search, rewriting, rewriting_max_queries, planner_max_subjects, planner_sector, retrieve_n, top_k"
 
 
 def request(**fields) -> dict:
@@ -171,8 +171,17 @@ def test_create_question_message_returns_the_original_question_as_the_one_search
     assert metadata.run.parameters == settings.query.defaults
     assert metadata.run.models == (
         ("rewriting", settings.query.rewriting.model),
-        ("planning", settings.query.planning.model),
         ("embedding", settings.embedding.model),
+        ("planning", "vector: NovaOpsSubject, sector 0.04"),
         ("reranking", settings.query.reranking.model),
         ("answering", settings.query.answering.model),
     )
+
+
+def test_create_question_message_names_the_planner_by_the_sector_of_the_request():
+    settings = load_settings(REPOSITORY_ROOT)
+    query_request = check_query_request(request(parameters={"planner_sector": 0.06}), settings.access)
+    assert query_request.parameters == {"planner_sector": 0.06}
+    run_settings = apply_parameters(settings, "query", query_request.parameters)
+    models = dict(create_question_message(query_request, run_settings).metadata.run.models)
+    assert models["planning"] == "vector: NovaOpsSubject, sector 0.06"
