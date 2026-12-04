@@ -1,0 +1,30 @@
+{
+  "phase": "tasks",
+  "decisions": [
+    {
+      "id": "expected-sources",
+      "title": "Which files do NARROW_FINANCE_APPROVAL and NARROW_CORE_HOURS name as expected sources?",
+      "options": [
+        "A: every readable file that states every key fact, the README's rule: NARROW_FINANCE_APPROVAL fundamental-resources.md, boundaries.md, README.md and hiring.md of manager_playbook/; NARROW_CORE_HOURS our-rituals.md, how-we-work.md and getting-started.md of handbook/",
+        "B: the brief only: NARROW_FINANCE_APPROVAL fundamental-resources.md and boundaries.md; NARROW_CORE_HOURS our-rituals.md alone, as in the narrow file"
+      ],
+      "recommended": "A: every readable file that states every key fact, the README's rule: NARROW_FINANCE_APPROVAL fundamental-resources.md, boundaries.md, README.md and hiring.md of manager_playbook/; NARROW_CORE_HOURS our-rituals.md, how-we-work.md and getting-started.md of handbook/",
+      "answer": "A: every readable file that states every key fact, the README's rule: NARROW_FINANCE_APPROVAL fundamental-resources.md, boundaries.md, README.md and hiring.md of manager_playbook/; NARROW_CORE_HOURS our-rituals.md, how-we-work.md and getting-started.md of handbook/"
+    },
+    {
+      "id": "acceptance",
+      "title": "Which paid step does the acceptance run, on Yuri's word?",
+      "options": [
+        "A: one eval run (--runs 1) of the 41 questions on NovaOpsChunk into evals/experiments/results-healthy-index/, then a free comparison: the 30 old questions against the stage 8 run 2026-12-04T06-12-23Z.json, the 11 new ones listed with planned subjects, found files and scores; about USD 0.18 at the measured tokens, at most about USD 2.58 at the assumed ones",
+        "B: as A, but into evals/results/, where the run counts as the first of the three baseline runs of the stage 4 comparison plan",
+        "C: none: free checks only; the baseline of the comparison plan measures the new questions first"
+      ],
+      "recommended": "A: one eval run (--runs 1) of the 41 questions on NovaOpsChunk into evals/experiments/results-healthy-index/, then a free comparison: the 30 old questions against the stage 8 run 2026-12-04T06-12-23Z.json, the 11 new ones listed with planned subjects, found files and scores; about USD 0.18 at the measured tokens, at most about USD 2.58 at the assumed ones",
+      "answer": "A: one eval run (--runs 1) of the 41 questions on NovaOpsChunk into evals/experiments/results-healthy-index/, then a free comparison: the 30 old questions against the stage 8 run 2026-12-04T06-12-23Z.json, the 11 new ones listed with planned subjects, found files and scores; about USD 0.18 at the measured tokens, at most about USD 2.58 at the assumed ones"
+    }
+  ],
+  "blocking": "Yuri's review of tasks.md; the paid run of task 4.3 also waits for his word.",
+  "context": {
+    "template": "stage 8, .kiro/specs/stage-8-planning-of-docshomework_briefmd/design.md, and the test-set rules of stage 4, Requirement 2"
+  }
+}
