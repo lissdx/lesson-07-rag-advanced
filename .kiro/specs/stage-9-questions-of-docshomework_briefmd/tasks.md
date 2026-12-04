@@ -43,7 +43,7 @@ The build runs on `main` in this repository, without a worktree, as stages 1 to 
     - `grep -n 'eval_questions_topics.jsonl' docs/PROJECT_MAP.md` finds the row of `evals/experiments/`, and `git diff -- docs/PROJECT_MAP.md` changes that row alone. The agent does not touch `docs/HOMEWORK_BRIEF.md`, whose diff is Yuri's change of item 9 from before the build, nor `docs/ENGINEERING_CASE_STUDY.md`.
   - _Requirements: 4.1, 4.2, 4.3, 6.1, 6.2, 6.3_
 
-- [ ] 4. Accept the stage
+- [x] 4. Accept the stage
   - [x] 4.1 The steps without a model call.
     - Done by the agent on 2026-12-04: `uv run pytest` 677 passed, 32 deselected (677 and 32 in task 1); `uv run pytest -m weaviate` 23 passed, as in task 1; `git status --short -- data evals/experiments evals/results` printed nothing; the REST API counted 388 objects in `NovaOpsChunk` and 9 in `NovaOpsSubject`. Not checked: whether a `Test*` collection is left, because Yuri refused the call to the schema endpoint that would list the collections.
     - `uv run pytest` and `uv run pytest -m weaviate` pass, with the numbers of task 1; no `Test*` collection is left.
