@@ -302,6 +302,39 @@ This reverses the lab's order. The lab tags the whole document first, which need
 
 Their values here (0.04, 0.04 and 3) were tuned on the test set itself.
 
+## 9. Subjects per chunk, checked offline
+
+What we checked on 2026-12-04, after the stage 9 acceptance run.
+
+**Why.** The stage 9 run (`evals/experiments/results-healthy-index/2026-12-04T08-00-20Z.json`) lost `TOPIC_HOME_OFFICE` ("I work remotely. How much can I get for my home office setup?"). The planner kept `devices_security_and_systems` alone (0.24; the next subject, 0.18, lay outside Δ = 0.04). `handbook/benefits-and-perks.md` carries the subjects of the whole document, `time_off_and_leave`, `pay_and_benefits` and `company_culture_and_norms`, so the subject filter dropped it.
+
+**A chunk is not its document.** By its own vector, the chunk on the home office allowance is as near `devices_security_and_systems` as `pay_and_benefits` (0.39 each). The document's mean vector is led by its time off sections and never takes `devices_security_and_systems`. Documents hold paragraphs on topics apart from their own; with subjects per document the filter drops them, and only a wider search finds them.
+
+**Measure.** No LLM call: the 35 answerable questions, each embedded once; the chunk vectors and subjects of `NovaOpsChunk` (refilled on 2026-12-04); Δ = 0.04 on both sides; a sector is kept whole and filled up to its minimum. A chunk passes when it shares a subject with the question and is readable at its access level; a `single_fact` question passes when one expected file has a passing chunk, any other when all do. "Searched" is the mean share of the readable chunks that pass.
+
+| Subjects of a chunk | Per chunk | Planner minimum | Questions passing | Searched |
+| --- | --- | --- | --- | --- |
+| its document's (today) | 3.1 | 1 | 34 of 35 | 49% |
+| its document's | 3.1 | 2 | 34 of 35 | 61% |
+| its document's | 3.1 | 3 | 35 of 35 | 72% |
+| its document's and its own sector | 3.4 | 2 | 35 of 35 | 63% |
+| its own sector, at least 1 | 1.8 | 1 | 33 of 35 | 34% |
+| its own sector, at least 2 | 2.4 | 1 | 35 of 35 | 41% |
+| its own sector, at least 2 | 2.4 | 2 | 35 of 35 | 50% |
+| its own sector, at least 3 | 3.1 | 2 | 35 of 35 | 59% |
+| its own sector, 2 to 3 | 2.2 | 1 | 35 of 35 | 39% |
+| its own sector, 2 to 3 | 2.2 | 2 | 35 of 35 | 49% |
+| its own 3 nearest | 3.0 | 2 | 35 of 35 | 57% |
+
+- The chunk's own subjects pass every question and narrow the search more than any rule that keeps the document's subjects: 50% of the chunks against 63%.
+- With no margin on either side, two time off questions miss (`L6_HOLIDAY_PAYOUT`, `REWRITE_TIMEOFF_QUIT`); a minimum of 2 on either side holds them. With one subject per question the answer is found too, but the margin then rests on the chunk alone.
+- With the document's subjects, only a planner minimum of 3 saves `TOPIC_HOME_OFFICE`, and the filter then keeps 72% of the chunks.
+- A cap of 3 subjects per chunk narrows the search by one point only; a subject inside the sector is a close one, so the whole sector is kept.
+
+**Conclusion.** Subjects per chunk: the chunk's own sector, all of it, at least 2 subjects; at least 2 subjects per search query; about half of the chunks searched (50%). Both minimums are levers of `settings.toml`. The check measures the filter, not the answers, and Δ and the minimums were tuned on the same 35 questions; the eval measures the answers.
+
+Scripts: `evals/experiments/scripts/chunk_own_subjects.py`, `one_query_subjects.py`, `chunk_only_variants.py`.
+
 ## Conditions and limits
 
 - **Test set:** 30 questions (24 answerable, 6 to refuse); one question moves a recall by 3 to 4 points. The numbers show directions, not proof.
