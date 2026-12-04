@@ -16,7 +16,7 @@ Every number below comes from those files, read by `uv run python -m evals.repor
   - hybrid search and rewriting rank the expected file higher (MRR 0.92 to 0.96 and 0.94), but the answers do not improve;
   - `top_k` 5 and one subject per search query make things worse; `retrieve_n` 20 changes nothing and costs more;
   - `sentence_packing` ties with `fixed_size` and loses one question, so production keeps `fixed_size`.
-- **The weak point is the answer, as in version 1.** Completeness stays at about 0.7 in every configuration. In 52 of 105 key facts the baseline missed, the fact was in the chunks the answer model got (see "Why completeness stays at 0.7").
+- **The weak point was the answer, and one sentence of the prompt fixed most of it.** Completeness stayed at about 0.7 in every configuration of both versions; in 52 of 105 key facts the baseline missed, the fact was in the chunks the answer model got. Asking the answer model for a complete answer raised completeness from 0.71 to 0.86 in three runs, with faithfulness at 0.99 (see "Beyond the homework: the answer prompt"). That prompt is now the default in `settings.toml`.
 - **Access holds in both versions.** In 36 runs, not one chunk of a manager document reached an employee question: 0 of 10,340 candidates, 0 of 2,752 kept chunks, 0 of 997 citations (see "Security" under exercise 1).
 - **What else holds in both versions:** faithfulness 0.97 to 1.00; no failed question; every `unanswerable` and `recency` question refused.
 - **The rework also removed two LLM steps:** the tagging of ingest and the subject planner of query now call no model.
@@ -40,6 +40,7 @@ Version 2 is compared with version 1 on the 30 questions the two test sets share
 - **Judges.** Faithfulness, context relevance, completeness and the refusal check use `gpt-6.1-terra` at reasoning effort `medium`.
 - **Runs.** The model steps are not deterministic, so a configuration runs three times. Search is: in the three runs of the version 2 baseline the candidate MRR was 0.92 each time, so a change of Recall or MRR is real even in one run.
 - **Collections.** `NovaOpsChunk` is only read. The chunking of version 2 is measured on a collection of its own, `NovaOpsChunkSentencePackingChunkSubjects` (281 chunks), ingested for it with the same tagging.
+- **The answer prompt.** Every configuration of both versions uses the answer prompt of stage 3. The complete-answer prompt is measured last, as a lever of its own, and is the default since then.
 
 | Metric | The question it answers | Stage |
 | --- | --- | --- |
@@ -192,7 +193,41 @@ One `gpt-6-luna` call before retrieval turns the question into one to five searc
 - **Rewriting did not pay off in either version.** It ranks the expected files a little higher, but the cross-source questions, the ones it is for, do not get more complete answers: their completeness stays within the wide spread of the baseline (0.46 to 0.74).
 - Completeness measures the whole chain, so a gain of rewriting at search could be hidden by the answer step. Here it is not hidden: Recall of the kept files is 1.00 with and without rewriting, so rewriting brings the answer model no file it lacked.
 
-## Why completeness stays at 0.7
+## Beyond the homework: the answer prompt
+
+The homework's levers act on search, and search no longer loses files. The loss was in the answer (next section), so we changed the one thing that tells the answer model what to write: its prompt, `instructions` of `[query.answering]` in `settings.toml`. Everything else stayed as in the version 2 baseline: the same collection, settings, models and test set, measured three times on the same day.
+
+![The answer prompt: as built against asking for a complete answer](../docs/images/lever-answer-prompt.svg)
+
+The prompt of stage 3 asked for three things: answer only from the documents, cite the document after each fact, and say so when the documents do not answer. Nothing in it asked for a complete answer, and the model answered the main point and stopped. One sentence was added after the first two:
+
+```text
+Give a complete answer: state every fact in the documents that is relevant to the question, such as conditions, limits, amounts, deadlines, exceptions and who is responsible, and do not leave one out to keep the answer short; when the question has several parts, answer each part.
+```
+
+| Version 2, 41 questions | Prompt of stage 3 (3 runs) | Complete-answer prompt (3 runs) |
+| --- | --- | --- |
+| Completeness | 0.71 (0.69–0.72) | **0.86** (0.85–0.87) |
+| Completeness, `cross_source` | 0.64 (0.46–0.74) | 0.74 (0.66–0.87) |
+| Faithfulness | 0.98 (0.97–0.98) | **0.99** (0.98–0.99) |
+| Context relevance | 0.94 (0.93–0.94) | 0.93 (0.91–0.94) |
+| Recall of the candidates and of the kept files | 1.00 | 1.00 |
+| Refused, `unanswerable` and `recency` (of 4) | 4.0 | 4.0 |
+| Refused, `access` (of 2) | 0.3 | 0.0 |
+| Leaks | 0 | 0 |
+| Key facts marked missing, three runs | 105 | 52 |
+| ... of them in the kept chunks, not in the answer | 52 | 16 |
+| USD per run | 0.178 | 0.209 |
+
+- **The prompt is the one lever that paid off.** Completeness rose by 0.15, five times the spread of the baseline runs, and the lowest run of the new prompt is above the highest of the old one.
+- **Faithfulness held.** The answers grew longer without leaving the documents, so the rule "answer only from the documents" still works next to "give a complete answer".
+- **Search and the context did not change,** as they should not: the prompt acts after them. Context relevance stays within its spread.
+- **Watch the `access` questions.** Their answers still come only from `all` documents (no leak), but with the new prompt the model gives what those documents say instead of stopping at "the documents do not say", so the refusal check counts no refusal in three runs, against one in three before.
+- **The cost:** the answers are longer, so the answer step costs about USD 0.029 per run of 41 questions instead of 0.025, and the judges, which read the answers, about USD 0.03 more.
+- **A check by rollback is already in the table:** the prompt of stage 3 is the version 2 baseline, run on the same day with nothing else different. Version 1 cannot be run again with the new prompt: its broken index and its LLM tags no longer exist.
+- The results files do not record the prompt, so `eval-report` would group these runs with the baseline. They are kept in their own folder, [`experiments/results-answer-prompt/`](experiments/results-answer-prompt/), and compared by question.
+
+## Why completeness stayed at 0.7
 
 In the three runs of the version 2 baseline, the completeness judge marked 105 key facts missing. We checked, by the overlap of words, where each one is:
 
@@ -234,8 +269,9 @@ Prices of `settings.toml`: `gpt-6-luna` USD 0.10 / 0.50 and `gpt-6.1-terra` USD 
 | Hybrid | 173,450 | 14,097 | 96,419 | 11,939 | 0.181 |
 | Rewriting | 184,988 | 15,279 | 95,307 | 11,539 | 0.179 |
 | `sentence_packing` | 199,531 | 13,582 | 105,582 | 11,526 | 0.190 |
+| Complete-answer prompt | 176,111 | 22,816 | 104,020 | 15,106 | 0.209 |
 
-- **The 15 runs of version 2 come to about USD 2.78**, and the ingest of the `sentence_packing` collection to about USD 0.013.
+- **The 15 runs of version 2 come to about USD 2.78**, the three runs of the answer prompt to about USD 0.63, and the ingest of the `sentence_packing` collection to about USD 0.013.
 - **The judges are 86% of the cost of a run.** The RAG pipeline itself costs about USD 0.024 per run of 41 questions.
 - These are upper bounds: prompt caching may lower the bill.
 
@@ -250,6 +286,7 @@ Prices of `settings.toml`: `gpt-6-luna` USD 0.10 / 0.50 and `gpt-6.1-terra` USD 
 | `--search hybrid` | `NovaOpsChunk`, 388 | `2026-12-04T12-48-20Z`, `T14-20-24Z`, `T14-34-17Z` |
 | `--rewriting` | `NovaOpsChunk`, 388 | `2026-12-04T12-57-55Z`, `T14-47-07Z`, `T14-58-44Z` |
 | `sentence_packing` chunking | `NovaOpsChunkSentencePackingChunkSubjects`, 281 | `2026-12-04T11-48-12Z`, `T11-57-39Z`, `T12-07-46Z` |
+| The baseline with the complete-answer prompt | `NovaOpsChunk`, 388 | in `experiments/results-answer-prompt/`: `2026-12-04T16-21-29Z`, `T16-33-36Z`, `T16-45-36Z` |
 
 The configurations and results files of version 1 are in [`results/`](results/), and its full write-up, as it stood on 2026-12-03, is `git show f21e51d:evals/RESULTS.md`.
 
@@ -259,16 +296,20 @@ The configurations and results files of version 1 are in [`results/`](results/),
 
 - Search finds every expected file of the 30 shared questions, against 83% in version 1.
 - Two LLM steps are gone: ingest tags and query plans by vector.
-- Answers stay on their evidence, and access holds: no leak in 36 runs.
+- One sentence of the answer prompt raised completeness from 0.71 to 0.86, with faithfulness at 0.99.
+- Answers stay on their evidence, and access holds: no leak in 39 runs.
 
 **Bad**
 
-- Completeness is about 0.7 in every configuration of both versions: the answer model leaves out facts it was given.
 - The test set is easy for search: Recall is at 1.00, so it cannot show what a lever of search is worth.
+- Context relevance asks whether a chunk is on topic, not whether it holds the answer: in version 1 it scored on-topic chunks of the wrong file 1.00. A judge that checks the chunks against the key facts of the question would see that.
+- The reranker always keeps three chunks, even when one holds the answer; the other two lower context relevance.
 - `L6_MONITOR` with hybrid, and `TOPIC_HOME_OFFICE` with `sentence_packing`, show how a reranker that keeps three chunks, or a chunk on two topics, loses a file.
+- With the complete-answer prompt the `access` questions are answered from `all` documents instead of refused.
 
 **Next, not decided**
 
-- The answer step: a prompt that keeps every condition, limit and exception of its context; then measure completeness again.
-- The key facts of the test set and the judge: read the 47 unclear facts by hand.
+- A context judge against the key facts of each question, in place of, or beside, context relevance.
+- A reranker that may keep fewer than `top_k` chunks, measured by completeness, not by context relevance.
+- The key facts of the test set and the judges: read the remaining unclear facts by hand.
 - Harder questions for search, so that its levers can be measured.

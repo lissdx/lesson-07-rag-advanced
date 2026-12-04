@@ -1,74 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title>Baseline, version 1 against version 2, on the same 30 questions</title>
-  <rect width="760" height="380" fill="#ffffff"/>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Baseline: version 1 (2026-12-02) vs version 2 (2026-12-04)</title>
+  <rect width="760" height="420" fill="#ffffff"/>
   <text x="20" y="26" font-size="15" font-weight="600" fill="#1f2937">Baseline: version 1 (2026-12-02) vs version 2 (2026-12-04)</text>
-  <text x="20" y="44" font-size="12" fill="#6b7280">The same 30 questions (24 answerable); mean of three runs each</text>
-  <rect x="560" y="15" width="12" height="12" fill="#a3acb9"/>
-  <text x="578" y="26" font-size="12" fill="#1f2937">v1, first release</text>
-  <rect x="560" y="33" width="12" height="12" fill="#2563eb"/>
-  <text x="578" y="44" font-size="12" fill="#1f2937">v2, after the rework</text>
-
-  <g stroke="#e5e7eb" stroke-width="1">
-    <line x1="60" y1="60" x2="740" y2="60"/>
-    <line x1="60" y1="120" x2="740" y2="120"/>
-    <line x1="60" y1="180" x2="740" y2="180"/>
-    <line x1="60" y1="240" x2="740" y2="240"/>
-  </g>
-  <line x1="60" y1="300" x2="740" y2="300" stroke="#9ca3af" stroke-width="1"/>
-  <g font-size="11" fill="#6b7280" text-anchor="end">
-    <text x="52" y="64">1.00</text>
-    <text x="52" y="124">0.75</text>
-    <text x="52" y="184">0.50</text>
-    <text x="52" y="244">0.25</text>
-    <text x="52" y="304">0</text>
-  </g>
-
-  <!-- Recall, candidates: 0.83 / 1.00 -->
-  <rect x="77.7" y="100.8" width="36" height="199.2" fill="#a3acb9"/>
-  <rect x="119.7" y="60" width="36" height="240" fill="#2563eb"/>
-  <!-- MRR, candidates: 0.81 / 0.91 -->
-  <rect x="191" y="105.6" width="36" height="194.4" fill="#a3acb9"/>
-  <rect x="233" y="81.6" width="36" height="218.4" fill="#2563eb"/>
-  <!-- MRR, kept: 0.88 / 0.99 -->
-  <rect x="304.3" y="88.8" width="36" height="211.2" fill="#a3acb9"/>
-  <rect x="346.3" y="62.4" width="36" height="237.6" fill="#2563eb"/>
-  <!-- Context relevance: 0.96 / 0.94 -->
-  <rect x="417.7" y="69.6" width="36" height="230.4" fill="#a3acb9"/>
-  <rect x="459.7" y="74.4" width="36" height="225.6" fill="#2563eb"/>
-  <!-- Faithfulness: 0.98 / 0.98 -->
-  <rect x="531" y="64.8" width="36" height="235.2" fill="#a3acb9"/>
-  <rect x="573" y="64.8" width="36" height="235.2" fill="#2563eb"/>
-  <!-- Completeness: 0.67 / 0.69 -->
-  <rect x="644.3" y="139.2" width="36" height="160.8" fill="#a3acb9"/>
-  <rect x="686.3" y="134.4" width="36" height="165.6" fill="#2563eb"/>
-
-  <g font-size="11" text-anchor="middle" fill="#374151">
-    <text x="95.7" y="95">0.83</text>
-    <text x="137.7" y="54" font-weight="700" fill="#1d4ed8">1.00</text>
-    <text x="209" y="100">0.81</text>
-    <text x="251" y="76" font-weight="700" fill="#1d4ed8">0.91</text>
-    <text x="322.3" y="83">0.88</text>
-    <text x="364.3" y="56" font-weight="700" fill="#1d4ed8">0.99</text>
-    <text x="435.7" y="64">0.96</text>
-    <text x="477.7" y="69" fill="#1d4ed8">0.94</text>
-    <text x="549" y="59">0.98</text>
-    <text x="591" y="59" fill="#1d4ed8">0.98</text>
-    <text x="662.3" y="133">0.67</text>
-    <text x="704.3" y="128" fill="#1d4ed8">0.69</text>
-  </g>
-
-  <g font-size="12" text-anchor="middle" fill="#1f2937">
-    <text x="116.7" y="320">Recall</text>
-    <text x="116.7" y="335" fill="#6b7280" font-size="11">candidates</text>
-    <text x="230" y="320">MRR</text>
-    <text x="230" y="335" fill="#6b7280" font-size="11">candidates</text>
-    <text x="343.3" y="320">MRR</text>
-    <text x="343.3" y="335" fill="#6b7280" font-size="11">kept by reranker</text>
-    <text x="456.7" y="320">Context</text>
-    <text x="456.7" y="335" fill="#6b7280" font-size="11">relevance</text>
-    <text x="570" y="320">Faithfulness</text>
-    <text x="683.3" y="320">Completeness</text>
-  </g>
-  <text x="400" y="364" font-size="11" text-anchor="middle" fill="#6b7280">Search finds every expected file in v2; the answer scores stay within the spread of the runs.</text>
+  <text x="20" y="44" font-size="12" fill="#6b7280">The 30 questions both versions share (24 answerable); mean of three runs unless marked</text>
+  <rect x="20" y="54" width="12" height="12" fill="#a3acb9"/>
+  <text x="37" y="64" font-size="12" fill="#1f2937">v1, first release</text>
+  <rect x="170" y="54" width="12" height="12" fill="#2563eb"/>
+  <text x="186" y="64" font-size="12" fill="#1f2937">v2, after the rework</text>
+  <line x1="60" y1="273.5" x2="740" y2="273.5" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="277.5" font-size="11" fill="#6b7280" text-anchor="end">0.25</text>
+  <line x1="60" y1="217.0" x2="740" y2="217.0" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="221.0" font-size="11" fill="#6b7280" text-anchor="end">0.50</text>
+  <line x1="60" y1="160.5" x2="740" y2="160.5" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="164.5" font-size="11" fill="#6b7280" text-anchor="end">0.75</text>
+  <line x1="60" y1="104.0" x2="740" y2="104.0" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="108.0" font-size="11" fill="#6b7280" text-anchor="end">1.00</text>
+  <line x1="60" y1="330" x2="740" y2="330" stroke="#9ca3af" stroke-width="1"/>
+  <text x="52" y="334" font-size="11" fill="#6b7280" text-anchor="end">0</text>
+  <rect x="85.2" y="142.4" width="30" height="187.6" fill="#a3acb9"/>
+  <text x="100.2" y="138.4" font-size="10" text-anchor="middle" fill="#374151">0.83</text>
+  <rect x="118.2" y="104.0" width="30" height="226.0" fill="#2563eb"/>
+  <text x="133.2" y="100.0" font-size="10" text-anchor="middle" fill="#374151">1.00</text>
+  <text x="116.7" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Recall</text>
+  <text x="116.7" y="365" font-size="11" text-anchor="middle" fill="#6b7280">candidates</text>
+  <rect x="198.5" y="146.9" width="30" height="183.1" fill="#a3acb9"/>
+  <text x="213.5" y="142.9" font-size="10" text-anchor="middle" fill="#374151">0.81</text>
+  <rect x="231.5" y="124.3" width="30" height="205.7" fill="#2563eb"/>
+  <text x="246.5" y="120.3" font-size="10" text-anchor="middle" fill="#374151">0.91</text>
+  <text x="230.0" y="350" font-size="12" text-anchor="middle" fill="#1f2937">MRR</text>
+  <text x="230.0" y="365" font-size="11" text-anchor="middle" fill="#6b7280">candidates</text>
+  <rect x="311.8" y="131.1" width="30" height="198.9" fill="#a3acb9"/>
+  <text x="326.8" y="127.1" font-size="10" text-anchor="middle" fill="#374151">0.88</text>
+  <rect x="344.8" y="106.3" width="30" height="223.7" fill="#2563eb"/>
+  <text x="359.8" y="102.3" font-size="10" text-anchor="middle" fill="#374151">0.99</text>
+  <text x="343.3" y="350" font-size="12" text-anchor="middle" fill="#1f2937">MRR</text>
+  <text x="343.3" y="365" font-size="11" text-anchor="middle" fill="#6b7280">kept by reranker</text>
+  <rect x="425.2" y="113.0" width="30" height="217.0" fill="#a3acb9"/>
+  <text x="440.2" y="109.0" font-size="10" text-anchor="middle" fill="#374151">0.96</text>
+  <rect x="458.2" y="117.6" width="30" height="212.4" fill="#2563eb"/>
+  <text x="473.2" y="113.6" font-size="10" text-anchor="middle" fill="#374151">0.94</text>
+  <text x="456.7" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Context</text>
+  <text x="456.7" y="365" font-size="11" text-anchor="middle" fill="#6b7280">relevance</text>
+  <rect x="538.5" y="108.5" width="30" height="221.5" fill="#a3acb9"/>
+  <text x="553.5" y="104.5" font-size="10" text-anchor="middle" fill="#374151">0.98</text>
+  <rect x="571.5" y="108.5" width="30" height="221.5" fill="#2563eb"/>
+  <text x="586.5" y="104.5" font-size="10" text-anchor="middle" fill="#374151">0.98</text>
+  <text x="570.0" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Faithfulness</text>
+  <rect x="651.8" y="178.6" width="30" height="151.4" fill="#a3acb9"/>
+  <text x="666.8" y="174.6" font-size="10" text-anchor="middle" fill="#374151">0.67</text>
+  <rect x="684.8" y="174.1" width="30" height="155.9" fill="#2563eb"/>
+  <text x="699.8" y="170.1" font-size="10" text-anchor="middle" fill="#374151">0.69</text>
+  <text x="683.3" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Completeness</text>
+  <text x="380" y="398" font-size="12" text-anchor="middle" fill="#374151">Search finds every expected file in v2; the answer scores stay within the spread of the runs.</text>
 </svg>

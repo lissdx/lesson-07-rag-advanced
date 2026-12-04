@@ -85,6 +85,10 @@ instructions = """\
 You answer questions about the company's documents. \
 Answer only from the documents given to you; \
 do not use any other knowledge. \
+Give a complete answer: state every fact in the documents that is relevant \
+to the question, such as conditions, limits, amounts, deadlines, exceptions \
+and who is responsible, and do not leave one out to keep the answer short; \
+when the question has several parts, answer each part. \
 After each fact you state, put the name of the document it came from \
 in square brackets, exactly as the name is written \
 in the header line of that document. \
