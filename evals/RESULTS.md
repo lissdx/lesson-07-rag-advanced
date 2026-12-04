@@ -17,7 +17,8 @@ Every number below comes from those files, read by `uv run python -m evals.repor
   - `top_k` 5 and one subject per search query make things worse; `retrieve_n` 20 changes nothing and costs more;
   - `sentence_packing` ties with `fixed_size` and loses one question, so production keeps `fixed_size`.
 - **The weak point is the answer, as in version 1.** Completeness stays at about 0.7 in every configuration. In 52 of 105 key facts the baseline missed, the fact was in the chunks the answer model got (see "Why completeness stays at 0.7").
-- **What holds in both versions:** faithfulness 0.97 to 1.00; no leak in 36 runs; no failed question; every `unanswerable` and `recency` question refused.
+- **Access holds in both versions.** In 36 runs, not one chunk of a manager document reached an employee question: 0 of 10,340 candidates, 0 of 2,752 kept chunks, 0 of 997 citations (see "Security" under exercise 1).
+- **What else holds in both versions:** faithfulness 0.97 to 1.00; no failed question; every `unanswerable` and `recency` question refused.
 - **The rework also removed two LLM steps:** the tagging of ingest and the subject planner of query now call no model.
 
 ## The two versions
@@ -65,6 +66,41 @@ The homework asks for an access filter that fails closed, an LLM subject planner
 | Retrieve, rerank, answer | `retrieve_n` 10, listwise reranker keeps `top_k` 3, every claim cites its file | the same |
 
 The planner of version 2 replaces the LLM planner the homework asks for, because it measured better: Recall 1.00 against 0.94 on the same index, and no model call ([`EXPERIMENTS.md`](EXPERIMENTS.md), section 7). `uv run query` prints, for one question, the access level with the groups it may read, the planned subjects with their similarities, the candidates, the reranked top-k and the cited answer.
+
+### Security: manager-only text never reaches an employee
+
+![The access filter: what the search returned to each access level](../docs/images/security-access-filter.svg)
+
+The access filter is a filter on `audience` inside the Weaviate search, so it acts before ranking: an employee's search can only return chunks whose audience is `all`. Counted over every question of all 36 runs, from the chunks the results files record:
+
+| | Version 1, 21 runs | Version 2, 15 runs |
+| --- | --- | --- |
+| Employee questions | 525 | 465 |
+| Candidate chunks of employee questions from manager documents | **0** of 5,608 | **0** of 4,732 |
+| Kept chunks of employee questions from manager documents | **0** of 1,476 | **0** of 1,276 |
+| Citations of manager documents in employee answers | **0** of 517 | **0** of 480 |
+| Leaks recorded by the eval | **0** | **0** |
+| Manager questions: candidates from manager documents | 868 of 1,220 (71%) | 1,354 of 1,620 (84%) |
+
+The last row shows that the filter does not simply block `manager_playbook/`: a manager's search reaches it.
+
+**The same question at the two access levels** (version 2, run `2026-12-04T11-29-11Z`): "How should a manager prepare for a 1-1?"
+
+| | Employee (`L6_ONE21_PREP_EMPLOYEE`, must be refused) | Manager (`L6_ONE21_PREP_MANAGER`) |
+| --- | --- | --- |
+| Planned subjects | managing_people 0.54, performance_and_feedback 0.32 | the same |
+| Candidates | 10, every one from an `all` document | 10, every one from `manager_playbook/` |
+| Kept by the reranker | `handbook/our-rituals.md`, `handbook/making-a-career.md`, `handbook/our-rituals.md` | `manager_playbook/1-1s.md`, three chunks |
+| Answer | "The documents do not specify how a manager should prepare for a 1-1." Refused. | "Before the meeting, ask the report to add topics to the agenda, and bring relevant leadership context, feedback from recent work, and any priority changes. [manager_playbook/1-1s.md] ..." |
+
+**One question per access level, version 1 against version 2.** The acceptance of stage 3 (2026-12-01, version 1) ran these two; version 2 is the same pair from the run above.
+
+| | `L6_PROMO`, employee: "How do promotions work?" | `PROMO_REPORT_MANAGER`, manager: "How do I get one of my reports promoted?" |
+| --- | --- | --- |
+| Version 1 | every candidate and kept chunk under `handbook/`; `handbook/making-a-career.md` kept and cited | `manager_playbook/promotion.md` not among the candidates (issue #1), so not cited |
+| Version 2 | subjects careers_titles_and_promotions 0.43, company_culture_and_norms 0.25; 10 candidates, all `all`; `handbook/making-a-career.md` kept and cited: "NovaOps runs promotion cycles twice a year ..." | subjects careers_titles_and_promotions 0.26, performance_and_feedback 0.20; candidates from both audiences; `manager_playbook/promotion.md` kept three times and cited: "Start by making your report's readiness and path clear ..." |
+
+The two `access` questions of the test set are refused in some runs and answered in others ("Refusals and leaks" below), but always from `all` documents: what changes is whether the answer stops at "the documents do not say", never what it may read.
 
 ## Exercise 2: baseline and levers
 
