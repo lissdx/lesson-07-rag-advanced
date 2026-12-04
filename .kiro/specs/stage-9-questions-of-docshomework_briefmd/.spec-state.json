@@ -1,5 +1,5 @@
 {
-  "phase": "tasks",
+  "phase": "execution",
   "decisions": [
     {
       "id": "expected-sources",
@@ -23,7 +23,7 @@
       "answer": "A: one eval run (--runs 1) of the 41 questions on NovaOpsChunk into evals/experiments/results-healthy-index/, then a free comparison: the 30 old questions against the stage 8 run 2026-12-04T06-12-23Z.json, the 11 new ones listed with planned subjects, found files and scores; about USD 0.18 at the measured tokens, at most about USD 2.58 at the assumed ones"
     }
   ],
-  "blocking": "Yuri's review of tasks.md; the paid run of task 4.3 also waits for his word.",
+  "blocking": "Yuri's review of the build: all tasks are done; nothing is committed.",
   "context": {
     "template": "stage 8, .kiro/specs/stage-8-planning-of-docshomework_briefmd/design.md, and the test-set rules of stage 4, Requirement 2"
   }

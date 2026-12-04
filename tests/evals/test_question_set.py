@@ -46,10 +46,41 @@ def problems_of(tmp_path: Path, lines: list[object]) -> list[str]:
 
 def test_load_question_set_returns_the_real_test_set_with_its_checked_requests():
     checked = load_question_set(load_settings(REPOSITORY_ROOT), {"top_k": 5})
-    assert len(checked) == 30
+    assert len(checked) == 41
     ids = [eval_question.question_id for eval_question, _ in checked]
     assert ids[0] == "SEV_3YR"
-    assert ids[-3:] == ["RECENCY_SEV_2024", "RECENCY_SEV_FROM_2025", "RECENCY_PTO_1900"]
+    questions = {eval_question.question_id: eval_question for eval_question, _ in checked}
+    recency_ids = ["RECENCY_SEV_2024", "RECENCY_SEV_FROM_2025", "RECENCY_PTO_1900"]
+    assert [questions[question_id].line_number for question_id in recency_ids] == [28, 29, 30]
+    new_ids = [
+        "NARROW_COMPANY_UPDATE",
+        "NARROW_CORE_HOURS",
+        "NARROW_INCIDENT_FIRST_UPDATE",
+        "NARROW_RESPONSE_TIME",
+        "NARROW_FINANCE_APPROVAL",
+        "NARROW_SCORECARD",
+        "TOPIC_PREBOARDING_REVIEW",
+        "TOPIC_FIRST_30_DAYS",
+        "TOPIC_INTERVIEW_RUBRIC",
+        "TOPIC_HOME_OFFICE",
+        "TOPIC_SPOT_AWARD",
+    ]
+    assert ids[-11:] == new_ids
+    for question_id in new_ids:
+        assert questions[question_id].category == "single_fact"
+        assert questions[question_id].expect_refusal is False
+        assert questions[question_id].updated is None
+    assert questions["NARROW_CORE_HOURS"].expected_sources == (
+        "handbook/our-rituals.md",
+        "handbook/how-we-work.md",
+        "handbook/getting-started.md",
+    )
+    assert questions["NARROW_FINANCE_APPROVAL"].expected_sources == (
+        "manager_playbook/fundamental-resources.md",
+        "manager_playbook/boundaries.md",
+        "manager_playbook/README.md",
+        "manager_playbook/hiring.md",
+    )
     requests = {eval_question.question_id: query_request for eval_question, query_request in checked}
     assert requests["RECENCY_SEV_2024"].recency_range.date_from == date(2024, 1, 1)
     assert requests["RECENCY_SEV_2024"].recency_range.date_to == date(2024, 12, 31)
