@@ -150,7 +150,7 @@ def main() -> int:
                 print(f"{state.message}\n{hint}", file=sys.stderr)
                 return 1
             if chunk_database.count_chunks() == 0:
-                hint = empty_collection_hint(collection_name)
+                hint = empty_collection_hint(CollectionKind.CHUNKS, collection_name)
                 print(f"collection {collection_name} holds no chunk\n{hint}", file=sys.stderr)
                 return 1
             with OpenAIClient() as openai_client:

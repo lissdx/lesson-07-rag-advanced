@@ -17,6 +17,8 @@
 source = "data"                           # folder with the corpora (--source of ingest chunks)
 subjects_source = "data/subjects.json"    # the subject file (--source of ingest subjects)
 strategy = "fixed_size"                   # chunking strategy, a table below (--strategy)
+tagging_sector = 0.04                     # subjects within this similarity of the best one; 0 or more (--tagging-sector)
+tagging_min_subjects = 3                  # subjects of a document at least; 1 or more (--tagging-min-subjects)
 
 # The two strategies that tied in the Lesson 06 study, with the values it ran.
 # Keys and values follow Chonkie 1.7.0. The keys of the chosen strategy are
@@ -38,17 +40,6 @@ min_characters_per_sentence = 12   # shorter sentences are joined (--min-charact
 approximate = false                # approximate size counting (--approximate)
 delim = [". ", "! ", "? ", "\n"]   # sentence delimiters (--delim)
 include_delim = "prev"             # delimiter stays with the previous sentence (--include-delim)
-
-# The subject tagger: one call per document, which picks one to three names of [subjects].
-[ingest.tagging]
-model = "gpt-6-luna"         # USD 0.10 / 1M input, 0.50 / 1M output tokens (developers.openai.com, checked 2026-12-01)
-reasoning_effort = "xhigh"   # none, low, medium, high, xhigh or max; reasoning tokens are paid as output
-instructions = """\
-You tag a company document with the subjects it is about. \
-Pick one to three subjects from the list you are given: \
-the subjects under which a reader would look for this document. \
-Pick fewer when fewer fit. \
-Use only names from the list, each name once."""
 
 # --- Query -------------------------------------------------------------------
 # Defaults of the run parameters of a query; `parameters` of a request may set
@@ -179,9 +170,10 @@ manager = ["all", "manager"]
 [embedding]
 model = "text-embedding-3-large"   # USD 0.13 / 1M tokens, 3072 dimensions (developers.openai.com, checked 2026-12-01)
 
-# The subjects a document can be tagged with and a question can be planned
-# for: one list for the tagger and the planner. The lab's nine broad subjects
-# are the starting point.
+# The subjects the LLM planner of query picks from for a search query. Ingest
+# takes the subjects of a document from the subject collection instead, which
+# ingest subjects fills from data/subjects.json, with the same names. The
+# lab's nine broad subjects are the starting point.
 [subjects]
 names = [
     "pay_and_benefits",

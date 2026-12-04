@@ -171,6 +171,15 @@ class FoundChunk:
     subjects: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class FoundSubject:
+    """A subject as a search of the subject collection found it: its name and its cosine similarity to the vector
+    searched with."""
+
+    name: str
+    similarity: float  # 1 - the cosine distance Weaviate returns
+
+
 def compare_collection(
     collection_name: str, definition: CollectionDefinition, found: CollectionDefinition | None
 ) -> CollectionState:

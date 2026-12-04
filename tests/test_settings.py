@@ -32,7 +32,13 @@ def settings_data() -> dict:
     """Explicit, valid values for every key of settings.toml."""
     return {
         "ingest": {
-            "defaults": {"source": "data", "subjects_source": "data/subjects.json", "strategy": "fixed_size"},
+            "defaults": {
+                "source": "data",
+                "subjects_source": "data/subjects.json",
+                "strategy": "fixed_size",
+                "tagging_sector": 0.04,
+                "tagging_min_subjects": 3,
+            },
             "chunking": {
                 "fixed_size": {"tokenizer": "word", "chunk_size": 250, "chunk_overlap": 50},
                 "sentence_packing": {
@@ -45,11 +51,6 @@ def settings_data() -> dict:
                     "delim": [". ", "! ", "? ", "\n"],
                     "include_delim": "prev",
                 },
-            },
-            "tagging": {
-                "model": "gpt-6-luna",
-                "reasoning_effort": "xhigh",
-                "instructions": "Pick one to three subjects from the list you are given.",
             },
         },
         "query": {
@@ -330,14 +331,14 @@ def test_build_settings_refuses_planner_max_subjects(tmp_path, value):
 @pytest.mark.parametrize("value", ["none", "low", "medium", "high", "xhigh", "max"])
 def test_build_settings_accepts_reasoning_effort(tmp_path, value):
     data = settings_data()
-    data["ingest"]["tagging"]["reasoning_effort"] = value
-    assert build_settings(data, tmp_path).ingest.tagging.reasoning_effort == value
+    data["query"]["planning"]["reasoning_effort"] = value
+    assert build_settings(data, tmp_path).query.planning.reasoning_effort == value
 
 
 @pytest.mark.parametrize("value", ["minimal", "highest", ""])
 def test_build_settings_refuses_reasoning_effort(tmp_path, value):
     data = settings_data()
-    data["ingest"]["tagging"]["reasoning_effort"] = value
+    data["query"]["planning"]["reasoning_effort"] = value
     with pytest.raises(ValidationError, match="reasoning_effort"):
         build_settings(data, tmp_path)
 
@@ -443,3 +444,37 @@ def test_apply_parameters_returns_a_relative_subject_file_under_the_current_fold
     monkeypatch.chdir(tmp_path)
     applied = apply_parameters(settings, "ingest", {"subjects_source": "other.json"})
     assert applied.ingest.defaults.subjects_source == tmp_path / "other.json"
+
+
+def test_real_settings_file_has_the_tagging_levers():
+    settings = load_settings(Path(__file__).parent)
+    assert settings.ingest.defaults.tagging_sector == 0.04
+    assert settings.ingest.defaults.tagging_min_subjects == 3
+
+
+def test_apply_parameters_sets_the_tagging_sector_and_leaves_the_minimum(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "ingest", {"tagging_sector": 0.1})
+    assert applied.ingest.defaults.tagging_sector == 0.1
+    assert applied.ingest.defaults.tagging_min_subjects == 3
+
+
+def test_apply_parameters_sets_the_tagging_minimum_and_leaves_the_sector(tmp_path):
+    settings = build_settings(settings_data(), tmp_path)
+    applied = apply_parameters(settings, "ingest", {"tagging_min_subjects": 2})
+    assert applied.ingest.defaults.tagging_min_subjects == 2
+    assert applied.ingest.defaults.tagging_sector == 0.04
+
+
+@pytest.mark.parametrize("value", [0, 0.0, 0.5])
+def test_build_settings_accepts_a_tagging_sector_of_zero_or_more(tmp_path, value):
+    data = settings_data()
+    data["ingest"]["defaults"]["tagging_sector"] = value
+    assert build_settings(data, tmp_path).ingest.defaults.tagging_sector == value
+
+
+@pytest.mark.parametrize(("name", "value"), [("tagging_sector", -0.01), ("tagging_min_subjects", 0), ("tagging_min_subjects", 2.5)])
+def test_apply_parameters_refuses_a_tagging_lever_out_of_range(tmp_path, name, value):
+    settings = build_settings(settings_data(), tmp_path)
+    with pytest.raises(ValidationError, match=name):
+        apply_parameters(settings, "ingest", {name: value})

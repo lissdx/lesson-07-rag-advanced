@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Literal, Self, get_args, get_origin
 
 from dotenv import dotenv_values, load_dotenv
-from pydantic import BaseModel, ConfigDict, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, NonNegativeFloat, PositiveInt, model_validator
 
 SETTINGS_FILE = "settings.toml"
 ENV_FILE = ".env"
@@ -83,6 +83,8 @@ class IngestDefaults(Table):
     source: Path
     subjects_source: Path
     strategy: str
+    tagging_sector: NonNegativeFloat  # by hand: 0 or more
+    tagging_min_subjects: PositiveInt  # by hand: a count of 1 or more
 
 
 class IngestChunkingFixedSize(Table):
@@ -107,18 +109,11 @@ class IngestChunking(Table):
     sentence_packing: IngestChunkingSentencePacking
 
 
-class IngestTagging(Table):
-    model: str
-    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"]
-    instructions: str
-
-
 class Ingest(Component):
     option_groups = {"strategy": "chunking"}
 
     defaults: IngestDefaults
     chunking: IngestChunking
-    tagging: IngestTagging
 
 
 class QueryDefaults(Table):

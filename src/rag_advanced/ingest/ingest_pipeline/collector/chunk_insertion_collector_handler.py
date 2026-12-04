@@ -1,11 +1,11 @@
-"""ChunkReplacementCollectorHandler, which replaces all chunks of the collection with the chunks of the run."""
+"""ChunkInsertionCollectorHandler, which inserts the chunks of the run into the empty chunk collection."""
 
 from dataclasses import dataclass
 
 from yapypl import CollectorHandler
 
 from rag_advanced.db.chunk_database import ChunkDatabase
-from rag_advanced.db.collection_definition import ChunkRecord, CollectionKind
+from rag_advanced.db.collection_definition import ChunkRecord, CollectionKind, FoundSubject
 from rag_advanced.db.collection_hints import incomplete_collection_hint
 from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
 from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message import EmbeddedChunkMessage
@@ -13,10 +13,10 @@ from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message 
 
 @dataclass(frozen=True)
 class DocumentReport:
-    """What the run wrote for one document."""
+    """What the run wrote for one document: its metadata, its subjects with their similarities, its chunks."""
 
     metadata: DocumentMetadata
-    subjects: tuple[str, ...]
+    subjects: tuple[FoundSubject, ...]
     chunk_count: int
 
 
@@ -25,25 +25,25 @@ class IngestResult:
     """The result of a run: its documents in the order of their sources, and the chunks the collection holds."""
 
     documents: tuple[DocumentReport, ...]
-    chunk_count: int  # read back from the collection after the replacement
+    chunk_count: int  # read back from the collection after the insert
 
 
-class ChunkReplacementError(Exception):
-    """The replacement of the chunks failed or left another number of chunks than was written."""
+class ChunkInsertionError(Exception):
+    """The insert of the chunks failed or left another number of chunks than was inserted."""
 
 
-class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, IngestResult]):
-    """Keeps every chunk of the run and, once the input has ended, replaces the chunks of the collection with them.
+class ChunkInsertionCollectorHandler(CollectorHandler[EmbeddedChunkMessage, IngestResult]):
+    """Keeps every chunk of the run and, once the input has ended, inserts them into the empty collection.
 
-    yapypl calls `finish` only when every message has passed every step, never after a failure, so a run
-    that fails before the end leaves the collection as it was.
+    yapypl calls `finish` only when every message has passed every step, never after a failure, so a run that
+    fails before the end leaves the collection as it was, empty.
     """
 
     def __init__(self, chunk_database: ChunkDatabase, collection_name: str) -> None:
-        super().__init__(name="chunk-replacement", description="replaces the chunks of the collection with the run's")
+        super().__init__(name="chunk-insertion", description="inserts the chunks of the run into the empty collection")
         self._chunk_database = chunk_database
-        # The collection the database writes.
-        self._run_again = incomplete_collection_hint(CollectionKind.CHUNKS, collection_name)
+        # The collection the database writes; ingest only inserts, so a failed write needs the refill.
+        self._refill = incomplete_collection_hint(CollectionKind.CHUNKS, collection_name)
         self._records: list[ChunkRecord] = []
         self._documents: dict[str, DocumentReport] = {}  # by source, in the order the chunks came
 
@@ -57,7 +57,7 @@ class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, In
                 corpus=metadata.corpus,
                 audience=metadata.audience,
                 last_updated=metadata.last_updated,
-                subjects=chunk.subjects,
+                subjects=tuple(subject.name for subject in chunk.subjects),
                 vector=message.vector,
             )
         )
@@ -67,12 +67,12 @@ class ChunkReplacementCollectorHandler(CollectorHandler[EmbeddedChunkMessage, In
 
     def finish(self) -> IngestResult:
         try:
-            self._chunk_database.replace_chunks(self._records)
+            self._chunk_database.insert_chunks(self._records)
             stored_count = self._chunk_database.count_chunks()
         except Exception as error:
-            raise ChunkReplacementError(f"the chunks were not fully replaced: {error}. {self._run_again}") from error
+            raise ChunkInsertionError(f"the chunks were not fully inserted: {error}. {self._refill}") from error
         if stored_count != len(self._records):
-            raise ChunkReplacementError(
-                f"the collection holds {stored_count} chunks, but {len(self._records)} were written. {self._run_again}"
+            raise ChunkInsertionError(
+                f"the collection holds {stored_count} chunks, but {len(self._records)} were inserted. {self._refill}"
             )
         return IngestResult(documents=tuple(self._documents.values()), chunk_count=stored_count)

@@ -18,7 +18,13 @@ REPOSITORY_ROOT = Path(__file__).parents[4]
 
 def feeder_for(subject_file: Path) -> SubjectFileFeederHandler:
     return SubjectFileFeederHandler(
-        IngestDefaults(source=subject_file.parent, subjects_source=subject_file, strategy="fixed_size")
+        IngestDefaults(
+            source=subject_file.parent,
+            subjects_source=subject_file,
+            strategy="fixed_size",
+            tagging_sector=0.04,
+            tagging_min_subjects=3,
+        )
     )
 
 

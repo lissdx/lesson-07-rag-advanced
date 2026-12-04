@@ -2,7 +2,9 @@
 
 `SubjectDatabase` works on the run's subject collection, the one `subjects` of
 [weaviate.collections] names, through the one client that `WeaviateDatabase`
-opens. It inserts and counts subjects; it never deletes or replaces one, so
+opens. It inserts and counts subjects, with the insert and the count of
+`WeaviateDatabase`, and searches them by vector for the vector tagging of
+`ingest chunks` (stage 7 design D6); it never deletes or replaces one, so
 filling a collection again is `migrate subjects --recreate` first (stage 6
 design D1). Its operations take and return values of the project; no object of
 weaviate-client leaves the package `db/`.
@@ -12,10 +14,15 @@ from collections.abc import Sequence
 from dataclasses import fields
 
 from weaviate.classes.data import DataObject
-from weaviate.exceptions import WeaviateInsertManyAllFailedError
+from weaviate.classes.query import MetadataQuery
 from weaviate.util import generate_uuid5
 
-from rag_advanced.db.collection_definition import SUBJECT_COLLECTION_DEFINITION, CollectionKind, SubjectRecord
+from rag_advanced.db.collection_definition import (
+    SUBJECT_COLLECTION_DEFINITION,
+    CollectionKind,
+    FoundSubject,
+    SubjectRecord,
+)
 from rag_advanced.db.weaviate_database import WeaviateDatabase
 from rag_advanced.settings import Weaviate
 
@@ -48,23 +55,28 @@ class SubjectDatabase(WeaviateDatabase):
         """Insert `subjects` into the collection; raise SubjectsRefusedError when Weaviate refuses any."""
         if not subjects:
             return
-        client = self._opened_client()
-        with self._rest_errors():
-            collection = client.collections.use(self.collection_name)
-            try:
-                result = collection.data.insert_many([_data_object_of(subject) for subject in subjects])
-            except WeaviateInsertManyAllFailedError as error:
-                raise SubjectsRefusedError(len(subjects), len(subjects), error.message) from error
-            if result.errors:
-                first_error = result.errors[min(result.errors)]
-                raise SubjectsRefusedError(len(result.errors), len(subjects), first_error.message)
+        refusal = self._insert_objects([_data_object_of(subject) for subject in subjects])
+        if refusal is not None:
+            raise SubjectsRefusedError(refusal.refused_count, len(subjects), refusal.first_reason)
 
     def count_subjects(self) -> int:
         """Return the number of subjects the collection holds."""
+        return self._count_objects()
+
+    def search_by_vector(self, vector: Sequence[float], limit: int) -> list[FoundSubject]:
+        """Return up to `limit` subjects, the nearest to `vector` first, each with its cosine similarity to it."""
         client = self._opened_client()
-        with self._rest_errors():
+        with self._search_errors():
             collection = client.collections.use(self.collection_name)
-            return collection.aggregate.over_all(total_count=True).total_count or 0
+            result = collection.query.near_vector(
+                near_vector=list(vector),
+                target_vector=_VECTOR_NAME,
+                limit=limit,
+                return_properties=["name"],
+                return_metadata=MetadataQuery(distance=True),
+            )
+        # The definition's distance is cosine, so 1 - distance is the cosine similarity.
+        return [FoundSubject(item.properties["name"], 1.0 - item.metadata.distance) for item in result.objects]
 
 
 def _data_object_of(subject: SubjectRecord) -> DataObject:

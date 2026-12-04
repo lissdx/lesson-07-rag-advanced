@@ -13,16 +13,19 @@ import pytest
 
 import rag_advanced.ingest.main as ingest_main
 from rag_advanced.db.chunk_database import ChunksRefusedError
-from rag_advanced.db.collection_definition import Audience, CollectionKind, CollectionState, CollectionStateKind
+from rag_advanced.db.collection_definition import (
+    Audience,
+    CollectionKind,
+    CollectionState,
+    CollectionStateKind,
+    FoundSubject,
+)
 from rag_advanced.db.collection_hints import differing_collection_note, incomplete_collection_hint
 from rag_advanced.db.subject_database import SubjectsRefusedError
 from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.ingest.ingest_pipeline.collector.subject_insertion_collector_handler import SubjectIngestResult
 from rag_advanced.ingest.ingest_pipeline.processors.chunking.strategy.chunking_strategy import ChunkingStrategy
 from rag_advanced.ingest.ingest_pipeline.processors.embedding.strategy.embedding_strategy import EmbeddingStrategy
-from rag_advanced.ingest.ingest_pipeline.processors.tagging.strategy.subject_tagging_strategy import (
-    SubjectTaggingStrategy,
-)
 from rag_advanced.ingest.ingest_pipeline.shared.messages.subject_entry import SubjectEntry
 from rag_advanced.ingest.main import create_ingest_pipeline, create_subject_ingest_pipeline, format_subject_report, main
 from rag_advanced.settings import load_settings
@@ -36,15 +39,44 @@ MISSING = CollectionState(COLLECTION_NAME, CollectionStateKind.MISSING, ())
 MATCHING = CollectionState(COLLECTION_NAME, CollectionStateKind.MATCHING, ())
 DIFFERING = CollectionState(COLLECTION_NAME, CollectionStateKind.DIFFERING, ("property 'subjects' is missing",))
 
+SUBJECT_COLLECTION_NAME = "TestOtherSubject"
+PRODUCTION_SUBJECT_COLLECTION_NAME = "NovaOpsSubject"
+SUBJECT_MATCHING = CollectionState(SUBJECT_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
+SUBJECT_MISSING = CollectionState(SUBJECT_COLLECTION_NAME, CollectionStateKind.MISSING, ())
+SUBJECT_DIFFERING = CollectionState(
+    SUBJECT_COLLECTION_NAME,
+    CollectionStateKind.DIFFERING,
+    ("vector 'subject': index_type is 'hnsw', the definition has 'flat'",),
+)
+# The subject collection that ingest chunks reads: the one of settings.toml, which no parameter of it changes.
+TAGGING_SUBJECTS_MATCHING = CollectionState(PRODUCTION_SUBJECT_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
+# What the stub search of the subject collection answers for every document.
+FOUND_SUBJECTS = (
+    FoundSubject("careers_titles_and_promotions", 0.52),
+    FoundSubject("severance_and_termination", 0.47),
+    FoundSubject("managing_people", 0.44),
+    FoundSubject("pay_and_benefits", 0.30),
+)
+CHUNK_REFILL = (
+    'Run "uv run migrate chunks --recreate --weaviate-collection TestOtherChunk" first, '
+    'then "uv run ingest chunks --weaviate-collection TestOtherChunk".'
+)
+SUBJECT_REFILL = (
+    'The collection may be incomplete; run "uv run migrate subjects --recreate --weaviate-collection '
+    'TestOtherSubject" first, then "uv run ingest subjects --weaviate-collection TestOtherSubject".'
+)
+
 PROMOTION = "# Promotion\n\nPromotion cycles run twice per year.\n\nA promotion follows calibration.\n"
 SEVERANCE = "# Severance\n\nSeverance depends on tenure.\n"
 
 
 class StubChunkDatabase:
-    """Stands in for ChunkDatabase: returns the given state; records the operations in `log` and the chunks in `records`."""
+    """Stands in for ChunkDatabase: returns the given state and counts the chunks it holds before the run and those
+    inserted; records the operations in `log` and the chunks in `records`."""
 
-    def __init__(self, state: CollectionState = MATCHING) -> None:
+    def __init__(self, state: CollectionState = MATCHING, held_count: int = 0) -> None:
         self.state = state
+        self.held_count = held_count
         self.log: list[str] = []
         self.records: list = []
 
@@ -57,21 +89,29 @@ class StubChunkDatabase:
     def check_collection(self) -> CollectionState:
         return self.state
 
-    def replace_chunks(self, chunks) -> None:
-        self.log.append("replace_chunks")
-        self.records = list(chunks)
+    def insert_chunks(self, chunks) -> None:
+        self.log.append("insert_chunks")
+        self.records.extend(chunks)
 
     def count_chunks(self) -> int:
         self.log.append("count_chunks")
-        return len(self.records)
+        return self.held_count + len(self.records)
 
 
 class RefusingChunkDatabase(StubChunkDatabase):
-    """Refuses one chunk of every write."""
+    """Refuses one chunk of every insert."""
 
-    def replace_chunks(self, chunks) -> None:
-        self.log.append("replace_chunks")
+    def insert_chunks(self, chunks) -> None:
+        self.log.append("insert_chunks")
         raise ChunksRefusedError(1, len(chunks), "vector lengths differ")
+
+
+class MiscountingChunkDatabase(StubChunkDatabase):
+    """Counts one chunk fewer than were inserted."""
+
+    def count_chunks(self) -> int:
+        self.log.append("count_chunks")
+        return max(len(self.records) - 1, 0)
 
 
 class UnavailableChunkDatabase:
@@ -84,6 +124,58 @@ class UnavailableChunkDatabase:
         return None
 
 
+class StubSubjectDatabase:
+    """Stands in for SubjectDatabase: returns the given state and counts the subjects it holds before the run and
+    those inserted; answers every search with the given subjects. Records the operations in `log`, the subjects in
+    `records` and each search in `requests` as (vector, limit)."""
+
+    def __init__(
+        self,
+        state: CollectionState = SUBJECT_MATCHING,
+        held_count: int = 0,
+        found_subjects: tuple[FoundSubject, ...] = FOUND_SUBJECTS,
+    ) -> None:
+        self.state = state
+        self.held_count = held_count
+        self.found_subjects = found_subjects
+        self.log: list[str] = []
+        self.records: list = []
+        self.requests: list = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return None
+
+    def check_collection(self) -> CollectionState:
+        return self.state
+
+    def count_subjects(self) -> int:
+        self.log.append("count_subjects")
+        return self.held_count + len(self.records)
+
+    def insert_subjects(self, subjects) -> None:
+        self.log.append("insert_subjects")
+        self.records.extend(subjects)
+
+    def search_by_vector(self, vector, limit: int) -> list[FoundSubject]:
+        self.requests.append((tuple(vector), limit))
+        return list(self.found_subjects)
+
+
+def tagging_subject_database(**changes) -> StubSubjectDatabase:
+    """The subject collection of a chunk run: the production one, matching, holding the four subjects it finds."""
+    return StubSubjectDatabase(**{"state": TAGGING_SUBJECTS_MATCHING, "held_count": len(FOUND_SUBJECTS), **changes})
+
+
+class FailingSubjectSearchDatabase(StubSubjectDatabase):
+    """Fails every search."""
+
+    def search_by_vector(self, vector, limit: int) -> list[FoundSubject]:
+        raise RuntimeError("the search failed")
+
+
 class StubOpenAIClient:
     """Stands in for the OpenAI client; the stub strategies never use it."""
 
@@ -94,16 +186,6 @@ class StubOpenAIClient:
         return None
 
 
-class StubSubjectTaggingStrategy(SubjectTaggingStrategy):
-    def tag(self, document_text: str) -> tuple[str, ...]:
-        return ("careers_titles_and_promotions",) if "Promotion" in document_text else ("severance_and_termination",)
-
-
-class FailingSubjectTaggingStrategy(SubjectTaggingStrategy):
-    def tag(self, document_text: str) -> tuple[str, ...]:
-        raise openai.OpenAIError("the model is not available")
-
-
 class StubChunkingStrategy(ChunkingStrategy):
     """Cuts a text at its blank lines."""
 
@@ -111,9 +193,21 @@ class StubChunkingStrategy(ChunkingStrategy):
         return document_text.split("\n\n")
 
 
+class EmptyChunkingStrategy(ChunkingStrategy):
+    """Gives no chunk for any text."""
+
+    def chunk(self, document_text: str) -> list[str]:
+        return []
+
+
 class StubEmbeddingStrategy(EmbeddingStrategy):
     def embed(self, text: str) -> tuple[float, ...]:
         return (float(len(text)), 1.0)
+
+
+class FailingEmbeddingStrategy(EmbeddingStrategy):
+    def embed(self, text: str) -> tuple[float, ...]:
+        raise openai.OpenAIError("the model is not available")
 
 
 class StubTerminalInput(io.StringIO):
@@ -144,33 +238,43 @@ def write_document(project_folder: Path, corpus: str, file_name: str, audience: 
 
 
 class StubbedRun:
-    """Replaces ChunkDatabase, the OpenAI client and the three factories of ingest/main.py; records what they get."""
+    """Replaces ChunkDatabase, SubjectDatabase, the OpenAI client and the two factories of ingest/main.py; records
+    what they get."""
 
-    def __init__(self, monkeypatch, database, subject_tagging_strategy: SubjectTaggingStrategy) -> None:
+    def __init__(
+        self,
+        monkeypatch,
+        database,
+        subject_database: StubSubjectDatabase | None = None,
+        embedding_strategy: EmbeddingStrategy | None = None,
+        chunking_strategy: ChunkingStrategy | None = None,
+    ) -> None:
         self.database = database
+        self.subject_database = subject_database or tagging_subject_database()
         self.chunking_settings: list = []
         self.collection_names: list[str] = []
+        self.subject_collection_names: list[str] = []
+        self._chunking_strategy = chunking_strategy or StubChunkingStrategy()
+        strategy = embedding_strategy or StubEmbeddingStrategy()
         monkeypatch.setattr(ingest_main, "ChunkDatabase", self._open_database)
+        monkeypatch.setattr(ingest_main, "SubjectDatabase", self._open_subject_database)
         monkeypatch.setattr(ingest_main, "OpenAIClient", StubOpenAIClient)
-        monkeypatch.setattr(
-            ingest_main,
-            "SubjectTaggingStrategyFactory",
-            SimpleNamespace(create=lambda settings, openai_client: subject_tagging_strategy),
-        )
         monkeypatch.setattr(ingest_main, "ChunkingStrategyFactory", SimpleNamespace(create=self._create_chunking_strategy))
         monkeypatch.setattr(
-            ingest_main,
-            "EmbeddingStrategyFactory",
-            SimpleNamespace(create=lambda settings, openai_client: StubEmbeddingStrategy()),
+            ingest_main, "EmbeddingStrategyFactory", SimpleNamespace(create=lambda settings, openai_client: strategy)
         )
 
     def _open_database(self, weaviate_settings):
         self.collection_names.append(weaviate_settings.collections.chunks)
         return self.database
 
+    def _open_subject_database(self, weaviate_settings):
+        self.subject_collection_names.append(weaviate_settings.collections.subjects)
+        return self.subject_database
+
     def _create_chunking_strategy(self, settings) -> ChunkingStrategy:
         self.chunking_settings.append(settings.ingest.chunking.fixed_size)
-        return StubChunkingStrategy()
+        return self._chunking_strategy
 
 
 def run_main(monkeypatch, *arguments: str) -> int:
@@ -183,14 +287,15 @@ def run_main_with_arguments(monkeypatch, *arguments: str) -> int:
     return main()
 
 
-def test_create_ingest_pipeline_run_passes_every_chunk_to_the_chunk_database(project):
+def test_create_ingest_pipeline_run_inserts_every_chunk_with_its_document_subjects_and_counts(project):
     database = StubChunkDatabase()
+    subject_database = tagging_subject_database()
     settings = load_settings(project)
     pipeline = create_ingest_pipeline(
-        settings, database, StubSubjectTaggingStrategy(), StubChunkingStrategy(), StubEmbeddingStrategy()
+        settings, database, subject_database, 4, StubChunkingStrategy(), StubEmbeddingStrategy()
     )
     result = anyio.run(pipeline.run)
-    assert database.log == ["replace_chunks", "count_chunks"]
+    assert database.log == ["insert_chunks", "count_chunks"]
     assert [(record.source, record.text) for record in database.records] == [
         ("handbook/severance.md", "# Severance"),
         ("handbook/severance.md", "Severance depends on tenure.\n"),
@@ -200,50 +305,81 @@ def test_create_ingest_pipeline_run_passes_every_chunk_to_the_chunk_database(pro
     ]
     promotion_record = database.records[2]
     assert promotion_record.audience is Audience.MANAGER
-    assert promotion_record.subjects == ("careers_titles_and_promotions",)
+    assert promotion_record.subjects == ("careers_titles_and_promotions", "severance_and_termination", "managing_people")
     assert promotion_record.vector == (float(len("# Promotion")), 1.0)
+    assert [limit for _, limit in subject_database.requests] == [4, 4]
     assert [(report.metadata.source, report.chunk_count) for report in result.documents] == [
         ("handbook/severance.md", 2),
         ("manager_playbook/promotion.md", 3),
     ]
+    assert result.documents[0].subjects == FOUND_SUBJECTS[:3]
     assert result.chunk_count == 5
 
 
 def test_main_prints_the_parameters_and_the_report(project, monkeypatch, capsys):
-    StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
     assert run_main(monkeypatch) == 0
     output = capsys.readouterr()
-    lines = output.out.splitlines()
-    assert lines[:4] == [
+    assert output.out.splitlines() == [
         f"source     {load_settings(project).ingest.defaults.source}",
         "strategy   fixed_size: tokenizer='word', chunk_size=250, chunk_overlap=50",
         "embedding  text-embedding-3-large",
-        "tagging    gpt-6-luna, reasoning_effort='xhigh'",
+        "tagging    by vector from NovaOpsSubject: tagging_sector=0.04, tagging_min_subjects=3",
+        "handbook/severance.md          all      2024-08-05  careers_titles_and_promotions 0.52, "
+        "severance_and_termination 0.47, managing_people 0.44  2 chunks",
+        "manager_playbook/promotion.md  manager  2024-08-05  careers_titles_and_promotions 0.52, "
+        "severance_and_termination 0.47, managing_people 0.44  3 chunks",
+        "wrote 5 chunks of 2 documents to TestOtherChunk",
     ]
-    assert lines[4].split() == ["handbook/severance.md", "all", "2024-08-05", "severance_and_termination", "2", "chunks"]
-    assert lines[5].split() == [
-        "manager_playbook/promotion.md", "manager", "2024-08-05", "careers_titles_and_promotions", "3", "chunks"
-    ]
-    assert lines[6] == "wrote 5 chunks of 2 documents to TestOtherChunk"
-    assert len(lines) == 7
     assert output.err == ""
     assert SECRET_VALUE not in output.out
+    assert run.database.log == ["count_chunks", "insert_chunks", "count_chunks"]
+    assert run.subject_database.log == ["count_subjects"]
+
+
+def test_main_passes_the_given_levers_to_the_vector_tagging(project, monkeypatch, capsys):
+    StubbedRun(monkeypatch, StubChunkDatabase())
+    assert run_main(monkeypatch, "--tagging-sector", "0.06", "--tagging-min-subjects", "1") == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[3] == "tagging    by vector from NovaOpsSubject: tagging_sector=0.06, tagging_min_subjects=1"
+    # 0.52 - 0.06 = 0.46 keeps two subjects; the defaults keep the three best.
+    assert lines[4].endswith("careers_titles_and_promotions 0.52, severance_and_termination 0.47  2 chunks")
 
 
 def test_main_passes_a_given_chunk_size_to_the_chunking_strategy(project, monkeypatch):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
     assert run_main(monkeypatch, "--chunk-size", "100") == 0
     assert [settings.chunk_size for settings in run.chunking_settings] == [100]
 
 
 def test_main_refuses_a_key_of_the_strategy_not_chosen(project, monkeypatch, capsys):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
     assert run_main(monkeypatch, "--strategy", "fixed_size", "--min-sentences-per-chunk", "2") == 1
     error = capsys.readouterr().err
     assert error.startswith("settings: ")
     assert "min_sentences_per_chunk" in error
     assert "Extra inputs are not permitted" in error
     assert run.database.log == []
+
+
+def test_main_refuses_a_tagging_minimum_out_of_range_in_the_settings(project, monkeypatch, capsys):
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
+    assert run_main(monkeypatch, "--tagging-min-subjects", "0") == 1
+    error = capsys.readouterr().err
+    assert error.startswith("settings: ")
+    assert "tagging_min_subjects" in error
+    assert run.collection_names == []
+
+
+def test_main_refuses_a_tagging_minimum_that_is_not_a_whole_number_on_the_command_line(project, monkeypatch, capsys):
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
+    with pytest.raises(SystemExit) as caught:
+        run_main(monkeypatch, "--tagging-min-subjects", "2.5")
+    assert caught.value.code == 2
+    error = capsys.readouterr().err
+    assert "--tagging-min-subjects" in error
+    assert "settings:" not in error
+    assert run.collection_names == []
 
 
 def test_main_fails_without_a_settings_file(tmp_path, monkeypatch, capsys):
@@ -253,7 +389,7 @@ def test_main_fails_without_a_settings_file(tmp_path, monkeypatch, capsys):
 
 
 def test_main_fails_without_the_secret_and_shows_only_its_name(project, monkeypatch, capsys):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
     monkeypatch.delenv(SECRET_NAME)
     assert run_main(monkeypatch) == 1
     error = capsys.readouterr().err
@@ -264,17 +400,18 @@ def test_main_fails_without_the_secret_and_shows_only_its_name(project, monkeypa
 
 
 def test_main_fails_on_a_missing_collection_before_any_model_call(project, monkeypatch, capsys):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(MISSING), FailingSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase(MISSING), embedding_strategy=FailingEmbeddingStrategy())
     assert run_main(monkeypatch) == 1
     assert capsys.readouterr().err == (
         f"{MISSING.message}\nRun: uv run migrate chunks --weaviate-collection TestOtherChunk\n"
     )
     assert run.database.log == []
+    assert run.subject_database.log == []
     assert run.chunking_settings == []
 
 
 def test_main_fails_on_a_differing_collection_before_any_model_call(project, monkeypatch, capsys):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(DIFFERING), FailingSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase(DIFFERING), embedding_strategy=FailingEmbeddingStrategy())
     assert run_main(monkeypatch) == 1
     assert capsys.readouterr().err == (
         f"{DIFFERING.message}\n{differing_collection_note(CollectionKind.CHUNKS, COLLECTION_NAME)}\n"
@@ -282,10 +419,75 @@ def test_main_fails_on_a_differing_collection_before_any_model_call(project, mon
     assert run.database.log == []
 
 
-def test_main_passes_the_given_collection_to_chunk_database(project, monkeypatch):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+def test_main_refuses_a_collection_that_already_holds_chunks_before_any_model_call(project, monkeypatch, capsys):
+    run = StubbedRun(monkeypatch, StubChunkDatabase(held_count=388), embedding_strategy=FailingEmbeddingStrategy())
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == (
+        "collection TestOtherChunk already holds 388 chunks; ingest chunks fills only an empty collection\n"
+        f"{CHUNK_REFILL}\n"
+    )
+    assert run.database.log == ["count_chunks"]
+    assert run.subject_database.log == []
+    assert run.chunking_settings == []
+
+
+def test_main_fails_on_a_missing_subject_collection_before_any_model_call(project, monkeypatch, capsys):
+    missing = CollectionState(PRODUCTION_SUBJECT_COLLECTION_NAME, CollectionStateKind.MISSING, ())
+    run = StubbedRun(
+        monkeypatch,
+        StubChunkDatabase(),
+        tagging_subject_database(state=missing),
+        embedding_strategy=FailingEmbeddingStrategy(),
+    )
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == f"{missing.message}\nRun: uv run migrate subjects\n"
+    assert run.database.log == ["count_chunks"]
+    assert run.subject_database.log == []
+    assert run.chunking_settings == []
+
+
+def test_main_fails_on_a_differing_subject_collection_before_any_model_call(project, monkeypatch, capsys):
+    differing = CollectionState(
+        PRODUCTION_SUBJECT_COLLECTION_NAME, CollectionStateKind.DIFFERING, ("vector 'subject' is missing",)
+    )
+    run = StubbedRun(
+        monkeypatch,
+        StubChunkDatabase(),
+        tagging_subject_database(state=differing),
+        embedding_strategy=FailingEmbeddingStrategy(),
+    )
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == (
+        f"{differing.message}\n{differing_collection_note(CollectionKind.SUBJECTS, PRODUCTION_SUBJECT_COLLECTION_NAME)}\n"
+    )
+    assert run.subject_database.log == []
+
+
+def test_main_fails_on_an_empty_subject_collection_before_any_model_call(project, monkeypatch, capsys):
+    run = StubbedRun(
+        monkeypatch,
+        StubChunkDatabase(),
+        tagging_subject_database(held_count=0),
+        embedding_strategy=FailingEmbeddingStrategy(),
+    )
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == (
+        "subject collection NovaOpsSubject holds no subjects; ingest chunks takes the subjects of each document "
+        "from it\nRun: uv run ingest subjects --weaviate-collection NovaOpsSubject\n"
+    )
+    assert run.database.log == ["count_chunks"]
+    assert run.subject_database.log == ["count_subjects"]
+    assert run.subject_database.requests == []
+    assert run.chunking_settings == []
+
+
+def test_main_passes_the_given_collection_to_chunk_database_and_reads_the_subject_collection_of_the_settings(
+    project, monkeypatch
+):
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
     assert run_main(monkeypatch) == 0
     assert run.collection_names == [COLLECTION_NAME]
+    assert run.subject_collection_names == [PRODUCTION_SUBJECT_COLLECTION_NAME]
 
 
 def test_main_refuses_to_run_without_a_collection_before_the_settings_are_read(tmp_path, monkeypatch, capsys):
@@ -298,17 +500,17 @@ def test_main_refuses_to_run_without_a_collection_before_the_settings_are_read(t
 
 def test_main_fills_the_production_collection_after_yes(project, monkeypatch, capsys):
     production_state = CollectionState(PRODUCTION_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
-    run = StubbedRun(monkeypatch, StubChunkDatabase(production_state), StubSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase(production_state))
     monkeypatch.setattr(sys, "stdin", StubTerminalInput("yes\n"))
     assert run_main_with_arguments(monkeypatch, "chunks", "--weaviate-collection", PRODUCTION_COLLECTION_NAME) == 0
     assert run.collection_names == [PRODUCTION_COLLECTION_NAME]
-    assert run.database.log == ["replace_chunks", "count_chunks"]
+    assert run.database.log == ["count_chunks", "insert_chunks", "count_chunks"]
     assert "This is the production collection NovaOpsChunk. Are you sure? (yes/no)" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("stdin", [StubTerminalInput("no\n"), StubTerminalInput(""), io.StringIO("yes\n")])
 def test_main_changes_nothing_in_the_production_collection_without_yes(project, monkeypatch, capsys, stdin):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), FailingSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase(), embedding_strategy=FailingEmbeddingStrategy())
     monkeypatch.delenv(SECRET_NAME)  # the question comes before the secrets
     monkeypatch.setattr(sys, "stdin", stdin)
     assert run_main_with_arguments(monkeypatch, "chunks", "--weaviate-collection", PRODUCTION_COLLECTION_NAME) == 1
@@ -318,7 +520,7 @@ def test_main_changes_nothing_in_the_production_collection_without_yes(project, 
 
 
 def test_main_fails_when_weaviate_does_not_answer(project, monkeypatch, capsys):
-    StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    StubbedRun(monkeypatch, StubChunkDatabase())
     monkeypatch.setattr(ingest_main, "ChunkDatabase", lambda weaviate_settings: UnavailableChunkDatabase())
     assert run_main(monkeypatch) == 1
     error = capsys.readouterr().err
@@ -326,31 +528,58 @@ def test_main_fails_when_weaviate_does_not_answer(project, monkeypatch, capsys):
     assert "Run: make weaviate-up" in error
 
 
-def test_main_leaves_the_collection_unchanged_when_the_tagging_fails(project, monkeypatch, capsys):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), FailingSubjectTaggingStrategy())
+def test_main_leaves_the_collection_unchanged_when_the_embedding_fails(project, monkeypatch, capsys):
+    run = StubbedRun(monkeypatch, StubChunkDatabase(), embedding_strategy=FailingEmbeddingStrategy())
     assert run_main(monkeypatch) == 1
     assert capsys.readouterr().err == "OpenAI: the model is not available\nThe collection was not changed.\n"
-    assert run.database.log == []
+    assert run.database.log == ["count_chunks"]
+
+
+def test_main_leaves_the_collection_unchanged_when_the_subject_search_fails(project, monkeypatch, capsys):
+    run = StubbedRun(
+        monkeypatch, StubChunkDatabase(), FailingSubjectSearchDatabase(TAGGING_SUBJECTS_MATCHING, held_count=4)
+    )
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == "ingest: the search failed\nThe collection was not changed.\n"
+    assert run.database.log == ["count_chunks"]
+
+
+def test_main_leaves_the_collection_unchanged_for_a_document_without_a_chunk(project, monkeypatch, capsys):
+    run = StubbedRun(monkeypatch, StubChunkDatabase(), chunking_strategy=EmptyChunkingStrategy())
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == (
+        "ingest: handbook/severance.md: no chunk to tag\nThe collection was not changed.\n"
+    )
+    assert run.database.log == ["count_chunks"]
 
 
 def test_main_leaves_the_collection_unchanged_for_a_broken_document(project, monkeypatch, capsys):
-    run = StubbedRun(monkeypatch, StubChunkDatabase(), StubSubjectTaggingStrategy())
+    run = StubbedRun(monkeypatch, StubChunkDatabase())
     write_document(project, "handbook", "broken.md", "everyone", SEVERANCE)
     assert run_main(monkeypatch) == 1
     assert capsys.readouterr().err == (
         "ingest: handbook/broken.md: audience 'everyone' is not one of all, manager\n"
         "The collection was not changed.\n"
     )
-    assert run.database.log == []
+    assert run.database.log == ["count_chunks"]
 
 
-def test_main_reports_an_incomplete_collection_when_the_write_is_refused(project, monkeypatch, capsys):
-    StubbedRun(monkeypatch, RefusingChunkDatabase(), StubSubjectTaggingStrategy())
+def test_main_reports_the_refill_when_the_insert_is_refused(project, monkeypatch, capsys):
+    StubbedRun(monkeypatch, RefusingChunkDatabase())
     assert run_main(monkeypatch) == 1
     error = capsys.readouterr().err
-    assert error.startswith("ingest: the chunks were not fully replaced: Weaviate refused 1 of 5 chunks")
+    assert error.startswith("ingest: the chunks were not fully inserted: Weaviate refused 1 of 5 chunks")
     assert error.endswith(f"{incomplete_collection_hint(CollectionKind.CHUNKS, COLLECTION_NAME)}\n")
     assert "was not changed" not in error
+
+
+def test_main_reports_the_refill_when_the_count_differs(project, monkeypatch, capsys):
+    StubbedRun(monkeypatch, MiscountingChunkDatabase())
+    assert run_main(monkeypatch) == 1
+    assert capsys.readouterr().err == (
+        "ingest: the collection holds 4 chunks, but 5 were inserted. "
+        f"{incomplete_collection_hint(CollectionKind.CHUNKS, COLLECTION_NAME)}\n"
+    )
 
 
 # --- The subcommand ---------------------------------------------------------------------------------------------
@@ -367,6 +596,7 @@ def fail_when_called(*arguments, **keywords):
         ("other", "--weaviate-collection", COLLECTION_NAME),
         ("--weaviate-collection", COLLECTION_NAME),
         ("subjects", "--weaviate-collection", COLLECTION_NAME, "--strategy", "fixed_size"),
+        ("subjects", "--weaviate-collection", COLLECTION_NAME, "--tagging-sector", "0.1"),
     ],
 )
 def test_main_refuses_a_missing_or_unknown_subcommand_or_an_option_of_the_other_kind(
@@ -386,8 +616,24 @@ def test_main_refuses_a_missing_or_unknown_subcommand_or_an_option_of_the_other_
 @pytest.mark.parametrize(
     ("kind", "listed", "not_listed"),
     [
-        ("chunks", ["--weaviate-collection", "--source", "--strategy", "--chunk-size", "--include-delim"], []),
-        ("subjects", ["--weaviate-collection", "--source"], ["--strategy", "--chunk-size", "--tokenizer"]),
+        (
+            "chunks",
+            [
+                "--weaviate-collection",
+                "--source",
+                "--strategy",
+                "--chunk-size",
+                "--include-delim",
+                "--tagging-sector",
+                "--tagging-min-subjects",
+            ],
+            [],
+        ),
+        (
+            "subjects",
+            ["--weaviate-collection", "--source"],
+            ["--strategy", "--chunk-size", "--tokenizer", "--tagging-sector", "--tagging-min-subjects"],
+        ),
     ],
 )
 def test_main_help_of_a_subcommand_lists_its_own_options(tmp_path, monkeypatch, capsys, kind, listed, not_listed):
@@ -401,48 +647,6 @@ def test_main_help_of_a_subcommand_lists_its_own_options(tmp_path, monkeypatch, 
 
 
 # --- ingest subjects --------------------------------------------------------------------------------------------
-
-SUBJECT_COLLECTION_NAME = "TestOtherSubject"
-PRODUCTION_SUBJECT_COLLECTION_NAME = "NovaOpsSubject"
-SUBJECT_MATCHING = CollectionState(SUBJECT_COLLECTION_NAME, CollectionStateKind.MATCHING, ())
-SUBJECT_MISSING = CollectionState(SUBJECT_COLLECTION_NAME, CollectionStateKind.MISSING, ())
-SUBJECT_DIFFERING = CollectionState(
-    SUBJECT_COLLECTION_NAME,
-    CollectionStateKind.DIFFERING,
-    ("vector 'subject': index_type is 'hnsw', the definition has 'flat'",),
-)
-SUBJECT_REFILL = (
-    'The collection may be incomplete; run "uv run migrate subjects --recreate --weaviate-collection '
-    'TestOtherSubject" first, then "uv run ingest subjects --weaviate-collection TestOtherSubject".'
-)
-
-
-class StubSubjectDatabase:
-    """Stands in for SubjectDatabase: returns the given state and counts the subjects it holds before the run and
-    those inserted; records the operations in `log` and the subjects in `records`."""
-
-    def __init__(self, state: CollectionState = SUBJECT_MATCHING, held_count: int = 0) -> None:
-        self.state = state
-        self.held_count = held_count
-        self.log: list[str] = []
-        self.records: list = []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc_info):
-        return None
-
-    def check_collection(self) -> CollectionState:
-        return self.state
-
-    def count_subjects(self) -> int:
-        self.log.append("count_subjects")
-        return self.held_count + len(self.records)
-
-    def insert_subjects(self, subjects) -> None:
-        self.log.append("insert_subjects")
-        self.records.extend(subjects)
 
 
 class RefusingSubjectDatabase(StubSubjectDatabase):
@@ -471,14 +675,9 @@ class UnavailableSubjectDatabase:
         return None
 
 
-class FailingEmbeddingStrategy(EmbeddingStrategy):
-    def embed(self, text: str) -> tuple[float, ...]:
-        raise openai.OpenAIError("the model is not available")
-
-
 class StubbedSubjectRun:
     """Replaces SubjectDatabase, the OpenAI client and the embedding factory of ingest/main.py; records the collection
-    names. ChunkDatabase and the tagging factory fail the test when called: the subject ingest makes no LLM call."""
+    names. ChunkDatabase fails the test when called."""
 
     def __init__(self, monkeypatch, database, embedding_strategy: EmbeddingStrategy | None = None) -> None:
         self.database = database
@@ -487,7 +686,6 @@ class StubbedSubjectRun:
         monkeypatch.setattr(ingest_main, "SubjectDatabase", self._open_database)
         monkeypatch.setattr(ingest_main, "ChunkDatabase", fail_when_called)
         monkeypatch.setattr(ingest_main, "OpenAIClient", StubOpenAIClient)
-        monkeypatch.setattr(ingest_main, "SubjectTaggingStrategyFactory", SimpleNamespace(create=fail_when_called))
         monkeypatch.setattr(
             ingest_main, "EmbeddingStrategyFactory", SimpleNamespace(create=lambda settings, openai_client: strategy)
         )

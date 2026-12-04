@@ -1,18 +1,26 @@
-"""ChunkExplodingSplitterHandler, which sends one message per chunk of a document."""
+"""ChunkExplodingSplitterHandler, which sends one message per chunk of a tagged document."""
 
 from collections.abc import Sequence
 
 from yapypl import SplitterHandler
 
 from rag_advanced.ingest.ingest_pipeline.shared.messages.chunk_message import ChunkMessage
-from rag_advanced.ingest.ingest_pipeline.shared.messages.chunked_document_message import ChunkedDocumentMessage
+from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message import EmbeddedChunkMessage
+from rag_advanced.ingest.ingest_pipeline.shared.messages.tagged_document_message import TaggedDocumentMessage
 
 
-class ChunkExplodingSplitterHandler(SplitterHandler[ChunkedDocumentMessage, ChunkMessage]):
-    """Turns the chunk texts of a document into chunk messages, each with the document's metadata and subjects."""
+class ChunkExplodingSplitterHandler(SplitterHandler[TaggedDocumentMessage, EmbeddedChunkMessage]):
+    """Turns the embedded chunks of a document into chunk messages, each with its vector and the document's
+    metadata and subjects."""
 
     def __init__(self) -> None:
         super().__init__(name="chunk-exploding", description="sends one message per chunk of a document")
 
-    def handle(self, message: ChunkedDocumentMessage) -> Sequence[ChunkMessage]:
-        return [ChunkMessage(metadata=message.metadata, subjects=message.subjects, text=text) for text in message.chunk_texts]
+    def handle(self, message: TaggedDocumentMessage) -> Sequence[EmbeddedChunkMessage]:
+        return [
+            EmbeddedChunkMessage(
+                chunk=ChunkMessage(metadata=message.metadata, subjects=message.subjects, text=chunk.text),
+                vector=chunk.vector,
+            )
+            for chunk in message.chunks
+        ]

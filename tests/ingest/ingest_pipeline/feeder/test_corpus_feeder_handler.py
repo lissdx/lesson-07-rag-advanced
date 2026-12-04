@@ -32,7 +32,13 @@ def write_document(
 
 def feeder_for(source_folder: Path) -> CorpusFeederHandler:
     return CorpusFeederHandler(
-        IngestDefaults(source=source_folder, subjects_source=source_folder / "subjects.json", strategy="fixed_size")
+        IngestDefaults(
+            source=source_folder,
+            subjects_source=source_folder / "subjects.json",
+            strategy="fixed_size",
+            tagging_sector=0.04,
+            tagging_min_subjects=3,
+        )
     )
 
 

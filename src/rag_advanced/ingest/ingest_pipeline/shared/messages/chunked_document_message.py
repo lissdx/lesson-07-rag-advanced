@@ -9,8 +9,7 @@ from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata impor
 
 @dataclass(frozen=True)
 class ChunkedDocumentMessage(Message):
-    """A document with its metadata, its subjects and the texts of its chunks, in their order."""
+    """A document with its metadata and the texts of its chunks, in their order."""
 
     metadata: DocumentMetadata
-    subjects: tuple[str, ...]
     chunk_texts: tuple[str, ...]

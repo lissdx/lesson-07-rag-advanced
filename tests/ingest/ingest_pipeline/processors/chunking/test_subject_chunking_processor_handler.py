@@ -33,7 +33,13 @@ EXPERIMENT_TEXTS = (
 def test_subject_chunking_processor_handler_handle_returns_the_texts_the_experiment_embedded():
     subject_file = REPOSITORY_ROOT / "data" / "subjects.json"
     feeder = SubjectFileFeederHandler(
-        IngestDefaults(source=subject_file.parent, subjects_source=subject_file, strategy="fixed_size")
+        IngestDefaults(
+            source=subject_file.parent,
+            subjects_source=subject_file,
+            strategy="fixed_size",
+            tagging_sector=0.04,
+            tagging_min_subjects=3,
+        )
     )
     (vocabulary,) = feeder.produce()
     chunked = SubjectChunkingProcessorHandler().handle(vocabulary)

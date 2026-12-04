@@ -107,10 +107,10 @@ def test_chunk_database_test_collection_is_not_the_collection_of_settings(test_w
     assert collection_name_of(test_weaviate_settings, CollectionKind.CHUNKS) == "TestNovaOpsChunk"
 
 
-def test_chunk_database_replace_chunks_writes_the_chunks_with_their_properties_and_vectors(
+def test_chunk_database_insert_chunks_writes_the_chunks_with_their_properties_and_vectors(
     test_database, test_weaviate_settings
 ):
-    test_database.replace_chunks(THREE_CHUNKS)
+    test_database.insert_chunks(THREE_CHUNKS)
     objects = read_objects(test_weaviate_settings)
     found = {item["properties"]["text"]: item for item in objects}
     assert sorted(found) == sorted(chunk.text for chunk in THREE_CHUNKS)
@@ -125,33 +125,25 @@ def test_chunk_database_replace_chunks_writes_the_chunks_with_their_properties_a
         assert tuple(item["vectors"]["default"]) == chunk.vector
 
 
-def test_chunk_database_replace_chunks_leaves_only_the_chunks_of_the_last_replacement(
-    test_database, test_weaviate_settings
-):
-    test_database.replace_chunks(THREE_CHUNKS)
-    test_database.replace_chunks(TWO_CHUNKS)
-    texts = sorted(item["properties"]["text"] for item in read_objects(test_weaviate_settings))
-    assert texts == sorted(chunk.text for chunk in TWO_CHUNKS)
-
-
 def test_chunk_database_count_chunks_returns_the_number_of_chunks(test_database):
     assert test_database.count_chunks() == 0
-    test_database.replace_chunks(THREE_CHUNKS)
+    test_database.insert_chunks(THREE_CHUNKS)
     assert test_database.count_chunks() == 3
-    test_database.replace_chunks(TWO_CHUNKS)
-    assert test_database.count_chunks() == 2
 
 
 def test_chunk_database_check_collection_returns_matching_after_a_write(test_database):
-    test_database.replace_chunks(THREE_CHUNKS)
+    test_database.insert_chunks(THREE_CHUNKS)
     state = test_database.check_collection()
     assert state.kind is CollectionStateKind.MATCHING, state.message
 
 
-def test_chunk_database_replace_chunks_raises_chunks_refused_error_for_a_vector_of_another_length(test_database):
-    chunks = (*THREE_CHUNKS[:2], chunk_record("handbook/severance.md", "A vector of another length.", 0.5, size=5))
+def test_chunk_database_insert_chunks_raises_chunks_refused_error_for_a_vector_of_another_length(test_database):
+    # The first insert fixes the dimension of the collection, so exactly the one vector of another length of the
+    # second insert is refused, whatever order Weaviate stores a batch in.
+    test_database.insert_chunks(THREE_CHUNKS)
+    chunks = (*TWO_CHUNKS, chunk_record("handbook/severance.md", "A vector of another length.", 0.5, size=5))
     with pytest.raises(ChunksRefusedError, match="refused 1 of 3 chunks") as caught:
-        test_database.replace_chunks(chunks)
+        test_database.insert_chunks(chunks)
     assert caught.value.refused_count == 1
 
 
@@ -214,7 +206,7 @@ def every_group_filter(**changes) -> ChunkFilter:
 
 @pytest.fixture
 def search_database(test_database) -> ChunkDatabase:
-    test_database.replace_chunks(SEARCH_CHUNKS)
+    test_database.insert_chunks(SEARCH_CHUNKS)
     return test_database
 
 

@@ -45,8 +45,8 @@ def test_missing_collection_hint_returns_the_migrate_command_of_the_kind(
 def test_differing_collection_note_of_a_chunk_collection_names_its_recreate_and_ingest_chunks(collection_name):
     assert differing_collection_note(CollectionKind.CHUNKS, collection_name) == (
         f'{NOTE_START}"uv run migrate chunks --recreate --weaviate-collection {collection_name}", run by hand, '
-        "deletes the collection with all its chunks and creates it anew; "
-        f'"uv run ingest chunks --weaviate-collection {collection_name}" has to run again after it.'
+        "deletes the collection with all its chunks and creates it anew, empty; "
+        f'"uv run ingest chunks --weaviate-collection {collection_name}" fills it again.'
     )
 
 
@@ -60,9 +60,24 @@ def test_differing_collection_note_of_a_subject_collection_names_its_recreate_an
 
 
 @pytest.mark.parametrize("collection_name", ["NovaOpsChunk", "TestOtherChunk"])
-def test_empty_collection_hint_returns_ingest_chunks_with_the_name(collection_name):
-    assert empty_collection_hint(collection_name) == (
+def test_empty_collection_hint_of_a_chunk_collection_returns_ingest_chunks_with_the_name(collection_name):
+    assert empty_collection_hint(CollectionKind.CHUNKS, collection_name) == (
         f"Run: uv run ingest chunks --weaviate-collection {collection_name}"
+    )
+
+
+@pytest.mark.parametrize("collection_name", ["NovaOpsSubject", "TestOtherSubject"])
+def test_empty_collection_hint_of_a_subject_collection_returns_ingest_subjects_with_the_name(collection_name):
+    assert empty_collection_hint(CollectionKind.SUBJECTS, collection_name) == (
+        f"Run: uv run ingest subjects --weaviate-collection {collection_name}"
+    )
+
+
+@pytest.mark.parametrize("collection_name", ["NovaOpsChunk", "TestOtherChunk"])
+def test_non_empty_collection_hint_of_a_chunk_collection_returns_the_refill(collection_name):
+    assert non_empty_collection_hint(CollectionKind.CHUNKS, collection_name) == (
+        f'Run "uv run migrate chunks --recreate --weaviate-collection {collection_name}" first, '
+        f'then "uv run ingest chunks --weaviate-collection {collection_name}".'
     )
 
 
@@ -75,9 +90,10 @@ def test_non_empty_collection_hint_of_a_subject_collection_returns_the_refill(co
 
 
 @pytest.mark.parametrize("collection_name", ["NovaOpsChunk", "TestOtherChunk"])
-def test_incomplete_collection_hint_of_a_chunk_collection_returns_ingest_chunks_to_run_again(collection_name):
+def test_incomplete_collection_hint_of_a_chunk_collection_returns_the_refill(collection_name):
     assert incomplete_collection_hint(CollectionKind.CHUNKS, collection_name) == (
-        f'The collection may be incomplete; run "uv run ingest chunks --weaviate-collection {collection_name}" again.'
+        f'The collection may be incomplete; run "uv run migrate chunks --recreate --weaviate-collection '
+        f'{collection_name}" first, then "uv run ingest chunks --weaviate-collection {collection_name}".'
     )
 
 

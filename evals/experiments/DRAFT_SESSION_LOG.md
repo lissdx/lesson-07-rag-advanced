@@ -28,7 +28,7 @@ GitHub issue #1 (`PROMO_REPORT_MANAGER`) closed on 2026-12-03 with the root caus
 | `NovaOpsChunk` | production, `fixed_size`, 388 chunks of 32 documents | Rebuilt by Yuri on 2026-12-02: `migrate --recreate` + ingest (14:47 UTC), then a second ingest (14:53 UTC). Tags are from the second ingest. All 388 reachable. Read only for experiments. |
 | `NovaOpsChunkSentencePacking` | `sentence_packing`, 281 chunks | Ingested once on 2026-12-02; healthy; its own LLM tags. |
 | `NovaOpsSubject` | 9 subjects: `name` (key, field tokenization, UUID5 from name), `description`, vector `subject` | Flat index, cosine. Vector = embedding of `"<name with spaces>: <description>"`, descriptions from the lab's `02-filtering/subjects.py`. Created by `scripts/create_subject_collection.py`. |
-| `NovaOpsChunkVectorSubjects` | copy of `NovaOpsChunk` (388 chunks, same UUIDs, vectors, properties) with vector subjects | Created by `migrate`, filled by `scripts/copy_with_vector_subjects.py`: document vector = mean of its chunk vectors; subjects = sector Δ 0.04 around the best subject, at least 3; every chunk gets its document's subjects. 31 documents got 3 subjects, 2 got 4 (`titles-for-QA.md`, `titles-for-programmers.md`). All 388 reachable. |
+| `NovaOpsChunkVectorSubjects` | copy of `NovaOpsChunk` (388 chunks, same UUIDs, vectors, properties) with vector subjects | Created by `migrate`, filled by `scripts/copy_with_vector_subjects.py`: document vector = mean of its chunk vectors; subjects = sector Δ 0.04 around the best subject, at least 3; every chunk gets its document's subjects. 30 documents got 3 subjects, 2 got 4 (`titles-for-QA.md`, `titles-for-programmers.md`). All 388 reachable. |
 
 ## 3. Chronology and findings (short; details in EXPERIMENTS.md)
 

@@ -215,7 +215,7 @@ def _collection_stop_text(chunk_database: ChunkDatabase, production_collection_n
     if state.kind is CollectionStateKind.DIFFERING:
         return f"{state.message}\n{differing_collection_note(CollectionKind.CHUNKS, name)}"
     if chunk_database.count_chunks() == 0:
-        return f"collection {name} holds no chunk\n{empty_collection_hint(name)}"
+        return f"collection {name} holds no chunk\n{empty_collection_hint(CollectionKind.CHUNKS, name)}"
     return None
 
 

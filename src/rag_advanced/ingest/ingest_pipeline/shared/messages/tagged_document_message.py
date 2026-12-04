@@ -4,13 +4,15 @@ from dataclasses import dataclass
 
 from yapypl import Message
 
+from rag_advanced.db.collection_definition import FoundSubject
 from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
+from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_text import EmbeddedChunkText
 
 
 @dataclass(frozen=True)
 class TaggedDocumentMessage(Message):
-    """A document with its metadata, its text and its one to three subjects."""
+    """A document with its embedded chunks and its subjects, the most similar first."""
 
     metadata: DocumentMetadata
-    text: str
-    subjects: tuple[str, ...]
+    chunks: tuple[EmbeddedChunkText, ...]
+    subjects: tuple[FoundSubject, ...]

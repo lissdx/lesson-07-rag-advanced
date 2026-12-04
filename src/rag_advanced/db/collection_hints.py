@@ -2,14 +2,14 @@
 empty, holding objects already, or left incomplete by a failed write.
 
 The one owner of these hints (stage 4 design D3, stage 5 design D7, stage 6
-design D11) and of the migrate and ingest commands they name: `migrate <kind>`,
-`ingest <kind>` and its collectors, `doctor <kind>`, query and the eval take
-them from here. A command names the subcommand of the collection's kind, and a
-collection other than the production one of its kind by name, because
-`make migrate` and the commands without `--weaviate-collection` work on the
-production collection. `ingest subjects` fills only an empty collection, so
-its way back is the refill: `migrate subjects --recreate` first, then
-`ingest subjects`.
+design D11, stage 7 design D10) and of the migrate and ingest commands they
+name: `migrate <kind>`, `ingest <kind>` and its collectors, `doctor <kind>`,
+query and the eval take them from here. A command names the subcommand of the
+collection's kind, and a collection other than the production one of its kind
+by name, because `make migrate` and the commands without
+`--weaviate-collection` work on the production collection. Both ingests fill
+only an empty collection, so the way back for both kinds is the refill:
+`migrate <kind> --recreate` first, then `ingest <kind>`.
 """
 
 from rag_advanced.db.collection_definition import CollectionKind
@@ -17,7 +17,7 @@ from rag_advanced.db.collection_definition import CollectionKind
 # What --recreate deletes, and what the person does after it, for a collection of each kind.
 _RECREATE_CONSEQUENCES = {
     CollectionKind.CHUNKS: (
-        'deletes the collection with all its chunks and creates it anew; "{ingest_command}" has to run again after it.'
+        'deletes the collection with all its chunks and creates it anew, empty; "{ingest_command}" fills it again.'
     ),
     CollectionKind.SUBJECTS: (
         'deletes the collection with all its subjects and creates it anew, empty; "{ingest_command}" fills it again.'
@@ -46,9 +46,9 @@ def differing_collection_note(kind: CollectionKind, collection_name: str) -> str
     )
 
 
-def empty_collection_hint(collection_name: str) -> str:
-    """Return what to run for a chunk collection that holds no chunk: ingest chunks into it."""
-    return f"Run: {_ingest_command(CollectionKind.CHUNKS, collection_name)}"
+def empty_collection_hint(kind: CollectionKind, collection_name: str) -> str:
+    """Return what to run for a collection of `kind` that holds nothing: ingest of the kind into it."""
+    return f"Run: {_ingest_command(kind, collection_name)}"
 
 
 def non_empty_collection_hint(kind: CollectionKind, collection_name: str) -> str:
@@ -58,10 +58,8 @@ def non_empty_collection_hint(kind: CollectionKind, collection_name: str) -> str
 
 
 def incomplete_collection_hint(kind: CollectionKind, collection_name: str) -> str:
-    """Return what to run after a failed write of ingest: for chunks, the same ingest again, which replaces the
-    chunks; for subjects, which ingest only inserts into an empty collection, the refill."""
-    if kind is CollectionKind.CHUNKS:
-        return f'The collection may be incomplete; run "{_ingest_command(kind, collection_name)}" again.'
+    """Return what to run after a failed write of ingest, which only inserts into an empty collection: the
+    refill."""
     return f"The collection may be incomplete; run {_refill_commands(kind, collection_name)}."
 
 

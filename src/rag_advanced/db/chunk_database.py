@@ -2,8 +2,11 @@
 
 `ChunkDatabase` works on the run's chunk collection, the one `chunks` of
 [weaviate.collections] names, through the one client that `WeaviateDatabase`
-opens. Its operations take and return values of the project; no object of
-weaviate-client leaves the package `db/`.
+opens. It inserts and counts chunks, with the insert and the count of
+`WeaviateDatabase`, and searches them; it never deletes or replaces one, so
+filling a collection again is `migrate chunks --recreate` first (stage 7
+design D7). Its operations take and return values of the project; no object
+of weaviate-client leaves the package `db/`.
 """
 
 from collections.abc import Sequence
@@ -14,7 +17,6 @@ from typing import Any
 
 from weaviate.classes.data import DataObject
 from weaviate.classes.query import Filter
-from weaviate.exceptions import WeaviateInsertManyAllFailedError
 
 from rag_advanced.db.collection_definition import (
     CHUNK_COLLECTION_DEFINITION,
@@ -26,8 +28,6 @@ from rag_advanced.db.collection_definition import (
 from rag_advanced.db.weaviate_database import WeaviateDatabase
 from rag_advanced.settings import Weaviate
 
-# Every chunk has a source, so this filter matches every object of the collection.
-_EVERY_CHUNK = Filter.by_property("source").like("*")
 # The one vector of the definition, under which a chunk's vector is written.
 _VECTOR_NAME = CHUNK_COLLECTION_DEFINITION.vectors[0].name
 # The properties BM25 scores: the searchable ones of the definition (the chunk text).
@@ -69,31 +69,18 @@ class ChunkDatabase(WeaviateDatabase):
     def __init__(self, weaviate_settings: Weaviate) -> None:
         super().__init__(weaviate_settings, CollectionKind.CHUNKS)
 
-    def replace_chunks(self, chunks: Sequence[ChunkRecord]) -> None:
-        """Replace all chunks of the collection with `chunks`; the collection itself stays."""
-        client = self._opened_client()
-        with self._rest_errors():
-            collection = client.collections.use(self.collection_name)
-            # Weaviate deletes at most QUERY_MAXIMUM_RESULTS objects per call, so delete until nothing matches.
-            while (deleted := collection.data.delete_many(where=_EVERY_CHUNK)).matches > 0:
-                if deleted.successful == 0:
-                    raise RuntimeError(f"Weaviate matched {deleted.matches} chunks but deleted none")
-            if not chunks:
-                return
-            try:
-                result = collection.data.insert_many([_data_object_of(chunk) for chunk in chunks])
-            except WeaviateInsertManyAllFailedError as error:
-                raise ChunksRefusedError(len(chunks), len(chunks), error.message) from error
-            if result.errors:
-                first_error = result.errors[min(result.errors)]
-                raise ChunksRefusedError(len(result.errors), len(chunks), first_error.message)
+    def insert_chunks(self, chunks: Sequence[ChunkRecord]) -> None:
+        """Insert `chunks` into the collection; raise ChunksRefusedError when Weaviate refuses any. It never deletes
+        or replaces a chunk."""
+        if not chunks:
+            return
+        refusal = self._insert_objects([_data_object_of(chunk) for chunk in chunks])
+        if refusal is not None:
+            raise ChunksRefusedError(refusal.refused_count, len(chunks), refusal.first_reason)
 
     def count_chunks(self) -> int:
         """Return the number of chunks the collection holds."""
-        client = self._opened_client()
-        with self._rest_errors():
-            collection = client.collections.use(self.collection_name)
-            return collection.aggregate.over_all(total_count=True).total_count or 0
+        return self._count_objects()
 
     def search_by_vector(self, vector: Sequence[float], chunk_filter: ChunkFilter, limit: int) -> list[FoundChunk]:
         """Return up to `limit` chunks that `chunk_filter` lets through, the nearest to `vector` first."""

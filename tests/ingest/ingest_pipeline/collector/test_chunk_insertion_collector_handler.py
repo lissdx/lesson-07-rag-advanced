@@ -1,14 +1,14 @@
-"""Tests of the collector of ingest, with stubs in place of ChunkDatabase."""
+"""Tests of the chunk collector of ingest, with stubs in place of ChunkDatabase."""
 
 from datetime import date
 
 import pytest
 
 from rag_advanced.db.chunk_database import ChunksRefusedError
-from rag_advanced.db.collection_definition import Audience, ChunkRecord
-from rag_advanced.ingest.ingest_pipeline.collector.chunk_replacement_collector_handler import (
-    ChunkReplacementCollectorHandler,
-    ChunkReplacementError,
+from rag_advanced.db.collection_definition import Audience, ChunkRecord, FoundSubject
+from rag_advanced.ingest.ingest_pipeline.collector.chunk_insertion_collector_handler import (
+    ChunkInsertionCollectorHandler,
+    ChunkInsertionError,
     DocumentReport,
 )
 from rag_advanced.ingest.ingest_pipeline.shared.messages.chunk_message import ChunkMessage
@@ -17,13 +17,18 @@ from rag_advanced.ingest.ingest_pipeline.shared.messages.embedded_chunk_message 
 
 PROMOTION = DocumentMetadata("manager_playbook/promotion.md", "manager_playbook", Audience.MANAGER, date(2024, 8, 5))
 SEVERANCE = DocumentMetadata("handbook/severance.md", "handbook", Audience.ALL, date(2023, 11, 14))
-PROMOTION_SUBJECTS = ("careers_titles_and_promotions",)
-SEVERANCE_SUBJECTS = ("severance_and_termination", "pay_and_benefits")
+PROMOTION_SUBJECTS = (FoundSubject("careers_titles_and_promotions", 0.52),)
+SEVERANCE_SUBJECTS = (FoundSubject("severance_and_termination", 0.5), FoundSubject("pay_and_benefits", 0.47))
 COLLECTION_NAME = "TestOtherChunk"
-RUN_AGAIN = 'The collection may be incomplete; run "uv run ingest chunks --weaviate-collection TestOtherChunk" again.'
+REFILL = (
+    'The collection may be incomplete; run "uv run migrate chunks --recreate --weaviate-collection TestOtherChunk" '
+    'first, then "uv run ingest chunks --weaviate-collection TestOtherChunk".'
+)
 
 
-def embedded(metadata: DocumentMetadata, subjects: tuple[str, ...], text: str, value: float) -> EmbeddedChunkMessage:
+def embedded(
+    metadata: DocumentMetadata, subjects: tuple[FoundSubject, ...], text: str, value: float
+) -> EmbeddedChunkMessage:
     return EmbeddedChunkMessage(chunk=ChunkMessage(metadata, subjects, text), vector=(value, value))
 
 
@@ -41,9 +46,9 @@ class StubChunkDatabase:
         self.log: list[str] = []
         self.records: list[ChunkRecord] = []
 
-    def replace_chunks(self, chunks) -> None:
-        self.log.append("replace_chunks")
-        self.records = list(chunks)
+    def insert_chunks(self, chunks) -> None:
+        self.log.append("insert_chunks")
+        self.records.extend(chunks)
 
     def count_chunks(self) -> int:
         self.log.append("count_chunks")
@@ -51,15 +56,15 @@ class StubChunkDatabase:
 
 
 class RefusingChunkDatabase(StubChunkDatabase):
-    """Refuses one chunk of every write."""
+    """Refuses one chunk of every insert."""
 
-    def replace_chunks(self, chunks) -> None:
-        self.log.append("replace_chunks")
+    def insert_chunks(self, chunks) -> None:
+        self.log.append("insert_chunks")
         raise ChunksRefusedError(1, len(chunks), "vector lengths differ")
 
 
 class MiscountingChunkDatabase(StubChunkDatabase):
-    """Counts one chunk fewer than it was given."""
+    """Counts one chunk fewer than were inserted."""
 
     def count_chunks(self) -> int:
         self.log.append("count_chunks")
@@ -67,16 +72,16 @@ class MiscountingChunkDatabase(StubChunkDatabase):
 
 
 def collect(database: StubChunkDatabase):
-    collector = ChunkReplacementCollectorHandler(database, COLLECTION_NAME)
+    collector = ChunkInsertionCollectorHandler(database, COLLECTION_NAME)
     for message in MESSAGES:
         collector.handle(message)
     return collector.finish()
 
 
-def test_chunk_replacement_collector_handler_finish_passes_every_record_once_in_order():
+def test_chunk_insertion_collector_handler_finish_inserts_every_record_once_in_order_and_counts():
     database = StubChunkDatabase()
     collect(database)
-    assert database.log == ["replace_chunks", "count_chunks"]
+    assert database.log == ["insert_chunks", "count_chunks"]
     assert database.records == [
         ChunkRecord(
             text="Severance depends on tenure.",
@@ -84,7 +89,7 @@ def test_chunk_replacement_collector_handler_finish_passes_every_record_once_in_
             corpus="handbook",
             audience=Audience.ALL,
             last_updated=date(2023, 11, 14),
-            subjects=SEVERANCE_SUBJECTS,
+            subjects=("severance_and_termination", "pay_and_benefits"),
             vector=(0.25, 0.25),
         ),
         ChunkRecord(
@@ -93,7 +98,7 @@ def test_chunk_replacement_collector_handler_finish_passes_every_record_once_in_
             corpus="handbook",
             audience=Audience.ALL,
             last_updated=date(2023, 11, 14),
-            subjects=SEVERANCE_SUBJECTS,
+            subjects=("severance_and_termination", "pay_and_benefits"),
             vector=(0.5, 0.5),
         ),
         ChunkRecord(
@@ -102,13 +107,13 @@ def test_chunk_replacement_collector_handler_finish_passes_every_record_once_in_
             corpus="manager_playbook",
             audience=Audience.MANAGER,
             last_updated=date(2024, 8, 5),
-            subjects=PROMOTION_SUBJECTS,
+            subjects=("careers_titles_and_promotions",),
             vector=(0.75, 0.75),
         ),
     ]
 
 
-def test_chunk_replacement_collector_handler_finish_returns_the_documents_and_the_count():
+def test_chunk_insertion_collector_handler_finish_returns_the_documents_with_their_similarities_and_the_count():
     result = collect(StubChunkDatabase())
     assert result.documents == (
         DocumentReport(metadata=SEVERANCE, subjects=SEVERANCE_SUBJECTS, chunk_count=2),
@@ -117,27 +122,26 @@ def test_chunk_replacement_collector_handler_finish_returns_the_documents_and_th
     assert result.chunk_count == 3
 
 
-def test_chunk_replacement_collector_handler_handle_writes_nothing():
+def test_chunk_insertion_collector_handler_handle_writes_nothing():
     database = StubChunkDatabase()
-    collector = ChunkReplacementCollectorHandler(database, COLLECTION_NAME)
+    collector = ChunkInsertionCollectorHandler(database, COLLECTION_NAME)
     for message in MESSAGES:
         collector.handle(message)
     assert database.log == []
 
 
-def test_chunk_replacement_collector_handler_finish_raises_chunk_replacement_error_for_a_refused_write():
-    with pytest.raises(ChunkReplacementError) as caught:
+def test_chunk_insertion_collector_handler_finish_raises_chunk_insertion_error_for_a_refused_insert():
+    with pytest.raises(ChunkInsertionError) as caught:
         collect(RefusingChunkDatabase())
     message = str(caught.value)
-    assert "Weaviate refused 1 of 3 chunks" in message
-    assert message.endswith(RUN_AGAIN)
+    assert message.startswith("the chunks were not fully inserted: Weaviate refused 1 of 3 chunks")
+    assert message.endswith(REFILL)
     assert isinstance(caught.value.__cause__, ChunksRefusedError)
 
 
-def test_chunk_replacement_collector_handler_finish_raises_chunk_replacement_error_for_a_count_that_differs():
-    with pytest.raises(ChunkReplacementError) as caught:
+def test_chunk_insertion_collector_handler_finish_raises_chunk_insertion_error_for_a_count_that_differs():
+    with pytest.raises(ChunkInsertionError) as caught:
         collect(MiscountingChunkDatabase())
     message = str(caught.value)
-    assert "holds 2 chunks" in message
-    assert "3 were written" in message
-    assert message.endswith(RUN_AGAIN)
+    assert "the collection holds 2 chunks, but 3 were inserted" in message
+    assert message.endswith(REFILL)

@@ -2,18 +2,27 @@
 
 `WeaviateDatabase` opens the client with the connection of the settings and
 holds the schema operations of the run's collection of its kind: check,
-create, delete. `ChunkDatabase` derives from it and adds the operations on
-chunks. The client and every other object of weaviate-client stay inside the
-package `db/`: the operations take and return values of the project.
+create, delete. It also holds the insert of a batch and the count, which both
+kinds use (stage 7 design D3). `ChunkDatabase` and `SubjectDatabase` derive
+from it and add the operations on chunks and on subjects. The client and every
+other object of weaviate-client stay inside the package `db/`: the operations
+take and return values of the project.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Self
 
 import weaviate
 from weaviate.classes.config import Configure, DataType, Property, Tokenization, VectorDistances
-from weaviate.exceptions import WeaviateConnectionError, WeaviateGRPCUnavailableError, WeaviateStartUpError
+from weaviate.classes.data import DataObject
+from weaviate.exceptions import (
+    WeaviateConnectionError,
+    WeaviateGRPCUnavailableError,
+    WeaviateInsertManyAllFailedError,
+    WeaviateStartUpError,
+)
 from weaviate.outputs.config import CollectionConfig
 
 from rag_advanced.db.collection_definition import (
@@ -37,6 +46,14 @@ class DatabaseUnavailableError(Exception):
         self.protocol = protocol  # "REST" or "gRPC"
         self.host = host
         self.port = port
+
+
+@dataclass(frozen=True)
+class InsertRefusal:
+    """What Weaviate refused of an insert: how many objects, and the reason it gave for the first."""
+
+    refused_count: int
+    first_reason: str
 
 
 class WeaviateDatabase:
@@ -107,7 +124,27 @@ class WeaviateDatabase:
         with self._rest_errors():
             client.collections.delete(self.collection_name)
 
-    # For the subclasses in db/: the opened client and the error mapping of an operation.
+    # For the subclasses in db/: the insert and the count, the opened client and the error mapping of an operation.
+
+    def _insert_objects(self, data_objects: Sequence[DataObject]) -> InsertRefusal | None:
+        """Insert `data_objects` in one insert_many; return what Weaviate refused, or None when it took them all."""
+        client = self._opened_client()
+        with self._rest_errors():
+            collection = client.collections.use(self.collection_name)
+            try:
+                result = collection.data.insert_many(list(data_objects))
+            except WeaviateInsertManyAllFailedError as error:
+                return InsertRefusal(len(data_objects), error.message)
+        if result.errors:
+            return InsertRefusal(len(result.errors), result.errors[min(result.errors)].message)
+        return None
+
+    def _count_objects(self) -> int:
+        """Return the number of objects the collection holds."""
+        client = self._opened_client()
+        with self._rest_errors():
+            collection = client.collections.use(self.collection_name)
+            return collection.aggregate.over_all(total_count=True).total_count or 0
 
     def _opened_client(self) -> weaviate.WeaviateClient:
         if self._client is None:

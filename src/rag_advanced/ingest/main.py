@@ -1,8 +1,9 @@
-"""The command ingest: fills a collection of a kind, chunks from the corpora of `data/` or subjects from a file.
+"""The command ingest: fills an empty collection of a kind, chunks from the corpora of `data/` or subjects from a file.
 
     uv run ingest chunks --weaviate-collection <name>                                # the parameters of settings.toml
     uv run ingest chunks --weaviate-collection <name> --strategy sentence_packing   # the other chunking strategy
     uv run ingest chunks --weaviate-collection <name> --chunk-size 300 --chunk-overlap 60
+    uv run ingest chunks --weaviate-collection <name> --tagging-sector 0.06 --tagging-min-subjects 2
     uv run ingest subjects --weaviate-collection <name>                              # from data/subjects.json
     uv run ingest subjects --weaviate-collection <name> --source <file>              # from another subject file
 
@@ -11,10 +12,12 @@ required: ingest writes only a collection that was named. For a production
 collection, one that [weaviate.collections] names, it first asks whether you
 are sure.
 
-ingest chunks tags each document with its subjects, cuts it into chunks and
-embeds each chunk; only then are all chunks of the collection replaced with
-the chunks of this run. It calls OpenAI: one tagging call per document and one
-embedding call per chunk.
+ingest chunks fills only an empty chunk collection: it cuts each document into
+chunks, embeds each chunk, and takes the document's subjects by vector from the
+subject collection of [weaviate.collections], which ingest subjects fills
+first; only then does it insert all chunks. It never deletes or replaces a
+chunk; a refill is "uv run migrate chunks --recreate --weaviate-collection
+<name>" first. It calls OpenAI only for one embedding per chunk.
 
 ingest subjects fills only an empty subject collection: it embeds the text of
 each subject of the subject file and only then inserts them all. It never
@@ -50,15 +53,16 @@ from rag_advanced.db.collection_guard import (
 )
 from rag_advanced.db.collection_hints import (
     differing_collection_note,
+    empty_collection_hint,
     missing_collection_hint,
     non_empty_collection_hint,
 )
 from rag_advanced.db.subject_database import SubjectDatabase
 from rag_advanced.db.weaviate_database import DatabaseUnavailableError
 from rag_advanced.doctor.main import RUN_WEAVIATE_UP
-from rag_advanced.ingest.ingest_pipeline.collector.chunk_replacement_collector_handler import (
-    ChunkReplacementCollectorHandler,
-    ChunkReplacementError,
+from rag_advanced.ingest.ingest_pipeline.collector.chunk_insertion_collector_handler import (
+    ChunkInsertionCollectorHandler,
+    ChunkInsertionError,
     IngestResult,
 )
 from rag_advanced.ingest.ingest_pipeline.collector.subject_insertion_collector_handler import (
@@ -86,12 +90,6 @@ from rag_advanced.ingest.ingest_pipeline.processors.embedding.strategy.embedding
 from rag_advanced.ingest.ingest_pipeline.processors.embedding.subject_embedding_processor_handler import (
     SubjectEmbeddingProcessorHandler,
 )
-from rag_advanced.ingest.ingest_pipeline.processors.tagging.strategy.subject_tagging_strategy import (
-    SubjectTaggingStrategy,
-)
-from rag_advanced.ingest.ingest_pipeline.processors.tagging.strategy.subject_tagging_strategy_factory import (
-    SubjectTaggingStrategyFactory,
-)
 from rag_advanced.ingest.ingest_pipeline.processors.tagging.subject_tagging_processor_handler import (
     SubjectTaggingProcessorHandler,
 )
@@ -101,7 +99,7 @@ from rag_advanced.ingest.ingest_pipeline.splitters.exploding.chunk_exploding_spl
 from rag_advanced.ingest.ingest_pipeline.splitters.exploding.subject_chunk_exploding_splitter_handler import (
     SubjectChunkExplodingSplitterHandler,
 )
-from rag_advanced.settings import Settings, apply_parameters, load_secrets, load_settings
+from rag_advanced.settings import Settings, Weaviate, apply_parameters, load_secrets, load_settings
 
 PIPELINE_NAME = "ingest"
 SUBJECT_PIPELINE_NAME = "ingest-subjects"
@@ -126,7 +124,6 @@ def main() -> int:
     except (FileNotFoundError, tomllib.TOMLDecodeError, ValidationError) as error:
         print(f"settings: {error}", file=sys.stderr)
         return 1
-    production_collection_name = collection_name_of(file_settings.weaviate, kind)
     if not confirm_collection_write(file_settings.weaviate, collection_name_of(settings.weaviate, kind)):
         print(NOT_CONFIRMED, file=sys.stderr)
         return 1
@@ -136,27 +133,30 @@ def main() -> int:
         print(f"secrets: {error}\n{_FILL_ENV}", file=sys.stderr)
         return 1
     if kind is CollectionKind.CHUNKS:
-        return _ingest_chunks(settings, production_collection_name)
-    return _ingest_subjects(settings, production_collection_name)
+        # The chunk ingest checks a collection of each kind, so it takes the production names of both.
+        return _ingest_chunks(settings, file_settings.weaviate)
+    return _ingest_subjects(settings, collection_name_of(file_settings.weaviate, kind))
 
 
 def create_ingest_pipeline(
     settings: Settings,
     chunk_database: ChunkDatabase,
-    subject_tagging_strategy: SubjectTaggingStrategy,
+    subject_database: SubjectDatabase,
+    subject_count: int,
     chunking_strategy: ChunkingStrategy,
     embedding_strategy: EmbeddingStrategy,
 ) -> Pipeline[IngestResult]:
-    """Return the ingest pipeline: documents, tagging, chunking, one message per chunk, embedding, replacement."""
+    """Return the ingest pipeline: documents, chunking, embedding, tagging by vector, one message per chunk,
+    insert."""
     return (
         Pipeline(PIPELINE_NAME)
         .add_feeder(CorpusFeederHandler(settings.ingest.defaults))
-        .add_processor(SubjectTaggingProcessorHandler(settings.subjects, subject_tagging_strategy))
         .add_processor(ChunkingProcessorHandler(chunking_strategy))
-        .add_splitter(ChunkExplodingSplitterHandler())
         .add_processor(EmbeddingProcessorHandler(embedding_strategy))
+        .add_processor(SubjectTaggingProcessorHandler(settings.ingest.defaults, subject_database, subject_count))
+        .add_splitter(ChunkExplodingSplitterHandler())
         .add_collector(
-            ChunkReplacementCollectorHandler(chunk_database, collection_name_of(settings.weaviate, CollectionKind.CHUNKS))
+            ChunkInsertionCollectorHandler(chunk_database, collection_name_of(settings.weaviate, CollectionKind.CHUNKS))
         )
     )
 
@@ -182,15 +182,20 @@ def create_subject_ingest_pipeline(
 
 
 def format_parameters(settings: Settings) -> str:
-    """The parameters of the run: the source folder, the chunking strategy with its values, the two models."""
-    strategy_name = settings.ingest.defaults.strategy
+    """The parameters of the run: the source folder, the chunking strategy with its values, the embedding model, and
+    the subject collection of the vector tagging with its two levers."""
+    defaults = settings.ingest.defaults
+    strategy_name = defaults.strategy
     strategy_values = getattr(settings.ingest.chunking, strategy_name).model_dump()
-    tagging = settings.ingest.tagging
+    subject_collection_name = collection_name_of(settings.weaviate, CollectionKind.SUBJECTS)
     lines = {
-        "source": str(settings.ingest.defaults.source),
+        "source": str(defaults.source),
         "strategy": f"{strategy_name}: " + ", ".join(f"{key}={value!r}" for key, value in strategy_values.items()),
         "embedding": settings.embedding.model,
-        "tagging": f"{tagging.model}, reasoning_effort={tagging.reasoning_effort!r}",
+        "tagging": (
+            f"by vector from {subject_collection_name}: tagging_sector={defaults.tagging_sector!r}, "
+            f"tagging_min_subjects={defaults.tagging_min_subjects!r}"
+        ),
     }
     return _format_lines(lines)
 
@@ -205,13 +210,14 @@ def format_subject_parameters(settings: Settings) -> str:
 
 
 def format_report(result: IngestResult, collection_name: str) -> str:
-    """One line per document, its columns padded to their longest value, and the line of what was written."""
+    """One line per document, its columns padded to their longest value, and the line of what was written. The
+    subjects of a document come with their similarities, two decimals."""
     rows = [
         (
             report.metadata.source,
             report.metadata.audience.value,
             report.metadata.last_updated.isoformat(),
-            ", ".join(report.subjects),
+            ", ".join(f"{subject.name} {subject.similarity:.2f}" for subject in report.subjects),
             f"{report.chunk_count} chunk{'' if report.chunk_count == 1 else 's'}",
         )
         for report in result.documents
@@ -228,22 +234,57 @@ def format_subject_report(result: SubjectIngestResult, collection_name: str) -> 
     return "\n".join(lines)
 
 
-def _ingest_chunks(settings: Settings, production_collection_name: str) -> int:
-    """Fill the run's chunk collection: the ingest of stage 2."""
+def _ingest_chunks(settings: Settings, production_weaviate_settings: Weaviate) -> int:
+    """Fill the run's chunk collection, which must be empty, with subjects from the subject collection, which must
+    hold some."""
     print(format_parameters(settings))
+    collection_name = collection_name_of(settings.weaviate, CollectionKind.CHUNKS)
+    subject_collection_name = collection_name_of(settings.weaviate, CollectionKind.SUBJECTS)
     try:
-        with ChunkDatabase(settings.weaviate) as chunk_database:
+        with (
+            ChunkDatabase(settings.weaviate) as chunk_database,
+            SubjectDatabase(settings.weaviate) as subject_database,
+        ):
             problem = _collection_problem(
-                chunk_database.check_collection(), CollectionKind.CHUNKS, production_collection_name
+                chunk_database.check_collection(),
+                CollectionKind.CHUNKS,
+                collection_name_of(production_weaviate_settings, CollectionKind.CHUNKS),
             )
             if problem is not None:
                 print(problem, file=sys.stderr)
+                return 1
+            held_count = chunk_database.count_chunks()
+            if held_count > 0:
+                print(
+                    f"collection {collection_name} already holds {held_count} chunks; "
+                    "ingest chunks fills only an empty collection\n"
+                    f"{non_empty_collection_hint(CollectionKind.CHUNKS, collection_name)}",
+                    file=sys.stderr,
+                )
+                return 1
+            problem = _collection_problem(
+                subject_database.check_collection(),
+                CollectionKind.SUBJECTS,
+                collection_name_of(production_weaviate_settings, CollectionKind.SUBJECTS),
+            )
+            if problem is not None:
+                print(problem, file=sys.stderr)
+                return 1
+            subject_count = subject_database.count_subjects()
+            if subject_count == 0:
+                print(
+                    f"subject collection {subject_collection_name} holds no subjects; "
+                    "ingest chunks takes the subjects of each document from it\n"
+                    f"{empty_collection_hint(CollectionKind.SUBJECTS, subject_collection_name)}",
+                    file=sys.stderr,
+                )
                 return 1
             with OpenAIClient() as openai_client:
                 pipeline = create_ingest_pipeline(
                     settings,
                     chunk_database,
-                    SubjectTaggingStrategyFactory.create(settings, openai_client),
+                    subject_database,
+                    subject_count,
                     ChunkingStrategyFactory.create(settings),
                     EmbeddingStrategyFactory.create(settings, openai_client),
                 )
@@ -254,7 +295,7 @@ def _ingest_chunks(settings: Settings, production_collection_name: str) -> int:
     except PipelineRunError as error:
         print(_failure_text(error), file=sys.stderr)
         return 1
-    print(format_report(result, collection_name_of(settings.weaviate, CollectionKind.CHUNKS)))
+    print(format_report(result, collection_name))
     return 0
 
 
@@ -321,7 +362,7 @@ def _parse_arguments() -> dict[str, object]:
     their settings.toml values."""
     parser = argparse.ArgumentParser(
         prog="ingest",
-        description="Fill a collection of a kind: chunks from the corpora, or subjects from the subject file.",
+        description="Fill an empty collection of a kind: chunks from the corpora, or subjects from the subject file.",
         argument_default=argparse.SUPPRESS,
     )
     subparsers = parser.add_subparsers(dest="kind", required=True)
@@ -329,7 +370,10 @@ def _parse_arguments() -> dict[str, object]:
         subparsers.add_parser(
             CollectionKind.CHUNKS.value,
             help="a chunk collection",
-            description="Fill the chunk collection with the tagged, chunked and embedded documents of the corpora.",
+            description=(
+                "Fill an empty chunk collection with the chunked and embedded documents of the corpora, each tagged "
+                "by vector with the subjects of the subject collection."
+            ),
             argument_default=argparse.SUPPRESS,
         )
     )
@@ -349,10 +393,22 @@ def _add_chunk_arguments(parser: argparse.ArgumentParser) -> None:
         "--weaviate-collection",
         dest=collection_parameter_name(CollectionKind.CHUNKS),
         metavar="NAME",
-        help="the chunk collection to fill ([weaviate.collections] chunks); required",
+        help="the empty chunk collection to fill ([weaviate.collections] chunks); required",
     )
     parser.add_argument("--source", type=Path, help="folder with the corpora ([ingest.defaults])")
     parser.add_argument("--strategy", help="chunking strategy: fixed_size or sentence_packing ([ingest.defaults])")
+    parser.add_argument(
+        "--tagging-sector",
+        type=float,
+        metavar="DELTA",
+        help="a document takes the subjects within this similarity of its best one; 0 or more ([ingest.defaults])",
+    )
+    parser.add_argument(
+        "--tagging-min-subjects",
+        type=int,
+        metavar="COUNT",
+        help="subjects of a document at least; 1 or more ([ingest.defaults])",
+    )
     parser.add_argument("--tokenizer", help="size unit of the chunking strategy ([ingest.chunking.*])")
     parser.add_argument("--chunk-size", type=int, help="chunk size, in units ([ingest.chunking.*])")
     parser.add_argument("--chunk-overlap", type=int, help="units repeated in the next chunk ([ingest.chunking.*])")
@@ -397,7 +453,7 @@ def _add_subject_arguments(parser: argparse.ArgumentParser) -> None:
 def _failure_text(error: PipelineRunError) -> str:
     """What to show for a failed run; only the write, the last step, can leave the collection changed."""
     cause = error.__cause__
-    if isinstance(cause, (ChunkReplacementError, SubjectInsertionError)):
+    if isinstance(cause, (ChunkInsertionError, SubjectInsertionError)):
         return f"ingest: {cause}"
     prefix = "OpenAI" if isinstance(cause, OpenAIError) else "ingest"
     return f"{prefix}: {cause if cause is not None else error}\n{_COLLECTION_UNCHANGED}"

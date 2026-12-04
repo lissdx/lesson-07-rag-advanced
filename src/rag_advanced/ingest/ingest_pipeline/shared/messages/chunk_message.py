@@ -4,13 +4,15 @@ from dataclasses import dataclass
 
 from yapypl import Message
 
+from rag_advanced.db.collection_definition import FoundSubject
 from rag_advanced.ingest.ingest_pipeline.shared.messages.document_metadata import DocumentMetadata
 
 
 @dataclass(frozen=True)
 class ChunkMessage(Message):
-    """A chunk's text with its document's metadata and subjects."""
+    """A chunk's text with its document's metadata and subjects, each subject with its similarity to the
+    document."""
 
     metadata: DocumentMetadata
-    subjects: tuple[str, ...]
+    subjects: tuple[FoundSubject, ...]
     text: str

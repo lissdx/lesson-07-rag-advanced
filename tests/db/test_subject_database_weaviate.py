@@ -11,6 +11,7 @@ the name in the DNS namespace.
 """
 
 import json
+import math
 import urllib.request
 import uuid
 from collections.abc import Iterator
@@ -103,3 +104,30 @@ def test_subject_database_insert_subjects_writes_each_subject_with_its_id_from_i
     assert found == {
         id_of(subject.name): {"name": subject.name, "description": subject.description} for subject in THREE_SUBJECTS
     }
+
+
+# --- Search (stage 7) -------------------------------------------------------------
+# Under cosine distance every vector of one constant value points the same way, so
+# the search subjects get vectors at an angle in the plane of the first two elements.
+
+
+def direction_vector(degrees: float) -> tuple[float, ...]:
+    angle = math.radians(degrees)
+    return (math.cos(angle), math.sin(angle)) + (0.0,) * (VECTOR_SIZE - 2)
+
+
+SEARCH_SUBJECTS = (
+    SubjectRecord("careers_titles_and_promotions", "levels, titles, career growth, promotions", direction_vector(0)),
+    SubjectRecord("performance_and_feedback", "reviews, performance management, feedback", direction_vector(30)),
+    SubjectRecord("pay_and_benefits", "compensation, insurance, retirement, perks", direction_vector(60)),
+)
+
+
+def test_subject_database_search_by_vector_returns_every_subject_nearest_first_with_its_similarity(
+    test_subject_database,
+):
+    test_subject_database.insert_subjects(SEARCH_SUBJECTS)
+    found = test_subject_database.search_by_vector(direction_vector(10), limit=3)
+    assert [subject.name for subject in found] == [subject.name for subject in SEARCH_SUBJECTS]
+    expected = [math.cos(math.radians(degrees)) for degrees in (10, 20, 50)]
+    assert [subject.similarity for subject in found] == pytest.approx(expected, abs=0.000001)
