@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Subject planner: none, one subject, or the default</title>
+  <rect width="760" height="420" fill="#ffffff"/>
+  <text x="20" y="26" font-size="15" font-weight="600" fill="#1f2937">Subject planner: none, one subject, or the default</text>
+  <text x="20" y="44" font-size="12" fill="#6b7280">The 30 questions both versions share (24 answerable); mean of three runs unless marked</text>
+  <rect x="20" y="54" width="12" height="12" fill="#93c5fd"/>
+  <text x="37" y="64" font-size="12" fill="#1f2937">v1 LLM planner</text>
+  <rect x="150" y="54" width="12" height="12" fill="#fdba74"/>
+  <text x="167" y="64" font-size="12" fill="#1f2937">v1 one subject</text>
+  <rect x="280" y="54" width="12" height="12" fill="#a3acb9"/>
+  <text x="297" y="64" font-size="12" fill="#1f2937">no planner, healthy index</text>
+  <rect x="482" y="54" width="12" height="12" fill="#2563eb"/>
+  <text x="498" y="64" font-size="12" fill="#1f2937">v2 vector planner, at least 2</text>
+  <rect x="20" y="72" width="12" height="12" fill="#ea580c"/>
+  <text x="37" y="82" font-size="12" fill="#1f2937">v2 one subject (1 run)</text>
+  <line x1="60" y1="273.5" x2="740" y2="273.5" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="277.5" font-size="11" fill="#6b7280" text-anchor="end">0.25</text>
+  <line x1="60" y1="217.0" x2="740" y2="217.0" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="221.0" font-size="11" fill="#6b7280" text-anchor="end">0.50</text>
+  <line x1="60" y1="160.5" x2="740" y2="160.5" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="164.5" font-size="11" fill="#6b7280" text-anchor="end">0.75</text>
+  <line x1="60" y1="104.0" x2="740" y2="104.0" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="52" y="108.0" font-size="11" fill="#6b7280" text-anchor="end">1.00</text>
+  <line x1="60" y1="330" x2="740" y2="330" stroke="#9ca3af" stroke-width="1"/>
+  <text x="52" y="334" font-size="11" fill="#6b7280" text-anchor="end">0</text>
+  <rect x="74.5" y="142.4" width="25" height="187.6" fill="#93c5fd"/>
+  <text x="87.0" y="137.4" font-size="10" text-anchor="middle" fill="#374151">0.83</text>
+  <rect x="103.5" y="160.5" width="25" height="169.5" fill="#fdba74"/>
+  <text x="116.0" y="155.5" font-size="10" text-anchor="middle" fill="#374151">0.75</text>
+  <rect x="132.5" y="104.0" width="25" height="226.0" fill="#a3acb9"/>
+  <text x="145.0" y="99.0" font-size="10" text-anchor="middle" fill="#374151">1.00</text>
+  <rect x="161.5" y="104.0" width="25" height="226.0" fill="#2563eb"/>
+  <text x="174.0" y="99.0" font-size="10" text-anchor="middle" fill="#374151">1.00</text>
+  <rect x="190.5" y="113.0" width="25" height="217.0" fill="#ea580c"/>
+  <text x="203.0" y="108.0" font-size="10" text-anchor="middle" fill="#374151">0.96</text>
+  <text x="145.0" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Recall</text>
+  <text x="145.0" y="365" font-size="11" text-anchor="middle" fill="#6b7280">candidates</text>
+  <rect x="244.5" y="146.9" width="25" height="183.1" fill="#93c5fd"/>
+  <text x="257.0" y="141.9" font-size="10" text-anchor="middle" fill="#374151">0.81</text>
+  <rect x="273.5" y="140.2" width="25" height="189.8" fill="#fdba74"/>
+  <text x="286.0" y="135.2" font-size="10" text-anchor="middle" fill="#374151">0.84</text>
+  <rect x="302.5" y="124.3" width="25" height="205.7" fill="#a3acb9"/>
+  <text x="315.0" y="119.3" font-size="10" text-anchor="middle" fill="#374151">0.91</text>
+  <rect x="331.5" y="124.3" width="25" height="205.7" fill="#2563eb"/>
+  <text x="344.0" y="119.3" font-size="10" text-anchor="middle" fill="#374151">0.91</text>
+  <rect x="360.5" y="124.3" width="25" height="205.7" fill="#ea580c"/>
+  <text x="373.0" y="119.3" font-size="10" text-anchor="middle" fill="#374151">0.91</text>
+  <text x="315.0" y="350" font-size="12" text-anchor="middle" fill="#1f2937">MRR</text>
+  <text x="315.0" y="365" font-size="11" text-anchor="middle" fill="#6b7280">candidates</text>
+  <rect x="414.5" y="113.0" width="25" height="217.0" fill="#93c5fd"/>
+  <text x="427.0" y="108.0" font-size="10" text-anchor="middle" fill="#374151">0.96</text>
+  <rect x="443.5" y="110.8" width="25" height="219.2" fill="#fdba74"/>
+  <text x="456.0" y="105.8" font-size="10" text-anchor="middle" fill="#374151">0.97</text>
+  <rect x="472.5" y="117.6" width="25" height="212.4" fill="#a3acb9"/>
+  <text x="485.0" y="112.6" font-size="10" text-anchor="middle" fill="#374151">0.94</text>
+  <rect x="501.5" y="117.6" width="25" height="212.4" fill="#2563eb"/>
+  <text x="514.0" y="112.6" font-size="10" text-anchor="middle" fill="#374151">0.94</text>
+  <rect x="530.5" y="119.8" width="25" height="210.2" fill="#ea580c"/>
+  <text x="543.0" y="114.8" font-size="10" text-anchor="middle" fill="#374151">0.93</text>
+  <text x="485.0" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Context</text>
+  <text x="485.0" y="365" font-size="11" text-anchor="middle" fill="#6b7280">relevance</text>
+  <rect x="584.5" y="178.6" width="25" height="151.4" fill="#93c5fd"/>
+  <text x="597.0" y="173.6" font-size="10" text-anchor="middle" fill="#374151">0.67</text>
+  <rect x="613.5" y="194.4" width="25" height="135.6" fill="#fdba74"/>
+  <text x="626.0" y="189.4" font-size="10" text-anchor="middle" fill="#374151">0.60</text>
+  <rect x="642.5" y="171.8" width="25" height="158.2" fill="#a3acb9"/>
+  <text x="655.0" y="166.8" font-size="10" text-anchor="middle" fill="#374151">0.70</text>
+  <rect x="671.5" y="174.1" width="25" height="155.9" fill="#2563eb"/>
+  <text x="684.0" y="169.1" font-size="10" text-anchor="middle" fill="#374151">0.69</text>
+  <rect x="700.5" y="187.6" width="25" height="142.4" fill="#ea580c"/>
+  <text x="713.0" y="182.6" font-size="10" text-anchor="middle" fill="#374151">0.63</text>
+  <text x="655.0" y="350" font-size="12" text-anchor="middle" fill="#1f2937">Completeness</text>
+  <text x="380" y="398" font-size="12" text-anchor="middle" fill="#374151">On a healthy index the planner keeps the quality of no planner and searches half the chunks.</text>
+</svg>

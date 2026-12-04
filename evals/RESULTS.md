@@ -70,6 +70,14 @@ The planner of version 2 replaces the LLM planner the homework asks for, because
 
 ### Version 1 against version 2, the same 30 questions
 
+![Chunking, version 1 and version 2](../docs/images/lever-chunking.svg)
+
+![retrieve_n, version 1 and version 2](../docs/images/lever-retrieve-n.svg)
+
+![top_k, version 1 and version 2](../docs/images/lever-top-k.svg)
+
+![The subject planner: none, one subject, the default](../docs/images/lever-planner.svg)
+
 | Configuration | Recall cand. v1 → v2 | MRR cand. v1 → v2 | Context relevance v1 → v2 | Completeness v1 → v2 |
 | --- | --- | --- | --- | --- |
 | Baseline | 0.83 → **1.00** | 0.81 → **0.91** | 0.96 → 0.94 | 0.67 → 0.69 |
@@ -81,6 +89,8 @@ The planner of version 2 replaces the LLM planner the homework asks for, because
 | `sentence_packing` | 0.96 → **1.00** | 0.96 → **1.00** | 0.95 → 0.96 | 0.68 → 0.70 |
 
 Version 2 of `retrieve_n` 20, `top_k` 5 and one subject is one run each.
+
+**No planner** is three runs of 2026-12-03 on the healthy index, with the reranker and without the subject filter ([`EXPERIMENTS.md`](EXPERIMENTS.md)): Recall 1.00, MRR 0.91, context relevance 0.94, completeness 0.70, the scores of the version 2 planner. On this corpus the planner does not raise the quality; it keeps it while the filter searches about half of the readable chunks, and it calls no model.
 
 ### Version 2, the levers against the baseline, 41 questions
 
@@ -112,6 +122,8 @@ Version 2 of `retrieve_n` 20, `top_k` 5 and one subject is one run each.
 
 BM25 and vector search for the same search query, each `retrieve_n`, with the access filter on both, fused by reciprocal-rank fusion.
 
+![Vector against hybrid search, version 1 and version 2](../docs/images/lever-hybrid.svg)
+
 | | Version 1 | Version 2 |
 | --- | --- | --- |
 | Recall of the candidates, against the vector baseline | 0.83 → 0.89 | 1.00 → 1.00 |
@@ -130,6 +142,8 @@ BM25 and vector search for the same search query, each `retrieve_n`, with the ac
 ## Exercise 4: query rewriting
 
 One `gpt-6-luna` call before retrieval turns the question into one to five search queries; each is searched, and the candidates are merged.
+
+![Rewriting off and on, version 1 and version 2](../docs/images/lever-rewriting.svg)
 
 | | Version 1 | Version 2 |
 | --- | --- | --- |
