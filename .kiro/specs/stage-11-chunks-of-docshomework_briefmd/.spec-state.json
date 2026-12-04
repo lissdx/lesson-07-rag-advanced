@@ -1,0 +1,29 @@
+{
+  "decisions": [
+    {
+      "id": "report",
+      "title": "What does the per-document line of the ingest chunks report show, now that each chunk has its own subjects?",
+      "options": [
+        "A: each subject with the number of the document's chunks that carry it, plus a line of subjects per chunk (mean, fewest to most)",
+        "B: one line per chunk, its subjects with their similarities (388 lines at the defaults)",
+        "C: each subject with its highest similarity among the document's chunks"
+      ],
+      "recommended": "A: each subject with the number of the document's chunks that carry it, plus a line of subjects per chunk (mean, fewest to most)",
+      "answer": "A: each subject with the number of the document's chunks that carry it, plus a line of subjects per chunk (mean, fewest to most)"
+    },
+    {
+      "id": "refusal-text",
+      "title": "The empty-subject-collection refusal says 'ingest chunks takes the subjects of each document from it'. Reword it to 'each chunk'?",
+      "options": [
+        "A: reword to 'takes the subjects of each chunk from it', with Requirement 2.4 and its test",
+        "B: keep the stage 7 text, as approved Requirement 2.4 says"
+      ],
+      "recommended": "A: reword to 'takes the subjects of each chunk from it', with Requirement 2.4 and its test",
+      "answer": "A, with Yuri's text: 'subject collection <name> holds no subjects; ingest chunks takes from it the subjects nearest to each chunk'"
+    }
+  ],
+  "blocking": "tasks.md is written; waiting for Yuri to review it and start the build.",
+  "context": {
+    "template": "stage-7-tagging-of-docshomework_briefmd (SubjectTaggingProcessorHandler) and the stage-10 tasks"
+  }
+}
