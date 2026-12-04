@@ -197,7 +197,7 @@ The filter here is always on. An earlier variant that dropped the filter when th
 
 The fix belongs to the vocabulary, not to the pipeline: rewrite the descriptions and split the broad subjects. No special cases in code.
 
-**Narrow questions outside the test set.** Six precise questions, written from the documents with their expected file and key facts, cover the two subjects that the test set lacks and two topics outside the vocabulary. They are kept outside the repository, as `eval_questions_narrow.jsonl`.
+**Narrow questions outside the test set.** Six precise questions, written from the documents with their expected file and key facts, cover the two subjects that the test set lacks and two topics outside the vocabulary. They are kept apart from the test set, in `evals/experiments/data/eval_questions_narrow.jsonl`.
 
 | Question | Topic | Leading subject (cosine) | Subjects in the sector | Expected file passes |
 | --- | --- | --- | --- | --- |
