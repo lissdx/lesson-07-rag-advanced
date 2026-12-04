@@ -1,0 +1,50 @@
+{
+  "phase": "tasks",
+  "decisions": [
+    {
+      "id": "lever-names",
+      "title": "What are the settings keys and parameters of Δ and the minimum, in [ingest.defaults]?",
+      "options": [
+        "tagging_sector and tagging_min_subjects (--tagging-sector, --tagging-min-subjects): named after the step, as rewriting_max_queries and planner_max_subjects; the next stage's planner Δ can be planner_sector",
+        "subject_sector and min_subjects (--subject-sector, --min-subjects)",
+        "sector_delta and min_subjects (--sector-delta, --min-subjects)"
+      ],
+      "recommended": "tagging_sector and tagging_min_subjects (--tagging-sector, --tagging-min-subjects): named after the step, as rewriting_max_queries and planner_max_subjects; the next stage's planner Δ can be planner_sector",
+      "answer": "tagging_sector and tagging_min_subjects (--tagging-sector, --tagging-min-subjects): named after the step, as rewriting_max_queries and planner_max_subjects; the next stage's planner Δ can be planner_sector"
+    },
+    {
+      "id": "report-similarities",
+      "title": "What does the report of ingest chunks show for the subjects of each document?",
+      "options": [
+        "Each subject with its similarity, two decimals (careers_titles_and_promotions 0.45), as the experiment script printed: shows why the sector took it",
+        "The names only, as today"
+      ],
+      "recommended": "Each subject with its similarity, two decimals (careers_titles_and_promotions 0.45), as the experiment script printed: shows why the sector took it",
+      "answer": "Each subject with its similarity, two decimals (careers_titles_and_promotions 0.45), as the experiment script printed: shows why the sector took it"
+    },
+    {
+      "id": "D3-shared-insert",
+      "title": "Where do the insert with its refusal mapping, and the count, live now that both kinds only insert into an empty collection?",
+      "options": [
+        "A: protected _insert_objects and _count_objects in WeaviateDatabase; insert_chunks, count_chunks, insert_subjects and count_subjects call them and keep their names, contracts and errors; refactors the stage 6 code of SubjectDatabase",
+        "B: ChunkDatabase.insert_chunks and count_chunks repeat the code of SubjectDatabase, as stage 6 left it in two places; SubjectDatabase untouched"
+      ],
+      "recommended": "A: protected _insert_objects and _count_objects in WeaviateDatabase; insert_chunks, count_chunks, insert_subjects and count_subjects call them and keep their names, contracts and errors; refactors the stage 6 code of SubjectDatabase",
+      "answer": "A: one insert and one count in WeaviateDatabase, used by both kinds; the two collectors keep their own reports"
+    },
+    {
+      "id": "requirement-3-2-wording",
+      "title": "Reword requirement 3.2 so that a value that is not a number is refused by the command line, as --chunk-size refuses one?",
+      "options": [
+        "Yes, as proposed: a number out of range is refused by the settings module with settings: <error>; a value that is not a number by the command line with its usage message",
+        "No: keep 3.2 and let the settings module refuse every value"
+      ],
+      "recommended": "Yes, as proposed: a number out of range is refused by the settings module with settings: <error>; a value that is not a number by the command line with its usage message",
+      "answer": "Yes, as proposed: a number out of range is refused by the settings module with settings: <error>; a value that is not a number by the command line with its usage message"
+    }
+  ],
+  "blocking": "Yuri's review of tasks.md",
+  "context": {
+    "template": "stage 6, .kiro/specs/stage-6-ingest-of-docshomework_briefmd/ (ingest subjects fills only an empty collection), and the method of evals/experiments/scripts/copy_with_vector_subjects.py, lines 30 to 64"
+  }
+}
