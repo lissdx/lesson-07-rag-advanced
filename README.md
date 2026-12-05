@@ -2,7 +2,42 @@
 
 The homework of Lesson 07 (RAG Advanced) of the DevOps Experts AI Engineer course: one production RAG pipeline over the NovaOps employee handbook and manager playbook, with an eval harness that proves every change. It is the retrieval core of the course's final project, the NovaOps internal assistant.
 
-Status: stages 1 to 3 (setup, ingest, query) are built and accepted. Stage 4, the eval, is built; its paid steps, the integration tests of its judges and the eval runs of the comparison plan, have not run yet, so `evals/RESULTS.md`, written from those runs, does not exist yet. The specs of the stages are in [`.kiro/specs/`](.kiro/specs/). Where everything lives: [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md).
+Status: done for the homework. Stages 1 to 11 are built and accepted; their specs are in [`.kiro/specs/`](.kiro/specs/). The comparison plan ran twice, on the first release (2026-12-02) and on the reworked pipeline (2026-12-04), and again with answer prompt 0.2.0. The results are in [`evals/RESULTS.md`](evals/RESULTS.md), the experiments between the two versions in [`evals/EXPERIMENTS.md`](evals/EXPERIMENTS.md), and the whole story, step by step, in [`docs/ENGINEERING_CASE_STUDY.md`](docs/ENGINEERING_CASE_STUDY.md). Where everything lives: [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md).
+
+## How it works
+
+![The pipelines of version 1 and version 2](docs/images/pipeline-v1-v2.svg)
+
+The lower half is the pipeline as it is now:
+
+- **Ingest, step 1, `uv run ingest subjects`:** the nine subjects of `data/subjects.json` are embedded into the subject collection `NovaOpsSubject`.
+- **Ingest, step 2, `uv run ingest chunks`:** each document is cut into chunks and every chunk is embedded; each chunk takes the subjects nearest to its own vector from `NovaOpsSubject`; the chunks are written into an empty collection, `NovaOpsChunk`.
+- **Query, `uv run query`:** the question is embedded, optionally after rewriting; the planner takes its subjects by the same vector from `NovaOpsSubject`; the search is filtered by access level, subjects and dates; an LLM reranker keeps 3 of 10 candidates; the answer states every relevant fact with its source file.
+
+## What it does
+
+Measured on 41 labelled questions, three runs per configuration ([`evals/RESULTS.md`](evals/RESULTS.md)):
+
+- **Finds the right documents:** every expected file reaches the answer model, in every run (Recall 1.00), while the subject filter searches about half of the chunks.
+- **Answers from them, completely:** faithfulness 0.99, completeness 0.86 with answer prompt 0.2.0; 0.88 with `sentence_packing`, hybrid search or rewriting.
+- **Keeps access:** no leak in 51 runs; in 36 runs audited chunk by chunk, not one manager chunk reached an employee question.
+- **Calls no LLM to tag or to plan:** ingest makes embedding requests only; a question makes two LLM calls, the reranker and the answer, plus one for rewriting when it is on.
+- **Refuses what it must:** every question with no answer in the documents, or none in the asked period, is refused.
+
+## Known problems
+
+- **The test set is easy for search.** Recall is at 1.00, so it cannot show what a lever of search is worth; harder questions are needed.
+- **Answers still miss about one key fact in seven** (completeness 0.86); part of that is the judge, part is key facts a good answer may skip.
+- **The `access` questions are answered, not refused,** with answer prompt 0.2.0: the answer gives what the `all` documents say. No manager text reaches it, but the refusal check counts no refusal.
+- **Context relevance cannot see a wrong file:** it asks whether a chunk is on topic, not whether it holds the answer.
+- **The reranker always keeps three chunks,** even when one holds the answer.
+- **`sentence_packing` loses `TOPIC_HOME_OFFICE`:** its larger chunk joins two topics and loses the subject the planner picks.
+- **The results file does not record the answer prompt,** so `evals.report` groups runs of the two prompt versions together; they are kept in separate folders.
+- **The faithfulness judge marks some derived arithmetic as unsupported,** such as a severance cap worked out from the formula.
+- **The thresholds were tuned on the test set itself:** the sector of 0.04 and both minimums of 2.
+- **The subject vocabulary of the homework is uneven:** `company_culture_and_norms` is too broad, and `managing_people` follows the audience rather than a topic.
+
+Not decided: which of `sentence_packing`, hybrid search and rewriting goes to production; a user interface over `uv run query`.
 
 ## The four exercises
 
@@ -91,7 +126,7 @@ One request costs about USD 0.0016 to 0.0046 at the defaults, and about USD 0.00
 
 `uv run python -m evals.main` runs the test set `runs` times (3 by default) with one set of run parameters, on the production collection or the one given with `--weaviate-collection`. It takes the run parameters of `[query.defaults]` as `--search`, `--rewriting` / `--no-rewriting`, `--rewriting-max-queries`, `--planner-max-subjects`, `--planner-sector`, `--planner-min-subjects`, `--retrieve-n` and `--top-k`, and the keys of `[evals.defaults]` as `--questions`, `--results` and `--runs`; `--help` lists them. Before any model call it checks the subject collection as query does. Each question runs through the query pipeline of `uv run query`; an answerable question is then scored with Recall@k and MRR and by three judges (faithfulness, context relevance, completeness), a refusal question by the refusal check, and every chunk is checked for the access level. A failed question is recorded and the run goes on. Each run prints a summary and saves one results file in `evals/results/`, named by its UTC start; the eval exits with 1 when a run found a chunk outside the asker's groups. `uv run python -m evals.report` reads the results files, groups the runs into configurations and prints Markdown tables with the mean and the spread of each metric; `--compare` compares the configurations of two files, also on the questions without a repair.
 
-One run of the eval costs about USD 0.79 to 2.58 at the defaults, and about USD 0.86 to 2.66 with the rewriting into five search queries and hybrid search. It makes the calls of query for each of the 41 questions, then `gpt-6.1-terra` calls at `reasoning_effort = "medium"`: three judge calls per answerable question (35) and one refusal check per refusal question (6), whose reasoning tokens are paid as output. The range assumes the query figures above, 1,000 to 4,000 reasoning tokens per judge call, three kept chunks of about 345 tokens, and the prices of `settings.toml`, checked on 2026-12-02; each 1,000 reasoning tokens more per judge call add about USD 0.56 to a run. The results files record the real tokens of each model: at the same prices, the run of the 30 questions before stage 9 in `evals/experiments/results-healthy-index/2026-12-04T06-12-23Z.json` spent tokens worth about USD 0.13, far below the range, because its reasoning tokens were; at as many tokens per request and per judge call, a run of the 41 questions comes to about USD 0.18. The results file names the planning step by its method, its subject collection and its sector, such as `vector: NovaOpsSubject, sector 0.04`, so the report keeps its runs apart from those of the LLM planner; it records the fingerprint of the test set too, so the report keeps the runs of the 30 questions apart from those of the 41 and does not compare them. The calculation is in "Cost" of [`.kiro/specs/stage-9-questions-of-docshomework_briefmd/design.md`](.kiro/specs/stage-9-questions-of-docshomework_briefmd/design.md), from "Cost" of [`.kiro/specs/stage-8-planning-of-docshomework_briefmd/design.md`](.kiro/specs/stage-8-planning-of-docshomework_briefmd/design.md) and [`.kiro/specs/stage-4-eval-of-docshomework_briefmd/design.md`](.kiro/specs/stage-4-eval-of-docshomework_briefmd/design.md).
+One run of the eval costs about USD 0.79 to 2.58 at the defaults, and about USD 0.86 to 2.66 with the rewriting into five search queries and hybrid search. It makes the calls of query for each of the 41 questions, then `gpt-6.1-terra` calls at `reasoning_effort = "medium"`: three judge calls per answerable question (35) and one refusal check per refusal question (6), whose reasoning tokens are paid as output. The range assumes the query figures above, 1,000 to 4,000 reasoning tokens per judge call, three kept chunks of about 345 tokens, and the prices of `settings.toml`, checked on 2026-12-02; each 1,000 reasoning tokens more per judge call add about USD 0.56 to a run. The results files record the real tokens of each model: at the same prices, the run of the 30 questions before stage 9 in `evals/experiments/results-healthy-index/2026-12-04T06-12-23Z.json` spent tokens worth about USD 0.13, far below the range, because its reasoning tokens were; at as many tokens per request and per judge call, a run of the 41 questions comes to about USD 0.18. With answer prompt 0.2.0 the answers are longer, and the measured runs of the 41 questions cost about USD 0.21 each. The results file names the planning step by its method, its subject collection and its sector, such as `vector: NovaOpsSubject, sector 0.04`, so the report keeps its runs apart from those of the LLM planner; it records the fingerprint of the test set too, so the report keeps the runs of the 30 questions apart from those of the 41 and does not compare them. The calculation is in "Cost" of [`.kiro/specs/stage-9-questions-of-docshomework_briefmd/design.md`](.kiro/specs/stage-9-questions-of-docshomework_briefmd/design.md), from "Cost" of [`.kiro/specs/stage-8-planning-of-docshomework_briefmd/design.md`](.kiro/specs/stage-8-planning-of-docshomework_briefmd/design.md) and [`.kiro/specs/stage-4-eval-of-docshomework_briefmd/design.md`](.kiro/specs/stage-4-eval-of-docshomework_briefmd/design.md).
 
 The settings module is built from `settings.toml` by the `settings-from-toml` skill in [`.agents/skills/settings-from-toml/`](.agents/skills/settings-from-toml/), linked for Claude Code from `.claude/skills/`.
 
