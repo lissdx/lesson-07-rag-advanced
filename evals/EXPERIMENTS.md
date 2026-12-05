@@ -41,7 +41,7 @@ What we checked on 2026-12-02 and 2026-12-03, after the comparison plan of [`RES
 **Consequences:**
 
 - The 3 baseline runs of `RESULTS.md` (C1) and the five levers C2–C6 were measured on the broken index.
-- The baseline was run again on the rebuilt collection: results files `2026-12-03T03-34-03Z`, `T03-40-51Z` and `T03-47-27Z` in `results/`.
+- The baseline was run again on the rebuilt collection: results files `2026-12-03T03-34-03Z`, `T03-40-51Z` and `T03-47-27Z` in `experiments/results-healthy-index/`.
 - The rebuilt collection carries the subjects of its second ingest, so it differs from the old one in its tags as well as in its index.
 - These three files have the same configuration as the old C1, so `evals.report` groups the six runs into one configuration. Compare them in a folder of their own.
 

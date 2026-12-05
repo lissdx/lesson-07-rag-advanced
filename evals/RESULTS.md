@@ -2,8 +2,10 @@
 
 The comparison plan of the homework, run twice on the same pipeline code base:
 
-- **Version 1, 2026-12-02:** the first release. A vector index of `NovaOpsChunk` that could not reach 61 of its 388 chunks; three subjects per document, tagged by an LLM; an LLM subject planner; 30 questions. Results files in [`results/`](results/).
-- **Version 2, 2026-12-04:** after the rework of stages 5 to 11. A healthy index; subjects of each chunk, picked by its own vector; a vector subject planner with a minimum of two subjects; 41 questions. Results files in [`experiments/results-healthy-index/`](experiments/results-healthy-index/).
+- **Version 1, 2026-12-02:** the first release. A vector index of `NovaOpsChunk` that could not reach 61 of its 388 chunks; three subjects per document, tagged by an LLM; an LLM subject planner; 30 questions. Results files in [`results/v1/`](results/v1/).
+- **Version 2, 2026-12-04:** after the rework of stages 5 to 11. A healthy index; subjects of each chunk, picked by its own vector; a vector subject planner with a minimum of two subjects; 41 questions. Results files in [`results/v2/prompt-0.1.0/`](results/v2/prompt-0.1.0/), and with answer prompt 0.2.0 in [`results/v2/prompt-0.2.0/`](results/v2/prompt-0.2.0/).
+
+Each folder holds the runs of one comparison plan only, because `evals.report` groups the runs of a folder by their parameters, and a results file does not record the answer prompt. The experiments between the two versions keep their results files in [`experiments/`](experiments/).
 
 Every number below comes from those files, read by `uv run python -m evals.report --results <folder>` and `--compare`. A mean is over the runs of a configuration; the range in brackets is the lowest and highest run. The story of how version 1 became version 2 is in [`docs/ENGINEERING_CASE_STUDY.md`](../docs/ENGINEERING_CASE_STUDY.md); the experiments between them are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
@@ -147,7 +149,7 @@ Version 2 of `retrieve_n` 20, `top_k` 5 and one subject is one run each.
 
 ### Version 2 with answer prompt 0.2.0, the levers again, 41 questions
 
-Every lever was run again after answer prompt 0.2.0 became the default (see "Beyond the homework: the answer prompt"), into [`experiments/results-answer-prompt/`](experiments/results-answer-prompt/).
+Every lever was run again after answer prompt 0.2.0 became the default (see "Beyond the homework: the answer prompt"), into [`results/v2/prompt-0.2.0/`](results/v2/prompt-0.2.0/).
 
 | Configuration | Runs | Recall cand. | MRR cand. | Recall kept | Context relevance | Faithfulness | Completeness | Completeness, `cross_source` | USD per run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -248,7 +250,7 @@ Give a complete answer: state every fact in the documents that is relevant to th
 - **Watch the `access` questions.** Their answers still come only from `all` documents (no leak), but with the new prompt the model gives what those documents say instead of stopping at "the documents do not say", so the refusal check counts no refusal in three runs, against one in three before.
 - **The cost:** the answers are longer, so the answer step costs about USD 0.029 per run of 41 questions instead of 0.025, and the judges, which read the answers, about USD 0.03 more.
 - **A check by rollback is already in the table:** answer prompt 0.1.0 is the version 2 baseline, run on the same day with nothing else different. Version 1 cannot be run again with prompt 0.2.0: its broken index and its LLM tags no longer exist.
-- The results files do not record the prompt, so `eval-report` would group these runs with the baseline. They are kept in their own folder, [`experiments/results-answer-prompt/`](experiments/results-answer-prompt/), and compared by question.
+- The results files do not record the prompt, so `eval-report` would group these runs with the baseline. They are kept in their own folder, [`results/v2/prompt-0.2.0/`](results/v2/prompt-0.2.0/), and compared by question.
 
 ## Why completeness stayed at 0.7
 
@@ -306,7 +308,7 @@ Prices of `settings.toml`: `gpt-6-luna` USD 0.10 / 0.50 and `gpt-6.1-terra` USD 
 
 ## Configurations and results files, version 2
 
-| Configuration | Collection, chunks | Results files in `experiments/results-healthy-index/` |
+| Configuration | Collection, chunks | Results files in `results/v2/prompt-0.1.0/` |
 | --- | --- | --- |
 | Baseline: vector search, no rewriting, planner sector 0.04, at least 2 subjects, `retrieve_n` 10, `top_k` 3 | `NovaOpsChunk`, 388 | `2026-12-04T10-40-41Z`, `T11-29-11Z`, `T11-38-38Z` |
 | `--retrieve-n 20` | `NovaOpsChunk`, 388 | `2026-12-04T12-17-23Z` |
@@ -317,7 +319,7 @@ Prices of `settings.toml`: `gpt-6-luna` USD 0.10 / 0.50 and `gpt-6.1-terra` USD 
 | `sentence_packing` chunking | `NovaOpsChunkSentencePackingChunkSubjects`, 281 | `2026-12-04T11-48-12Z`, `T11-57-39Z`, `T12-07-46Z` |
 
 
-With answer prompt 0.2.0, in [`experiments/results-answer-prompt/`](experiments/results-answer-prompt/), where `eval-report` groups them by their parameters:
+With answer prompt 0.2.0, in [`results/v2/prompt-0.2.0/`](results/v2/prompt-0.2.0/):
 
 | Configuration | Collection, chunks | Results files |
 | --- | --- | --- |
@@ -329,7 +331,7 @@ With answer prompt 0.2.0, in [`experiments/results-answer-prompt/`](experiments/
 | `--rewriting` | `NovaOpsChunk`, 388 | `2026-12-04T18-35-40Z`, `T19-46-53Z`, `T19-58-30Z` |
 | `sentence_packing` chunking | `NovaOpsChunkSentencePackingChunkSubjects`, 281 | `2026-12-04T17-15-42Z`, `T17-39-13Z`, `T17-50-17Z` |
 
-The configurations and results files of version 1 are in [`results/`](results/), and its full write-up, as it stood on 2026-12-03, is `git show f21e51d:evals/RESULTS.md`.
+The configurations and results files of version 1 are in [`results/v1/`](results/v1/), and its full write-up, as it stood on 2026-12-03, is `git show f21e51d:evals/RESULTS.md`.
 
 ## Good, bad, next
 

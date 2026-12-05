@@ -203,7 +203,7 @@ def test_write_results_file_records_the_similarities_in_the_order_of_the_planner
 
 
 def test_read_results_file_reads_a_file_saved_before_the_vector_planner():
-    path = REPOSITORY_ROOT / "evals" / "results" / "2026-12-02T11-27-21Z.json"
+    path = REPOSITORY_ROOT / "evals" / "results" / "v1" / "2026-12-02T11-27-21Z.json"
     data = json.loads(path.read_text())
     assert "similarities" not in data["questions"][0]["search_queries"][0]
     record = read_results_file(path)
