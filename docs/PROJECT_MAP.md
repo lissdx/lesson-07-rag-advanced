@@ -74,9 +74,13 @@ lesson-07-rag-advanced/
 │   ├── PROJECT_MAP.md
 │   ├── HOMEWORK_BRIEF.md
 │   ├── UI_BRIEF.md
-│   └── ENGINEERING_CASE_STUDY.md
+│   ├── ENGINEERING_CASE_STUDY.md
+│   └── ui-stages/
+│       └── ui-stage-1-repository-preparation.md
 ├── src/
 │   ├── CLAUDE.md
+│   ├── ui/
+│   │   └── CLAUDE.md
 │   └── rag_advanced/
 │       ├── __init__.py
 │       ├── settings.py
@@ -160,18 +164,18 @@ lesson-07-rag-advanced/
 | Path | Holds | Purpose |
 | --- | --- | --- |
 | `README.md` | What the project is, the four exercises, where the data comes from and the development commands | Entry point for a person or an agent |
-| `CLAUDE.md` | How an agent works here: names, uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
+| `CLAUDE.md` | How an agent works here: names, which hold for every language except those marked as the Python code's; uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
 | `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down`; `migrate` and `doctor` run with the subcommand `chunks`, on the production chunk collection | Prepare the project and check that it is ready, before ingest |
 | `pyproject.toml` | The Python package, its dependencies and the pytest settings, whose `pythonpath` lets the tests import `evals` | Install and run everything with `uv` |
 | `settings.toml` | The non-secret settings of ingest (with `subjects_source` of `[ingest.defaults]`, the subject file of `ingest subjects`, and `tagging_sector` and `tagging_min_subjects`, the levers of the vector tagging of `ingest chunks`), query (with `planner_sector` and `planner_min_subjects` of `[query.defaults]`, the levers of the vector planner) and the eval (with the models of its judges), the empty `[migrate.defaults]` and `[doctor.defaults]`, and the shared access groups, embedding model, Weaviate connection and `[weaviate.collections]`, the names of the production collections keyed by the kind | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
 | `.python-version` | The Python version of the project | Read by `uv` to pick the interpreter |
-| `.gitignore` | What git does not track: the IDE, secrets, the environment, caches and local vector stores | Keeps `.env` and `.venv` out of git |
+| `.gitignore` | What git does not track: the IDE, secrets, the environment, caches, local vector stores, and the frontend's npm packages and TypeScript build info | Keeps `.env`, `.venv` and `node_modules/` out of git |
 | `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
 | `.agents/skills/settings-from-toml/` | The skill that builds the settings module and its tests from `settings.toml` | Run after every change to `settings.toml`; read by Codex |
 | `.claude/skills/settings-from-toml` | A link to the same skill | Lets Claude Code find it |
 | `.kiro/steering/` | The rules Kiro reads before it writes a spec, a design or code: `specs-from-stages.md`, how a spec is written from one UI stage; `implementation-rules.md`, the Implementation Agent Rules, the same text as in `src/CLAUDE.md` | Read by Spec Builder and every Kiro agent; a change to a rule is made in both copies |
-| `.kiro/specs/` | The specs of the stages, one folder per stage: `requirements.md`, `design.md`, `tasks.md` | The rules the code follows; read a stage's spec before building or changing it |
+| `.kiro/specs/` | The specs, one folder per stage, each with `requirements.md`, `design.md` and `tasks.md`: the homework specs, `stage-<N>-…/`, written from `docs/HOMEWORK_BRIEF.md`; and the UI specs, `ui-stage-<N>-<name>/`, each written from its stage document by the rules of `.kiro/steering/specs-from-stages.md` | The rules the code follows; read a stage's spec before building or changing it |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
 | `data/handbook/`, `data/manager_playbook/` | The NovaOps corpus, copied from the course lab, with frontmatter per document | What the pipeline ingests and retrieves from |
@@ -191,8 +195,11 @@ lesson-07-rag-advanced/
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
 | `docs/UI_BRIEF.md` | The web page of the RAG: why it is built, the screen and the happy path, how the page, the server and the query pipeline work together, where each part lives, the stack, the look, the UI stages and the open questions | The background of every UI stage; read first by whoever writes a UI spec |
+| `docs/ui-stages/` | One stage document per UI stage, `ui-stage-<N>-<name>.md`, numbered in the order of the roadmap in `docs/UI_BRIEF.md` | The one source of a UI spec's requirements; its "Done when" is the spec's acceptance |
 | `docs/ENGINEERING_CASE_STUDY.md` | The story of the work: the first release, the two root causes, the vector planner and its results | For readers outside the project, such as course mates |
-| `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
+| `src/CLAUDE.md` | The project rules of the Python code and the Implementation Agent Rules, which hold for all code | Loaded when an agent works on a file under `src/`; imported by `tests/CLAUDE.md` and `evals/CLAUDE.md` |
+| `src/ui/` | The frontend workspace: from UI stage 2 an npm project of its own; today only its rules | The web page over the query pipeline, built in the UI stages |
+| `src/ui/CLAUDE.md` | The rules of the frontend: TypeScript and React, reuse, boundaries, pinned dependencies, the current stage only | Loaded by Claude Code when an agent works on a file under `src/ui/` |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
 | `src/rag_advanced/db/` | `collection_definition.py`, the kinds of collection (`chunks`, `subjects`) with the definition of each, its properties and what each holds, and the collection state; `weaviate_database.py`, `WeaviateDatabase`, the one Weaviate client, opened with the connection from the settings, the check, creation and deletion of a collection of either kind, and the insert and the count that both kinds use; `chunk_database.py`, `ChunkDatabase`, built on it, which inserts, counts and searches chunks and never deletes or replaces one; `subject_database.py`, `SubjectDatabase`, built on it, which inserts and counts subjects, each with the id derived from its name, searches them by vector for the vector tagging of ingest and the vector planner of query, and never deletes or replaces one; `collection_guard.py`, the required `--weaviate-collection` and the question asked before a production collection is changed, and `collection_hints.py`, what the commands say to run for a missing, differing, empty, already filled or incomplete collection | The one place that knows the database; ingest, query, the eval, the setup and the doctor take it from here |

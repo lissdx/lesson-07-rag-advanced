@@ -22,3 +22,7 @@ dist/
 
 # Local vector stores: ingest builds them again
 store/
+
+# Frontend (src/ui/): npm packages and TypeScript build info; its build output goes to dist/, ignored above
+node_modules/
+*.tsbuildinfo

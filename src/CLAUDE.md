@@ -1,9 +1,13 @@
 # Code rules
 
-The rules for writing and changing the code under `src/` and `tests/`.
-Claude Code loads this file when an agent works on a file under `src/`;
-`tests/CLAUDE.md` imports it for `tests/`. The names of the project are
-in the root `CLAUDE.md`, "Names".
+The rules for writing and changing code. Claude Code loads this file when
+an agent works on a file under `src/`, `src/ui/` included;
+`tests/CLAUDE.md` and `evals/CLAUDE.md` import it. "Project rules" are the
+conventions of the Python code: `src/rag_advanced/`, `tests/` and
+`evals/`; the conventions of the frontend, `src/ui/`, are in
+`src/ui/CLAUDE.md`. The Implementation Agent Rules hold for every code
+change in the repository, the frontend included. The names of the project
+are in the root `CLAUDE.md`, "Names".
 
 ## Project rules
 

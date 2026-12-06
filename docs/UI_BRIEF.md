@@ -99,9 +99,9 @@ The stages live in [`docs/ui-stages/`](ui-stages/), one file per stage, `ui-stag
 3. **Chat on a stand-in.** The chat and the composer with the access level; a stand-in in the browser answers with a sample: the running indicator, then a sample cited answer.
 4. **Stage log on a stand-in.** The log below the composer; the stand-in plays sample stage rows one by one before its answer.
 5. **Server with sample data.** The FastAPI server: `GET /health`, and `POST /api/query`, which streams the sample run of stage 4 from its fixtures as SSE; the stand-in is removed; `make dev-backend`, `make test-backend`. No model call.
-6. **Real answers.** The server runs the query pipeline once per question; the stream carries a `stage` event as each step ends, with its name and time, from yapypl's spans, and the real `answer`. Checked with model calls on Yuri's word.
+6. **Real answers.** The server runs the query pipeline once per question; the stream carries a `stage` event as each step ends, with its name and time, from yapypl's spans, and the real `answer`. Checked with model calls on the engineer's word.
 7. **What each step took and gave.** The pipeline adds to each step's event what the step took and what it gave; a log row opens to show them.
-8. **Screenshot.** One run on Yuri's word; the screenshot and how to start the page go into the README.
+8. **Screenshot.** One run on the engineer's word; the screenshot and how to start the page go into the README.
 
 ## 6. Engineering Principles
 
@@ -111,7 +111,7 @@ The stages live in [`docs/ui-stages/`](ui-stages/), one file per stage, `ui-stag
 - The page changes the pipeline only where stage 7 says; the command `query` and the eval answer as before.
 - The event format has one owner, the server's schemas, and its tests pin it.
 - Pin the Kiro Crew revision and the versions of assistant-ui's packages.
-- No model call without Yuri's word.
+- No model call without the engineer's word.
 
 ## 7. MVP Success Criteria
 

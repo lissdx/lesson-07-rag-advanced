@@ -4,6 +4,8 @@ The starting point for writing the spec of this project. It says what the homewo
 
 Read with it: [`README.md`](../README.md), [`docs/PROJECT_MAP.md`](PROJECT_MAP.md), [`CLAUDE.md`](../CLAUDE.md) and [`src/CLAUDE.md`](../src/CLAUDE.md).
 
+The work goes on after the homework with a web page over the query pipeline. The page is not part of the homework; it is built in UI stages and described in [`UI_BRIEF.md`](UI_BRIEF.md).
+
 ## Goal
 
 An employee or a manager of NovaOps asks a question about company rules. The assistant searches only the documents this person may read, picks the passages that answer the question, and cites the source file of every claim. When the readable documents do not answer the question, it says so. An eval shows, with numbers, whether a change improved the search and the answer.

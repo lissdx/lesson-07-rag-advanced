@@ -1,0 +1,48 @@
+{
+  "decisions": [
+    {
+      "id": "root-names",
+      "title": "Root CLAUDE.md has Python-only names rules with no scope. How are they scoped?",
+      "options": [
+        "A: add scope lines to root CLAUDE.md (Names, Code rules)",
+        "B: leave root CLAUDE.md; src/ui/CLAUDE.md lists the root rules that do not apply"
+      ],
+      "recommended": "A: add scope lines to root CLAUDE.md (Names, Code rules)",
+      "answer": "A: add scope lines to root CLAUDE.md (Names, Code rules)"
+    },
+    {
+      "id": "brief-pointer",
+      "title": "Who adds the pointer to UI_BRIEF.md in docs/HOMEWORK_BRIEF.md?",
+      "options": [
+        "A: the build adds the one sentence, as the stage asks",
+        "B: the engineer adds it; the acceptance only checks it"
+      ],
+      "recommended": "A: the build adds the one sentence, as the stage asks",
+      "answer": "B: the engineer adds it; the acceptance only checks it"
+    },
+    {
+      "id": "lab-reading",
+      "title": "crew-sdk-chat-lab is outside this session's directories. Read it before the design?",
+      "options": [
+        "A: the engineer adds it with /add-dir; the design compares its spec workflow",
+        "B: no reading; take .kiro/steering/specs-from-stages.md as the adaptation"
+      ],
+      "recommended": "A: the engineer adds it with /add-dir; the design compares its spec workflow",
+      "answer": "B: no reading; take .kiro/steering/specs-from-stages.md as the adaptation"
+    },
+    {
+      "id": "steering-name",
+      "title": "Rule 3 of specs-from-stages.md says 'an open question for Yuri'; Requirement 5.3 keeps its wording. Which name does it carry?",
+      "options": [
+        "A: rule 3 says 'the engineer', like rule 5",
+        "B: rule 3 keeps 'Yuri', as Requirement 5.3 says"
+      ],
+      "recommended": "A: rule 3 says 'the engineer', like rule 5",
+      "answer": "A: rule 3 says 'the engineer', like rule 5"
+    }
+  ],
+  "blocking": "All tasks are built and checked; waiting for the engineer's acceptance of the stage. Nothing is committed.",
+  "context": {
+    "template": ".kiro/specs/stage-11-chunks-of-docshomework_briefmd (spec format); .kiro/steering/specs-from-stages.md (existing workflow)"
+  }
+}
