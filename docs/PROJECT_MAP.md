@@ -20,6 +20,9 @@ lesson-07-rag-advanced/
 │   └── skills/
 │       └── settings-from-toml  -> ../../.agents/skills/settings-from-toml
 ├── .kiro/
+│   ├── steering/
+│   │   ├── specs-from-stages.md
+│   │   └── implementation-rules.md
 │   └── specs/
 ├── devenv/
 │   └── docker/
@@ -70,6 +73,7 @@ lesson-07-rag-advanced/
 ├── docs/
 │   ├── PROJECT_MAP.md
 │   ├── HOMEWORK_BRIEF.md
+│   ├── UI_BRIEF.md
 │   └── ENGINEERING_CASE_STUDY.md
 ├── src/
 │   ├── CLAUDE.md
@@ -166,6 +170,7 @@ lesson-07-rag-advanced/
 | `.env.example` | The names of the secrets, without values | Copied to `.env`, which holds the real key |
 | `.agents/skills/settings-from-toml/` | The skill that builds the settings module and its tests from `settings.toml` | Run after every change to `settings.toml`; read by Codex |
 | `.claude/skills/settings-from-toml` | A link to the same skill | Lets Claude Code find it |
+| `.kiro/steering/` | The rules Kiro reads before it writes a spec, a design or code: `specs-from-stages.md`, how a spec is written from one UI stage; `implementation-rules.md`, the Implementation Agent Rules, the same text as in `src/CLAUDE.md` | Read by Spec Builder and every Kiro agent; a change to a rule is made in both copies |
 | `.kiro/specs/` | The specs of the stages, one folder per stage: `requirements.md`, `design.md`, `tasks.md` | The rules the code follows; read a stage's spec before building or changing it |
 | `devenv/docker/compose.yaml` | The local stack for development: one Weaviate node, ports bound to `127.0.0.1` | Start it before ingest and query |
 | `scripts/` | Operational scripts that `src/` does not import; `weaviate-ready.sh` waits until the local Weaviate answers ready | Run by the `Makefile` |
@@ -185,6 +190,7 @@ lesson-07-rag-advanced/
 | `evals/experiments/` | The scripts, data, reports and results files of the experiments in `EXPERIMENTS.md`, with the session's working notes; in `data/`, `eval_questions_narrow.jsonl` and `eval_questions_topics.jsonl`, the record of where the narrow and topic questions of the test set came from | Kept for history: to check or rerun an experiment; not part of the application or of the eval |
 | `docs/PROJECT_MAP.md` | This map | Where everything lives |
 | `docs/HOMEWORK_BRIEF.md` | What the homework asks, what is decided and where, why the code is cut into these handlers, what is open | Read first by whoever writes the spec |
+| `docs/UI_BRIEF.md` | The web page of the RAG: why it is built, the screen and the happy path, how the page, the server and the query pipeline work together, where each part lives, the stack, the look, the UI stages and the open questions | The background of every UI stage; read first by whoever writes a UI spec |
 | `docs/ENGINEERING_CASE_STUDY.md` | The story of the work: the first release, the two root causes, the vector planner and its results | For readers outside the project, such as course mates |
 | `src/CLAUDE.md` | The code rules and the Implementation Agent Rules | Loaded when an agent works on code; imported by `tests/CLAUDE.md` |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |

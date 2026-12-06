@@ -94,7 +94,7 @@ Kiro Crew's IntelliJ theme, light (`data-theme="intellij-light"`): a light grey 
 
 The stages live in [`docs/ui-stages/`](ui-stages/), one file per stage, `ui-stage-<N>-<name>.md`. A spec is written from exactly one stage file and lives in `.kiro/specs/ui-stage-<N>-<name>/`; the stage's "Done when" is its acceptance. A stage starts when the previous one works.
 
-1. **Repository preparation.** The places and the rules, no code: `src/ui/` with its `CLAUDE.md`; the line in `src/CLAUDE.md`; the rule that a UI spec is written from one stage file, in `.kiro/steering/`; the page's entries in `.gitignore` and `docs/PROJECT_MAP.md`; a pointer from `HOMEWORK_BRIEF.md` to this brief.
+1. **Repository preparation.** The places and the rules, no code: `src/ui/` with its `CLAUDE.md`; the line in `src/CLAUDE.md`; the page's entries in `.gitignore` and `docs/PROJECT_MAP.md`; a pointer from `HOMEWORK_BRIEF.md` to this brief.
 2. **Dependencies and an empty page.** The Vite project in `src/ui/` with the stack of 4.4, Crew's style files and their script, assistant-ui installed; `make ui-setup`, `make vendor`, `make dev`, `make build`. Done when `make dev` opens an empty page with its title in the look of 4.5 and `make build` passes.
 3. **Chat on a stand-in.** The chat and the composer with the access level; a stand-in in the browser answers with a sample: the running indicator, then a sample cited answer.
 4. **Stage log on a stand-in.** The log below the composer; the stand-in plays sample stage rows one by one before its answer.
