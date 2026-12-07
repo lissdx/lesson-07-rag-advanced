@@ -7,8 +7,7 @@
  * dispatch as the listener of the run's reports, so the server's events reach
  * the stage log; it returns the answer as one message: the text, then one
  * document source per cited file. A failure reaches the chat as the error of
- * the message. In UI stage 6 the query pipeline takes the sample run's place
- * behind QueryExecution, and the events and the page do not change.
+ * the message.
  */
 import { useMemo, useReducer, type ReactNode } from 'react'
 import {

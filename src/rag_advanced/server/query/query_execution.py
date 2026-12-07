@@ -11,14 +11,12 @@ class QueryExecution(ABC):
     """Runs one checked request and reports its run as events.
 
     The router passes each accepted request to one query execution and streams what it
-    yields. In UI stage 5 the execution is the sample run. In UI stage 6 the query pipeline
-    takes the sample run's place behind QueryExecution, and the events and the page do not
-    change.
+    yields. The server's execution is PipelineQueryExecution, which runs the query pipeline.
     """
 
     @abstractmethod
     def run(self, query_request: QueryRequest) -> AsyncIterator[QueryRunEvent]:
-        """Yield the run's events in order: the start, the note, each stage as it ends, the answer.
+        """Yield the run's events in order: the start, each stage as it ends, the answer.
 
         Raise when the run fails; the router turns the exception into the error event.
         """

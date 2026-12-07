@@ -19,7 +19,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-server = ["fastapi[standard-no-fastapi-cloud-cli]>=0.165.2"]
+server = [
+    "fastapi[standard-no-fastapi-cloud-cli]>=0.165.2",
+    "opentelemetry-api>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+]
 
 [project.scripts]
 migrate = "rag_advanced.migrate.main:main"

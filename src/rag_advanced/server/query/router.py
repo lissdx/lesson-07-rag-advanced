@@ -3,8 +3,7 @@
 The transport only: it checks the request before any event, passes it to the query
 execution of query_execution(), and writes each event the execution yields as one SSE
 message. An exception of the execution becomes the error event, and the exception goes to
-the server's log only. In UI stage 6 the query pipeline takes the sample run's place behind
-QueryExecution, and the events and the page do not change.
+the server's log only.
 """
 
 import logging
@@ -21,7 +20,6 @@ from rag_advanced.query.query_pipeline.shared.query_request import (
     check_query_request,
 )
 from rag_advanced.server.query.query_execution import QueryExecution
-from rag_advanced.server.query.sample_query_execution import SampleQueryExecution
 from rag_advanced.server.query.schemas import ErrorEvent, QueryRefusal, QueryRequestBody, QueryStreamEvent
 
 router = APIRouter(prefix="/api")
@@ -29,9 +27,9 @@ RUN_FAILED_MESSAGE = "The run failed on the server."
 _logger = logging.getLogger(__name__)
 
 
-def query_execution() -> QueryExecution:
-    """The query execution of the server: the sample run."""
-    return SampleQueryExecution()
+def query_execution(request: Request) -> QueryExecution:
+    """The query execution of the server, which its lifespan created when it started."""
+    return request.app.state.query_execution
 
 
 async def checked_query_request(request: Request) -> QueryRequest:

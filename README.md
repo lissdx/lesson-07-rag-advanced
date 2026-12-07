@@ -14,6 +14,12 @@ The lower half is the pipeline as it is now:
 - **Ingest, step 2, `uv run ingest chunks`:** each document is cut into chunks and every chunk is embedded; each chunk takes the subjects nearest to its own vector from `NovaOpsSubject`; the chunks are written into an empty collection, `NovaOpsChunk`.
 - **Query, `uv run query`:** the question is embedded, optionally after rewriting; the planner takes its subjects by the same vector from `NovaOpsSubject`; the search is filtered by access level, subjects and dates; an LLM reranker keeps 3 of 10 candidates; the answer states every relevant fact with its source file.
 
+## The web page
+
+![The web page: a manager's question, the cited answer with its sources, and the stage log of the runs](docs/images/web-page.png)
+
+The page asks the same query pipeline as `uv run query`: a question at an access level, then the cited answer with its sources, and below it the stage log, one row per step of the run as it ends, with its time. How to start it: [Development](#development).
+
 ## What it does
 
 Measured on 41 labelled questions, three runs per configuration ([`evals/RESULTS.md`](evals/RESULTS.md)):
@@ -37,7 +43,7 @@ Measured on 41 labelled questions, three runs per configuration ([`evals/RESULTS
 - **The thresholds were tuned on the test set itself:** the sector of 0.04 and both minimums of 2.
 - **The subject vocabulary of the homework is uneven:** `company_culture_and_norms` is too broad, and `managing_people` follows the audience rather than a topic.
 
-Not decided: which of `sentence_packing`, hybrid search and rewriting goes to production; a user interface over `uv run query`.
+Not decided: which of `sentence_packing`, hybrid search and rewriting goes to production.
 
 ## The four exercises
 
@@ -75,7 +81,7 @@ The eval checks every rule of the test set before any model call.
 
 ## Development
 
-Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running. The web page in `src/ui/` needs Node.js 22.13 or later, with the npm it ships; it was checked with Node.js 26.0.0 and npm 11.12.1. Its server, in `src/rag_advanced/server/`, needs the optional extra `server` of `pyproject.toml`, and in this stage no Weaviate and no key.
+Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running. The web page in `src/ui/` needs Node.js 22.13 or later, with the npm it ships; it was checked with Node.js 26.0.0 and npm 11.12.1. Its server, in `src/rag_advanced/server/`, needs the optional extra `server` of `pyproject.toml`, Weaviate running with its filled chunk and subject collections, and the OpenAI key in `.env`.
 
 The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; before the first `make setup`, copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
 
@@ -89,8 +95,8 @@ Run the commands from the repository root.
 | Install the web page's packages from `src/ui/package-lock.json`; run it again when the lockfile changes | `make ui-setup` |
 | Start the web page at `http://127.0.0.1:5173`; it answers through the server of `make dev-backend`, started in a terminal of its own, and stops when the port is taken | `make dev` |
 | Type-check the web page and build it into `src/ui/dist/` | `make build` |
-| Install the server's packages, the extra `server` (FastAPI, Uvicorn, HTTPX); a later `uv sync` without the extra, such as the one of `make setup`, removes them | `make backend-setup` |
-| Start the server at `http://127.0.0.1:9300`, reloading on a change of its code, with Swagger UI at `http://127.0.0.1:9300/docs`; it stops when the port is taken or the extra is missing | `make dev-backend` |
+| Install the server's packages, the extra `server` (FastAPI, Uvicorn, HTTPX, the OpenTelemetry SDK); a later `uv sync` without the extra, such as the one of `make setup`, removes them | `make backend-setup` |
+| Check the project with `doctor chunks` and `doctor subjects`, then, when both are ready, start the server at `http://127.0.0.1:9300` with the real pipeline, reloading on a change of its code, with Swagger UI at `http://127.0.0.1:9300/docs`; it stops when a check of `doctor` fails, the port is taken or the extra is missing | `make dev-backend` |
 | Run the server's tests, which `uv run pytest` leaves out; no model call | `make test-backend` |
 | Set up the environment | `uv sync` |
 | Fill an empty chunk collection from `data/`: chunk and embed every document, take each chunk's subjects by vector from the subject collection, then insert all chunks into the empty collection; calls OpenAI (cost below) | `uv run ingest chunks --weaviate-collection <name>` |
@@ -107,7 +113,7 @@ Run the commands from the repository root.
 | Run the tests against the local Weaviate, on a collection of their own; no model call | `uv run pytest -m weaviate` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
 
-The web page needs two terminals: `make dev-backend` in one, `make dev` in the other, then `http://127.0.0.1:5173` in the browser. The page sends each question to `POST /api/query`, which the Vite dev server forwards to the server, and reads the run as Server-Sent Events; the contract is documented in `src/rag_advanced/server/query/schemas.py`, its one owner. In this stage the server plays a sample run and calls no model.
+To run the web page with real answers, in this order: Weaviate running, with its subject and chunk collections filled (`make setup`, then `uv run migrate subjects`, `uv run ingest subjects --weaviate-collection NovaOpsSubject` and `uv run ingest chunks --weaviate-collection NovaOpsChunk`, below); the OpenAI key in `.env`; the extra `server`, with `make backend-setup`; the server, with `make dev-backend` in one terminal, which runs `doctor chunks` and `doctor subjects` first and starts the server only when both are ready; the page, with `make dev` in another terminal; then `http://127.0.0.1:5173` in the browser. The page sends each question to `POST /api/query`, which the Vite dev server forwards to the server, and reads the run as Server-Sent Events: a stage as each step of the query pipeline ends, then the cited answer; the contract is documented in `src/rag_advanced/server/query/schemas.py`, its one owner. Each question asked in the page is a real run that calls OpenAI and costs money, as one request of `uv run query`: about USD 0.0016 to 0.0046 at the defaults, at the assumptions and the prices of the paragraph on `uv run query` below; the runs of the eval with answer prompt 0.2.0 measured about USD 0.0007 to 0.0008 per question, at about 170 reasoning tokens per call. The page serves one chat at a time: two questions that run at once, such as from two browser tabs, may mix their steps.
 
 The production collections are named in `[weaviate.collections]` of `settings.toml`, one per kind: `NovaOpsChunk` under `chunks`, which query, the eval and the doctor read and nothing else changes, and `NovaOpsSubject` under `subjects`, the collection of the subject vocabulary. `migrate`, `ingest` and `doctor` take the kind as a required subcommand, `chunks` or `subjects`; `uv run migrate`, `uv run ingest` and `uv run doctor` without one are refused. `migrate`, `ingest`, `doctor` and the eval take the collection with `--weaviate-collection <name>`; without it, `migrate subjects` and `doctor subjects` use the production subject collection, and `migrate chunks`, `doctor chunks` and the eval the production chunk collection. `ingest chunks`, `ingest subjects` and `migrate <kind> --recreate` require it, so that nothing writes or deletes a collection that nobody named; when they name a production collection of either kind, they first ask "This is the production collection <name>. Are you sure? (yes/no)" and go on only after `yes`. Every ingest fills only an empty collection; to fill a collection again, `uv run migrate <kind> --recreate --weaviate-collection <name>` empties it first. An experiment, such as another chunking, gets a collection of its own: `uv run migrate chunks --weaviate-collection <name>` creates it, `uv run ingest chunks --weaviate-collection <name> ...` fills it, and it is kept, so later eval runs measure it with `--weaviate-collection <name>` without a new ingest.
 

@@ -1,12 +1,10 @@
-"""Tests of the FastAPI application of the server: its health, its OpenAPI document, Swagger UI, and no key."""
+"""Tests of the FastAPI application of the server: its health, its OpenAPI document, Swagger UI, and its resources."""
 
 import json
 
-import pytest
 from fastapi.testclient import TestClient
 
 from rag_advanced.server.main import app
-from rag_advanced.server.query import sample_query_execution
 
 SCHEMA_NAMES = (
     "QueryRequestBody",
@@ -17,19 +15,6 @@ SCHEMA_NAMES = (
     "AnswerEvent",
     "ErrorEvent",
 )
-
-
-@pytest.fixture
-def client(monkeypatch):
-    """A client of the app, with no OpenAI key in the environment and no wait in the sample run."""
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-
-    async def no_wait(seconds: float) -> None:
-        pass
-
-    monkeypatch.setattr(sample_query_execution, "sleep", no_wait)
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def test_server_main_health_returns_ok(client):
@@ -59,9 +44,15 @@ def test_server_main_docs_returns_swagger_ui(client):
     assert "swagger-ui" in response.text
 
 
-def test_server_main_answers_without_an_openai_key(client):
-    with client.stream("POST", "/api/query", json={"question": "Q?", "access_level": "employee"}) as response:
-        data_lines = [line for line in response.iter_lines() if line.startswith("data:")]
+def test_server_main_opens_the_query_resources_once_per_start(query_resources_opener):
+    with TestClient(app) as client:
+        for question in ("First?", "Second?", "Third?"):
+            body = {"question": question, "access_level": "employee"}
+            with client.stream("POST", "/api/query", json=body) as response:
+                assert response.status_code == 200
+                list(response.iter_lines())
+        assert query_resources_opener.opened == 1
+        assert query_resources_opener.closed == 0
 
-    assert response.status_code == 200
-    assert json.loads(data_lines[-1].removeprefix("data:"))["type"] == "answer"
+    assert query_resources_opener.opened == 1
+    assert query_resources_opener.closed == 1

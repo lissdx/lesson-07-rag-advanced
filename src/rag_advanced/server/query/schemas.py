@@ -8,15 +8,15 @@ An accepted request gets one response of type text/event-stream. Each event is o
 message whose data is one JSON object; its field type names it:
 
   start   question, access_level   the request as the server received it; always first
-  note    text                     a line about the run, shown below its start
+  note    text                     a line about the run, shown below its start; a run may send none
   stage   name, duration_ms        a step of the pipeline, sent when it ends
   answer  text, sources            the whole cited answer; ends a successful run
   error   message                  a short message; ends a failed run
 
-A stream sends start, then note, then one stage per step in the pipeline's order, then
-answer. Its last event is answer or error, and the server ends the response after it. An
-error may come after any event, the start included, or before the start. The server
-writes nothing else: no traceback, no path, no setting.
+A stream sends start, then a note when the run gives one, then one stage per step as it
+ends, then answer. Its last event is answer or error, and the server ends the response
+after it. An error may come after any event, the start included, or before the start. The
+server writes nothing else: no traceback, no path, no setting.
 """
 
 from typing import Annotated, Literal
