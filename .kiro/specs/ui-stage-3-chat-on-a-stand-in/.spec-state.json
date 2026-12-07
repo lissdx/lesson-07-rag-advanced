@@ -1,0 +1,62 @@
+{
+  "decisions": [
+    {
+      "id": "thread-extras",
+      "title": "The registry's Thread also brings edit, regenerate, branch picker, stop, attachments, dictation, feedback, export, suggestions and load-earlier. What stays?",
+      "options": [
+        "A: trim our copy: remove every out-of-scope or functionless control; keep copy and scroll to bottom",
+        "B: trim to the stage's Requirement 1 list only; the copy action goes too",
+        "C: keep the supplied Thread whole; edit, regenerate and stop work where the runtime supports them"
+      ],
+      "recommended": "A: trim our copy: remove every out-of-scope or functionless control; keep copy and scroll to bottom",
+      "answer": "A: trim our copy: remove every out-of-scope or functionless control; keep copy and scroll to bottom"
+    },
+    {
+      "id": "access-default",
+      "title": "Which access level is selected when the page opens, and does the choice stay for the next question?",
+      "options": [
+        "A: employee selected at start; the choice stays until the page is reloaded",
+        "B: nothing selected; the composer does not submit until a value is chosen; the choice then stays",
+        "C: employee selected at start and again after each question"
+      ],
+      "recommended": "A: employee selected at start; the choice stays until the page is reloaded",
+      "answer": "A: employee selected at start; the choice stays until the page is reloaded"
+    },
+    {
+      "id": "docs-place",
+      "title": "Where are the selected runtime, the installed components and the stand-in integration documented?",
+      "options": [
+        "A: rows of docs/PROJECT_MAP.md plus a head comment in the runtime module; no new document",
+        "B: a new docs/UI_FRONTEND.md, linked from docs/PROJECT_MAP.md",
+        "C: the engineer adds a section to docs/UI_BRIEF.md before the build; the build checks it"
+      ],
+      "recommended": "A: rows of docs/PROJECT_MAP.md plus a head comment in the runtime module; no new document",
+      "answer": "A: rows of docs/PROJECT_MAP.md plus a head comment in the runtime module; no new document"
+    },
+    {
+      "id": "sample-shape",
+      "title": "What does the sample answer say, and how does it show what the stand-in received?",
+      "options": [
+        "A: one sample for both levels; first line marks it a demonstration and names the access level and the question; handbook sources only",
+        "B: one sample per access level; the manager's also cites a manager_playbook file"
+      ],
+      "recommended": "A: one sample for both levels; first line marks it a demonstration and names the access level and the question; handbook sources only",
+      "answer": "A, changed by the engineer: one fixed text; its facts are not checked against the files of data/ (draft Requirement 8.6 removed)"
+    },
+    {
+      "id": "browser-check",
+      "title": "Who checks the drawn chat in a browser (items 2 to 10 of Done when)?",
+      "options": [
+        "A: the build checks what needs no browser; then the engineer goes through a checklist in their own browser",
+        "B: the agent checks through the dashboard browser after the engineer allows 127.0.0.1:5173",
+        "C: the build drives a headless browser (Playwright via npx, pinned, outside package.json)"
+      ],
+      "recommended": "A: the build checks what needs no browser; then the engineer goes through a checklist in their own browser",
+      "answer": "A: the build checks what needs no browser; then the engineer goes through a checklist in their own browser"
+    }
+  ],
+  "blocking": "The engineer's approval of requirements.md before the design phase starts.",
+  "context": {
+    "template": ".kiro/specs/ui-stage-2-frontend-foundation (spec format); assistant-ui registry item thread, style radix-nova (chat components)"
+  }
+}
