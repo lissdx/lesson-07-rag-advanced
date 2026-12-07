@@ -91,9 +91,19 @@
       ],
       "recommended": "A: a scripted Node stand-in on 127.0.0.1:9300 in the session's scratch folder, for the browser check only; nothing added to the project",
       "answer": "B: the browser check covers only the server stopped before and during a run; refusal and error event by the server's tests only"
+    },
+    {
+      "id": "cap-check-runs",
+      "title": "The design's cap check (V18) feeds 60 runs, every third failed after two steps: 460 lines, so the cap of 500 is never reached. How many runs does task 9.4 feed?",
+      "options": [
+        "90 runs (690 lines): runs 26 to 90 kept, 22 failed, 497 lines",
+        "60 runs, as the design names"
+      ],
+      "recommended": "90 runs (690 lines): runs 26 to 90 kept, 22 failed, 497 lines",
+      "answer": "90 runs (690 lines): runs 26 to 90 kept, 22 failed, 497 lines"
     }
   ],
-  "blocking": "Waiting for the engineer's review of tasks.md and a word on the cap check's 90 runs, which differ from the design's V18.",
+  "blocking": "Tasks 1 to 11 are done; waiting for the engineer's browser check, lines 1 to 8 of V20 (task 12.1).",
   "context": {
     "template": ".kiro/specs/ui-stage-4-stage-log-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts (the sample run the server takes over); src/rag_advanced/query/query_pipeline/shared/query_request.py (the request check); assistant-ui examples/with-react-router (the reading of the stream)"
   }
