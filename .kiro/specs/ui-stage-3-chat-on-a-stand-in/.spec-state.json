@@ -85,7 +85,7 @@
       "answer": "A: remove it, with any index.css line written for it; any other unused package stops the build"
     }
   ],
-  "blocking": "The engineer's approval of design.md before the tasks phase.",
+  "blocking": "The engineer's review of tasks.md; the build starts only on the engineer's approval.",
   "context": {
     "template": ".kiro/specs/ui-stage-2-frontend-foundation (spec format); assistant-ui registry item thread, style radix-nova (chat components)"
   }
