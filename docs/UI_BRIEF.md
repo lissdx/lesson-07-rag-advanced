@@ -74,12 +74,12 @@ FastAPI is an optional extra of the package, `server`, so the commands and the e
 | Vite | The development server (instant reload, the `/api` proxy to FastAPI) and the production build |
 | npm | Installs the page's packages and pins them in `package-lock.json`, as in the lab |
 | Tailwind CSS 4 | Styling through utility classes, used by assistant-ui's components and by ours |
-| Crew style files (vendored) | Kiro Crew's IntelliJ light palette, fonts and base styles; shadcn's variables are defined from them |
+| IntelliJ Light theme (one CSS file of ours) | The colours of Kiro Crew's `intellij-light` palette; shadcn's variables are defined from them |
 | `tw-animate-css` | The animations of assistant-ui's components: the running indicator, a message or a log row appearing |
 | Lucide React | Icons: send, spinner, check, error |
 | assistant-ui (`@assistant-ui/react`, MIT) | The chat: the message list, the composer, the running state; its runtime owns the messages |
 | `@assistant-ui/react-markdown`, `remark-gfm` | Render the answer as Markdown: lists, bold, tables |
-| `class-variance-authority`, the `cn` helper | Combine Tailwind classes inside the components that assistant-ui's installer copies in |
+| shadcn/ui (`components.json`, `class-variance-authority`, the `cn` helper) | The component infrastructure that assistant-ui's installer builds on: it copies the components into our code and combines their Tailwind classes |
 | `eventsource-parser` | Reads the server's SSE stream (from stage 5) |
 | FastAPI | The server's HTTP interface: `GET /health`, `POST /api/query`; OpenAPI and Swagger UI |
 | Uvicorn (in `fastapi[standard]`) | The ASGI server under FastAPI; `fastapi dev` runs it with reload |
@@ -88,14 +88,14 @@ FastAPI is an optional extra of the package, `server`, so the commands and the e
 
 ### 4.5 The look
 
-Kiro Crew's IntelliJ theme, light (`data-theme="intellij-light"`): a light grey background (`--bg: #eff0f2`), a blue accent (`--accent: #5a8fd4`), and Crew's fonts, Space Grotesk for text and JetBrains Mono for code. Crew's style files are vendored by a script from a pinned Kiro Crew revision, with Crew's Apache-2.0 `LICENSE` and `NOTICE` beside them. assistant-ui's components take their colours from shadcn's CSS variables (`--background`, `--foreground`, `--muted`, `--border`, …), and Crew has its own (`--bg`, `--text`, `--muted`): one layer defines shadcn's variables from Crew's tokens. The same name can mean different things: Crew's `--muted` is a text colour, shadcn's a background.
+The colours of Kiro Crew's IntelliJ Light theme: a light grey background (`--bg: #eff0f2`) and a blue accent (`--accent: #5a8fd4`). The source is the `intellij-light` palette of Kiro Crew at revision `d8aee993243489b4cbfb5fa4b91151dfbf39d7d3`, `website/src/styles/theme-palettes.css`, lines 627 to 651, under Apache-2.0. Only its colour values are taken, into one CSS file of ours, with the source and the licence named beside them. assistant-ui's components take their colours from shadcn's CSS variables (`--background`, `--foreground`, `--muted`, `--border`, …), and that file defines them from the palette's values. The same name can mean different things: the palette's `--muted` is a text colour and becomes shadcn's `--muted-foreground`; shadcn's `--muted` is a background. The page uses the system font.
 
 ## 5. Implementation Roadmap: the UI stages
 
 The stages live in [`docs/ui-stages/`](ui-stages/), one file per stage, `ui-stage-<N>-<name>.md`. A spec is written from exactly one stage file and lives in `.kiro/specs/ui-stage-<N>-<name>/`; the stage's "Done when" is its acceptance. A stage starts when the previous one works.
 
 1. **Repository preparation.** The places and the rules, no code: `src/ui/` with its `CLAUDE.md`; the line in `src/CLAUDE.md`; the page's entries in `.gitignore` and `docs/PROJECT_MAP.md`; a pointer from `HOMEWORK_BRIEF.md` to this brief.
-2. **Dependencies and an empty page.** The Vite project in `src/ui/` with the stack of 4.4, Crew's style files and their script, assistant-ui installed; `make ui-setup`, `make vendor`, `make dev`, `make build`. Done when `make dev` opens an empty page with its title in the look of 4.5 and `make build` passes.
+2. **Dependencies and an empty page.** The Vite project in `src/ui/` with the stack of 4.4, the IntelliJ Light theme file, assistant-ui installed; `make ui-setup`, `make dev`, `make build`. Done when `make dev` opens an empty page titled "NovaOps RAG" in the look of 4.5 and `make build` passes.
 3. **Chat on a stand-in.** The chat and the composer with the access level; a stand-in in the browser answers with a sample: the running indicator, then a sample cited answer.
 4. **Stage log on a stand-in.** The log below the composer; the stand-in plays sample stage rows one by one before its answer.
 5. **Server with sample data.** The FastAPI server: `GET /health`, and `POST /api/query`, which streams the sample run of stage 4 from its fixtures as SSE; the stand-in is removed; `make dev-backend`, `make test-backend`. No model call.
@@ -105,12 +105,12 @@ The stages live in [`docs/ui-stages/`](ui-stages/), one file per stage, `ui-stag
 
 ## 6. Engineering Principles
 
-- Reuse before rewrite: the lab's layout and configuration; assistant-ui's components and examples.
+- Reuse before rewrite: assistant-ui's components and examples; the lab as the reference for the repository's organization.
 - Small stages; each works before the next starts.
 - No library and no layer before a stage needs it.
 - The page changes the pipeline only where stage 7 says; the command `query` and the eval answer as before.
 - The event format has one owner, the server's schemas, and its tests pin it.
-- Pin the Kiro Crew revision and the versions of assistant-ui's packages.
+- Pin the versions of the page's packages, assistant-ui's above all; name the Kiro Crew revision the palette comes from.
 - No model call without the engineer's word.
 
 ## 7. MVP Success Criteria
@@ -120,17 +120,16 @@ A question asked on the page shows the running indicator, the stage rows as the 
 ## 8. Project References
 
 - The RAG: [`HOMEWORK_BRIEF.md`](HOMEWORK_BRIEF.md), [`PROJECT_MAP.md`](PROJECT_MAP.md); `create_query_pipeline` and the request in `src/rag_advanced/query/main.py`; what the eval records per step in `evals/results_file.py`.
-- The lab, `crew-sdk-chat-lab` (https://github.com/lissdx/crew-sdk-chat-lab; local copy `/Users/lissdx/dev/ai-engineering/CrewApps/crew-sdk-chat-lab`), the model to copy from: `docs/BRIEF.md`, `docs/stages/`, `docs/backend.md`, `Makefile`, `ui/vite.standalone.config.ts`, `scripts/vendor_kirocrew.py`. Its files may be copied and adapted.
-- Kiro Crew: https://github.com/kirodotdev/KiroCrew, at the lab's `CREW_SHA` `d8aee993243489b4cbfb5fa4b91151dfbf39d7d3`; the source of the style files.
+- The lab, `crew-sdk-chat-lab` (https://github.com/lissdx/crew-sdk-chat-lab; local copy `/Users/lissdx/dev/ai-engineering/CrewApps/crew-sdk-chat-lab`): a reference for the repository's organization and the stage-by-stage work, read, not copied: `docs/BRIEF.md`, `docs/stages/`, `docs/backend.md`, `Makefile`, `ui/vite.standalone.config.ts`.
+- Kiro Crew: https://github.com/kirodotdev/KiroCrew, at revision `d8aee993243489b4cbfb5fa4b91151dfbf39d7d3`; the source of the IntelliJ Light palette, `website/src/styles/theme-palettes.css`, lines 627 to 651.
 - assistant-ui: https://www.assistant-ui.com/docs; `examples/with-react-router` in https://github.com/assistant-ui/assistant-ui (Vite; a backend's SSE stream read through `useExternalStoreRuntime` and `eventsource-parser`).
 
 ## 9. Current Status
 
-2026-12-06: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). No UI stage has started.
+2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is next.
 
 ## 10. Open Questions
 
 - **OQ-1. Where a step's "took → gave" comes from (stage 7).** The handler records it, a span attribute carries it, or a wrapper around each handler call takes it; yapypl v0.1.0 has no middleware.
-- **OQ-2. Which Crew style files (stage 2).** The lab's whole `index.css` with everything it imports, or only the tokens, palettes and theme that `hello-world` takes; and how the fonts are loaded.
-- **OQ-3. A refused request or a failed run (stage 5).** Proposed: an `error` event, so that the indicator stops and the page says what happened.
-- **OQ-4. Two questions at the same time** share the Weaviate and OpenAI clients; whether the Weaviate client allows it is not checked. A known limit while the page serves one user.
+- **OQ-2. A refused request or a failed run (stage 5).** Proposed: an `error` event, so that the indicator stops and the page says what happened.
+- **OQ-3. Two questions at the same time** share the Weaviate and OpenAI clients; whether the Weaviate client allows it is not checked. A known limit while the page serves one user.
