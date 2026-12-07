@@ -191,8 +191,9 @@ The application must handle:
 - A request rejected by the server before streaming starts.
 - A server-side failure after streaming starts.
 - An unavailable server.
-- An interrupted stream or a stream that ends without a valid final answer.
-- Invalid response data or an invalid event sequence.
+- An interrupted stream or a stream that ends without a final answer.
+
+The frontend passes on the messages of the stream as they come, with no analysis of their content or order.
 
 The design must define the HTTP error responses and SSE failure semantics.
 
