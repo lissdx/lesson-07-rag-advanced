@@ -46,12 +46,12 @@ The user:
 4. Sees individual completed pipeline steps appear in the Stage Log, one by one.
 5. Sees the name and duration of each completed step.
 6. Receives the complete sample cited answer after the last step has been reported.
-7. Can inspect the completed Stage Log by scrolling through it.
+7. Can scroll through the Stage Log, back to earlier runs, and compare them.
 8. Can submit another question.
 
 The chat retains previous questions and answers.
 
-The Stage Log displays the current or most recently completed query run.
+The Stage Log keeps every run of the page, one after another, so that runs can be compared.
 
 ## Requirements
 
@@ -66,6 +66,8 @@ Each completed step is represented by one row containing:
 - Completion indicator.
 
 Rows appear in execution order.
+
+The runs are numbered in order. Each run opens with a start line naming the access level and the question, and closes with an end line.
 
 The Stage Log must be independently scrollable when its content exceeds the available space. The chat and its composer must remain usable.
 
@@ -89,14 +91,12 @@ The Stage Log must be identifiable as demonstration data.
 
 When a question is submitted:
 
-- Clear the Stage Log of the previous run.
+- Append the start line of the new run below the earlier runs.
 - Preserve the existing assistant-ui running indicator.
 - Append each completed step to the Stage Log as the stand-in reports it.
 - Return the complete sample cited answer after all sample steps have been reported.
 
-When the run completes, retain its Stage Log until the next question is submitted or the page is reloaded.
-
-The log must contain only the steps of the current or most recently completed run.
+When the run completes, append its end line. The Stage Log keeps every run of the page, in order, until the page is reloaded. It keeps at most 500 lines; past that, the oldest runs are dropped whole.
 
 Changing the access level during a run must not affect that run.
 
@@ -104,7 +104,7 @@ Preserve the existing restriction of one running request at a time.
 
 ### 4. Integration Boundary
 
-The Stage Log must display progress reported by the query execution mechanism.
+The Stage Log must display progress reported by the query execution mechanism. The start line, the steps and the end line are reported by the run; the Stage Log presentation measures nothing.
 
 The Stage Log presentation must not generate its own simulated pipeline execution or maintain a separate sequence of execution timers.
 
@@ -159,7 +159,6 @@ Preserve the existing Python application, CLI commands and evaluation framework.
 - Expandable step details.
 - Failed or refused query handling.
 - Persistent Stage Log history.
-- Browsing the logs of previous query runs.
 - Concurrent query execution.
 - LLM token streaming.
 - Authentication and authorization.
@@ -176,7 +175,7 @@ Preserve the existing Python application, CLI commands and evaluation framework.
 8. The complete cited answer appears only after all sample steps have been reported.
 9. The Stage Log can be scrolled independently of the chat.
 10. The completed Stage Log remains visible after the answer arrives.
-11. Submitting another question clears the previous Stage Log and starts a new sample run.
+11. Submitting another question appends a new numbered run below the earlier ones; each run shows its start line, its steps and its end line, and the earlier runs stay.
 12. Previous chat messages remain visible, and concurrent submissions remain prevented.
 13. Reloading the page clears the conversation and Stage Log.
 14. The integration boundary permits replacing the stand-in with HTTP/SSE without modifying the chat or Stage Log presentation components.
