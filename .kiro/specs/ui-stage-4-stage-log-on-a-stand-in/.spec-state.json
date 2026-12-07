@@ -84,7 +84,7 @@
       "answer": "A: a one-off Node script in the session's scratch folder feeds 60 sample runs to stageLogReducer and checks lines, whole runs and numbers; nothing added to the project"
     }
   ],
-  "blocking": "All tasks are done; the stage waits for the engineer's acceptance and commit.",
+  "blocking": null,
   "context": {
     "template": ".kiro/specs/ui-stage-3-chat-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts and src/ui/src/runtime/query-runtime-provider.tsx (the run of a question)"
   }

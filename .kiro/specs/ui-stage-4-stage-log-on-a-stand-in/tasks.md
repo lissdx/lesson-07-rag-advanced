@@ -1,6 +1,6 @@
 # Tasks: UI stage 4, Stage log on a stand-in
 
-Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then changed with the stage document (commit `51ea8b7`) and the engineer's answers, and [`design.md`](design.md), approved on 2026-12-07.
+Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then changed with the stage document (commit `51ea8b7`) and the engineer's answers, and [`design.md`](design.md), approved on 2026-12-07. Built and accepted by the engineer on 2026-12-07; committed and pushed by the engineer as `baa0f3a` on `main`; nothing committed by the build.
 
 **Rulings that hold for every task.**
 
