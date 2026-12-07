@@ -8,3 +8,4 @@ How a spec of a UI stage is written. Read by Spec Builder and by any agent that 
 4. **"Done when" is the acceptance.** The stage's "Done when" becomes the spec's acceptance criteria.
 5. **Stages run in order.** A stage starts only when the previous stage works and is accepted: its "Done when" is met and the engineer has accepted it.
 6. **The homework specs stay.** The specs of the homework's stages 1 to 11, the folders `.kiro/specs/stage-<N>-…/`, keep their folders and their numbering. They were written from `docs/HOMEWORK_BRIEF.md`, not by these rules.
+7. **Bind a later stage by its result.** A spec binds a later stage by the result that must hold, never by the files or the steps that stage may use.
