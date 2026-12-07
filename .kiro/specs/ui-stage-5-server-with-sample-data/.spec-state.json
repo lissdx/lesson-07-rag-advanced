@@ -50,10 +50,51 @@
       ],
       "recommended": "Add the lab folder with /add-dir; the design reads it",
       "answer": "Design without reading the lab: what the project takes from it, the repository's layout, is in docs/UI_BRIEF.md, sections 4.2 and 4.3"
+    },
+    {
+      "id": "fastapi-extra",
+      "title": "Which FastAPI extra does the optional extra 'server' take?",
+      "options": [
+        "A: fastapi[standard-no-fastapi-cloud-cli]: fastapi dev, Uvicorn, HTTPX; no FastAPI Cloud command, no sentry-sdk (53 packages)",
+        "B: fastapi[standard], as UI_BRIEF 4.4 names it, with FastAPI Cloud's command and its packages (59 packages)"
+      ],
+      "recommended": "A: fastapi[standard-no-fastapi-cloud-cli]: fastapi dev, Uvicorn, HTTPX; no FastAPI Cloud command, no sentry-sdk (53 packages)",
+      "answer": "A: fastapi[standard-no-fastapi-cloud-cli]: fastapi dev, Uvicorn, HTTPX; no FastAPI Cloud command, no sentry-sdk (53 packages)"
+    },
+    {
+      "id": "event-name",
+      "title": "Where does an SSE event carry its name?",
+      "options": [
+        "A: in its JSON payload, field 'type'; FastAPI validates, serializes and documents the event models in /openapi.json",
+        "B: in the SSE 'event:' field via ServerSentEvent; payloads without 'type'; OpenAPI may not show the payload schemas"
+      ],
+      "recommended": "A: in its JSON payload, field 'type'; FastAPI validates, serializes and documents the event models in /openapi.json",
+      "answer": "A: in its JSON payload, field 'type'; FastAPI validates, serializes and documents the event models in /openapi.json"
+    },
+    {
+      "id": "server-address",
+      "title": "Who owns the server's address 127.0.0.1:9300, which make dev-backend and the Vite proxy both need?",
+      "options": [
+        "A: two places, each naming the other: Makefile BACKEND_HOST/BACKEND_PORT and the proxy target in vite.config.ts; a check through the proxy shows they agree",
+        "B: the Makefile owns it and passes it to Vite in NOVAOPS_SERVER_ORIGIN; npm run dev without make then fails"
+      ],
+      "recommended": "A: two places, each naming the other: Makefile BACKEND_HOST/BACKEND_PORT and the proxy target in vite.config.ts; a check through the proxy shows they agree",
+      "answer": "A: two places, each naming the other: Makefile BACKEND_HOST/BACKEND_PORT and the proxy target in vite.config.ts; a check through the proxy shows they agree"
+    },
+    {
+      "id": "failure-check",
+      "title": "How does the browser check see a refusal and an error event, which the real server never sends to the page?",
+      "options": [
+        "A: a scripted Node stand-in on 127.0.0.1:9300 in the session's scratch folder, for the browser check only; nothing added to the project",
+        "B: the browser check covers only the server stopped before and during a run; refusal and error event by the server's tests only",
+        "C: a switch in the server's code that makes the sample run fail"
+      ],
+      "recommended": "A: a scripted Node stand-in on 127.0.0.1:9300 in the session's scratch folder, for the browser check only; nothing added to the project",
+      "answer": "B: the browser check covers only the server stopped before and during a run; refusal and error event by the server's tests only"
     }
   ],
-  "blocking": "Waiting for the engineer's approval of requirements.md before the design.",
+  "blocking": "Waiting for the engineer's review of tasks.md and a word on the cap check's 90 runs, which differ from the design's V18.",
   "context": {
-    "template": ".kiro/specs/ui-stage-4-stage-log-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts (the sample run the server takes over); src/rag_advanced/query/query_pipeline/shared/query_request.py (the request check)"
+    "template": ".kiro/specs/ui-stage-4-stage-log-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts (the sample run the server takes over); src/rag_advanced/query/query_pipeline/shared/query_request.py (the request check); assistant-ui examples/with-react-router (the reading of the stream)"
   }
 }
