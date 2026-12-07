@@ -32,8 +32,8 @@
       "answer": "Neither: runs come from one chat, one at a time; the trace is observed for the whole server; overlapping runs may mix their steps, a known limit (UI_BRIEF OQ-3), not solved in this stage; src/rag_advanced/query/main.py does not change"
     }
   ],
-  "blocking": "Waiting for the engineer's review of the revised requirements.md.",
+  "blocking": "Waiting for the engineer's review of design.md.",
   "context": {
-    "template": ".kiro/specs/ui-stage-5-server-with-sample-data (spec format); src/rag_advanced/query/main.py (how query builds and runs the pipeline); src/rag_advanced/doctor/main.py (the checks before the start); src/rag_advanced/server/query/ (the boundary QueryExecution)"
+    "template": ".kiro/specs/ui-stage-5-server-with-sample-data (spec format); src/rag_advanced/query/main.py (how query builds and runs the pipeline); src/rag_advanced/doctor/main.py (the checks before the start); yapypl README 'Tracing' (the call spans and the global tracer provider)"
   }
 }
