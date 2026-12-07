@@ -33,6 +33,7 @@
     }
   ],
   "blocking": null,
+  "acceptance": "Accepted by the engineer on 2026-12-07; committed and pushed by the engineer as e998723 on main.",
   "context": {
     "template": ".kiro/specs/ui-stage-5-server-with-sample-data (spec format); src/rag_advanced/query/main.py (how query builds and runs the pipeline); src/rag_advanced/doctor/main.py (the checks before the start); yapypl README 'Tracing' (the call spans and the global tracer provider)"
   }

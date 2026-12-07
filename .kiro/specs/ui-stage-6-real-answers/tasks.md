@@ -1,6 +1,6 @@
 # Tasks: UI stage 6, Real answers
 
-Built from [`requirements.md`](requirements.md), approved on 2026-12-07 after the engineer's changes of the stage document and of `docs/UI_BRIEF.md`, and [`design.md`](design.md), approved on 2026-12-07. One fact of the design was corrected after its approval, before these tasks: `uv run pytest` does not remove the extra `server` (UI stage 5, tasks 2.5 and 5.4); only `uv sync` does.
+Built from [`requirements.md`](requirements.md), approved on 2026-12-07 after the engineer's changes of the stage document and of `docs/UI_BRIEF.md`, and [`design.md`](design.md), approved on 2026-12-07. One fact of the design was corrected after its approval, before these tasks: `uv run pytest` does not remove the extra `server` (UI stage 5, tasks 2.5 and 5.4); only `uv sync` does. Built on 2026-12-07 from commit `b7bff8c`, and accepted by the engineer on 2026-12-07; committed and pushed by the engineer as `e998723` on `main`; nothing committed by the build.
 
 **Rulings that hold for every task.**
 
