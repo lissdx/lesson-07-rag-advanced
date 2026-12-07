@@ -1,0 +1,39 @@
+{
+  "decisions": [
+    {
+      "id": "shared-checks",
+      "title": "Where does the server take the start checks and their words? Today most are written inside main() of the command query, and the eval holds copies of two.",
+      "options": [
+        "A: move the checks the server needs out of main() into functions of query/main.py; query prints the same; the server calls them; evals/main.py unchanged, its copies reported",
+        "B: as A, and the eval calls the same functions too, so its two copies go; evals/main.py changes, its output does not"
+      ],
+      "recommended": "A: move the checks the server needs out of main() into functions of query/main.py; query prints the same; the server calls them; evals/main.py unchanged, its copies reported",
+      "answer": "Not needed: make dev-backend runs doctor first and the server makes no start checks of its own; the command query and the eval do not change"
+    },
+    {
+      "id": "live-checks",
+      "title": "Who makes the checks that need the local Weaviate and the key (Done when 1 and 2)? Starting the server makes no model call and costs nothing.",
+      "options": [
+        "A: the build: make dev-backend against the running Weaviate; once with OPENAI_API_KEY empty in that command's environment; once after make weaviate-down, then make weaviate-up; collection cases by tests",
+        "B: as A without any Docker command: Weaviate not running by the server's tests only",
+        "C: the engineer makes every live check in a terminal from a checklist; the build runs tests only"
+      ],
+      "recommended": "A: the build: make dev-backend against the running Weaviate; once with OPENAI_API_KEY empty in that command's environment; once after make weaviate-down, then make weaviate-up; collection cases by tests",
+      "answer": "None: the browser run shows the server start"
+    },
+    {
+      "id": "pipeline-tracer",
+      "title": "How does a run's trace reach only that run? yapypl takes a tracer provider only in Pipeline(...), which create_query_pipeline calls; without one, every pipeline uses the global provider.",
+      "options": [
+        "A: create_query_pipeline gains one optional tracer provider, passed to Pipeline(...); query and the eval leave it out and behave as before; the server gives each run its own provider",
+        "B: query/main.py does not change; the server sets the global provider once and tells runs apart by the context carried into yapypl's tasks and threads, which yapypl's README does not promise"
+      ],
+      "recommended": "A: create_query_pipeline gains one optional tracer provider, passed to Pipeline(...); query and the eval leave it out and behave as before; the server gives each run its own provider",
+      "answer": "Neither: runs come from one chat, one at a time; the trace is observed for the whole server; overlapping runs may mix their steps, a known limit (UI_BRIEF OQ-3), not solved in this stage; src/rag_advanced/query/main.py does not change"
+    }
+  ],
+  "blocking": "Waiting for the engineer's review of the revised requirements.md.",
+  "context": {
+    "template": ".kiro/specs/ui-stage-5-server-with-sample-data (spec format); src/rag_advanced/query/main.py (how query builds and runs the pipeline); src/rag_advanced/doctor/main.py (the checks before the start); src/rag_advanced/server/query/ (the boundary QueryExecution)"
+  }
+}

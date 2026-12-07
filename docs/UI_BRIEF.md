@@ -133,4 +133,4 @@ A question asked on the page shows the running indicator, the stage rows as the 
 
 - **OQ-1. Where a step's "took → gave" comes from (stage 7).** The handler records it, a span attribute carries it, or a wrapper around each handler call takes it; yapypl v0.1.0 has no middleware.
 - **OQ-2. A refused request or a failed run (stage 5).** Resolved in UI stage 5: a refused request gets a 422 before any event; a run that fails after its start ends with an `error` event; the page stops the indicator, shows the error in the chat and closes the run in the log with "Run N failed".
-- **OQ-3. Two questions at the same time** share the Weaviate and OpenAI clients; whether the Weaviate client allows it is not checked. A known limit while the page serves one user.
+- **OQ-3. Two questions at the same time** share the Weaviate and OpenAI clients; whether the Weaviate client allows it is not checked. From UI stage 6 the steps of two overlapping runs may also mix in their streams, since the trace is observed for the whole server; keeping them apart is an architectural question left open. A known limit while the page serves one chat.
