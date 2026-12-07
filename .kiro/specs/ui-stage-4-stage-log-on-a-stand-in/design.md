@@ -2,7 +2,7 @@
 
 ## Overview
 
-The page gets the stage log: a band below the chat, headed "Stage log", with one row per step of the query pipeline as the run reports it. The stand-in plays one sample run per question: it reports a line that marks the run as a demonstration, then the six steps of a default run, each after a wait as long as its sample duration, then returns the sample answer of UI stage 3. The runtime module's `ChatModelAdapter` starts the run, passes each report to the log's state, and returns the answer as one message, so the Thread's running indicator stays until the answer arrives, as in UI stage 3. The runtime keeps owning the messages; the log's state holds the steps of one run and is apart from them.
+The page gets the stage log: a band below the chat, headed "Stage log", that keeps every run of the page, numbered from 1. The stand-in plays one sample run per question. It reports the run's start, with the access level and the question it received; the line that marks the run as a demonstration; the six steps of a default run, each after a wait as long as its sample duration; and the run's end. Then it returns the sample answer of UI stage 3. The log's state folds these reports into runs: a start opens run *n*, *n* counting the starts since the page opened; the other reports go to the run they belong to. After each report it keeps at most 500 lines, dropping the oldest runs whole. The log shows each run as its start line, its line, its rows and its end line. The runtime module's `ChatModelAdapter` passes the reports to the log's state and returns the answer as one message, so the Thread's running indicator stays until the answer arrives, as in UI stage 3. The runtime keeps owning the messages; the runs are apart from them.
 
 ```text
 App.tsx ── heading "NovaOps RAG"
@@ -10,27 +10,35 @@ App.tsx ── heading "NovaOps RAG"
          stageLog, stageLogDispatch = useReducer(stageLogReducer)   (runtime/stage-log-state.ts)
          useLocalRuntime(adapter) ── owns the messages
          │   adapter.run({ messages, runConfig })
-         │     stageLogDispatch(run-started)                        the log is emptied
-         │     answer = await answerQuery(request, report =>        (query/query-stand-in.ts, the only importer)
-         │                stageLogDispatch(run-reported, report))
-         │         stand-in: note ─ wait 0.4 s ─ step query-embedding ─ wait 0.3 s ─ step subject-planning
-         │                   ─ … ─ wait 0.3 s ─ step citation ─ answer
-         │     → content: [text, source(document) …]                one message, as in UI stage 3
+         │     answer = await answerQuery(request, stageLogDispatch)  (query/query-stand-in.ts, the only importer)
+         │       stand-in: start(employee, question) ─ note ─ wait 0.4 s ─ step query-embedding
+         │                 ─ wait 0.3 s ─ step subject-planning ─ … ─ wait 0.3 s ─ step citation ─ end ─ answer
+         │       stageLogReducer: start → run (starts + 1); note, step, end → the last run;
+         │                        then the oldest runs dropped whole while the log holds over 500 lines
+         │     → content: [text, source(document) …]                  one message, as in UI stage 3
          ├── Thread (unchanged): messages, the indicator ● while the run lasts, then the answer
          └── StageLogContext value = stageLog
-               └── StageLog (components/stage-log.tsx): "Stage log", the note, the rows in a ScrollArea
+               └── StageLog (components/stage-log.tsx), in a ScrollArea:
+                     Run 1 · employee · How do promotions work?
+                     Demonstration run: the steps and their durations are a sample; no pipeline ran.
+                       ✓ query-embedding  0.4 s … ✓ citation  0.3 s
+                     Run 1 ended
+                     ──────────
+                     Run 2 · manager · …
 ```
 
 In UI stage 5, the server's HTTP/SSE stream takes the stand-in's place; the chat's and the log's presentation components do not change; existing modules are extended rather than rewritten wherever that is possible (Requirement 5.7).
 
-## How the approved requirements are read
+## How the requirements are read
 
-1. **"A run that carries no such line shows none" (decision `demo-marking` A, 3.6).** The line is a report of the run, of the kind `note`. The log shows the note it was given and nothing when it was given none.
+1. **"A run that carries no such line shows none" (decision `demo-marking` A, 3.6).** The line is a report of the run, of the kind `note`. A run shows the note it was given, below its start line, and nothing when it was given none.
 2. **"The stand-in SHALL be the only module of ours that waits" (5.3).** The stand-in's waits are the only timers of a run. The supplied hook `hooks/use-copy-to-clipboard.ts` (line 44) starts a `setTimeout` for the copy button's "copied" state; it is supplied code, not ours to change, and plays no part in a run.
 3. **"No clock" (3.3).** A timer paces the reports; no time value goes into the sample, and the durations shown are the sample's, not measured.
 4. **The step names and one owner (3.7).** The names belong to the Python handlers (`super().__init__(name=…)`); the frontend cannot read them before the server exists. The sample run writes them once, as demonstration data, and the check V11 compares them with the handlers. The same holds for the access levels in UI stage 3.
-5. **"Scrolled into view in the log" (1.7).** The newest row is brought into view inside the log's scroll area. The message list does not move, because the row is not inside it.
-6. **Keyboard (non-functional requirement 4).** The browser check gets one line for it beside the lines that Requirement 11.2 lists.
+5. **The run's number (5.9, decision `run-numbering` A, with the engineer's word).** The log's state counts the starts it has taken since the page opened, in `startCount`; a start takes `startCount + 1`. The count is not the number of runs kept, so a drop by the cap changes no later number. A report that comes before any start belongs to no run and is dropped; the contract puts the start first, and the stand-in always reports it.
+6. **The cap (4.9, 4.10).** After every report, the reducer counts the lines of the runs it keeps (a start line, a note when there is one, the rows, an end line when there is one) and, while there are more than 500, drops the oldest run, never the last one. A sample run has 9 lines, so the log keeps 55 whole runs, 495 lines, once it is full.
+7. **"Scrolled into view in the log" (1.7).** New lines and rows are always at the end of the log, so the end of the log is brought into view after every report. The message list does not move, because the log is not inside it.
+8. **Keyboard (non-functional requirement 4).** The browser check gets one line for it beside the lines that Requirement 11.2 lists.
 
 ## Research findings
 
@@ -74,20 +82,20 @@ return (
 
 `query-rewriting` (`rewriting/query_rewriting_processor_handler.py:16`) is left out by decision `sample-steps` A.
 
-### F2. How a run reports its steps (Requirements 4, 5.1 to 5.4)
+### F2. How a run reports to the log (Requirements 4, 5.1 to 5.4, 5.9)
 
 - **The adapter.** `ChatModelAdapter = { run(options): Promise<ChatModelRunResult> | AsyncGenerator<ChatModelRunResult, void> }` (`@assistant-ui/core/dist/runtime/utils/chat-model-adapter.d.ts`, line 42). With a `Promise`, the runtime gets one result when `run` resolves; until then the assistant message runs and the Thread draws its indicator. UI stage 3 uses this, and its acceptance confirmed the indicator, then the whole answer.
 - **What carries progress inside the runtime, and why it is not used.** `ChatModelRunResult.metadata` has `custom`, `unstable_data` and `steps` (lines 12 to 22), and the generator form yields "the full cumulative content on each iteration" (UI stage 3, F3). Both put the progress into the assistant message: the first breaks Requirement 5.2 (the messages hold no step); the second shows content before the answer, which 4.4 forbids.
-- **What the design uses.** `run` stays one `async` function that returns one result. Inside it, before the answer, the adapter passes each report of the run to the log's state. `run` is our function (the LocalRuntime documentation: "A `ChatModelAdapter.run` function", UI stage 3, F1), so calling our own state from it uses no internal API of assistant-ui.
+- **What the design uses.** `run` stays one `async` function that returns one result. Inside it, before the answer, the stand-in passes each report of the run to a listener, which is the log state's `dispatch`. `run` is our function (the LocalRuntime documentation: "A `ChatModelAdapter.run` function", UI stage 3, F1), so calling our own state from it uses no internal API of assistant-ui.
 - **The adapter across renders.** `useLocalRuntime` reads its adapter on every render and passes it to the thread with `__internal_setOptions` in a layout effect (`@assistant-ui/core/dist/react/runtimes/useLocalRuntime.js`, lines 39 to 49 and 115 to 123). An adapter created once per provider with `useMemo` stays the same object, whatever re-renders the provider.
-- **React for the log's state.** `useReducer` gives a `dispatch` that keeps its identity across renders, so the adapter can hold it; React 19 renders a context as its own provider (`<StageLogContext value={…}>`) and reads it with `use`. `useSyncExternalStore` reads a store of ours with `subscribe` and `getSnapshot`. Both are React's documented ways; decision `log-state-owner` chooses.
+- **React for the log's state.** `useReducer` gives a `dispatch` that keeps its identity across renders, so the adapter can hold it; with the run's reports as the reducer's actions, `dispatch` is itself a listener of the contract. React 19 renders a context as its own provider (`<StageLogContext value={…}>`) and reads it with `use`. `useSyncExternalStore` reads a store of ours with `subscribe` and `getSnapshot`. Both are React's documented ways; decision `log-state-owner` chooses.
 
 ### F3. The established component of the log (Requirements 1.5, 1.6, 1.10, 2.1)
 
 - **shadcn/ui `scroll-area`, style `radix-nova`** (the registry item, read through the CLI): one file, `registry/radix-nova/ui/scroll-area.tsx`, which the CLI writes as `src/ui/src/components/ui/scroll-area.tsx` by the aliases of `components.json`. Its dependency is `cn`, already in `package.json` at `0.5.2`; it imports `ScrollArea` from `radix-ui`, already installed, which holds `@radix-ui/react-scroll-area` `1.4.2`. It exports `ScrollArea`, a Radix root with a viewport (`size-full`, a focus ring `focus-visible:ring-ring/50`) and a vertical `ScrollBar` whose thumb is `bg-border`. Its colours are `--border` and `--ring`, which the theme file defines (`intellij-light-theme.css`, lines 27 and 29) and `index.css` maps (lines 9 and 11). It holds no colour class of Tailwind's palette.
 - **assistant-ui's step displays** (`reasoning`, `tool-group`, the chain of thought) draw parts of an assistant message. The log is outside the messages (5.2), and UI stage 3 removed them; none fits.
 - **The completion icon.** `lucide-react` `1.88.0` exports `CircleCheck` (`dist/lucide-react.d.ts`, line 5866).
-- **Keyboard.** The rows hold no focusable element. Current Chrome and Firefox let Tab reach a scroll container whose content holds none, and the arrow keys then scroll it; the scroll area's viewport draws a focus ring for it. The browser check confirms it (line 7 of V16).
+- **Keyboard.** The log holds no focusable element. Current Chrome and Firefox let Tab reach a scroll container whose content holds none, and the arrow keys then scroll it; the scroll area's viewport draws a focus ring for it. The browser check confirms it (line 8 of V17).
 
 ### F4. The warning of `vite.config.ts` (Requirement 8.4)
 
@@ -96,7 +104,7 @@ return (
 
 ### F5. The HTTP/SSE stream of UI stage 5 (Requirement 5.7)
 
-The run of this stage is one call with three parts: the request in, the reports of the run passed to a listener as they come, the answer returned at the end. A server's stream that sends a report for each step and then the answer gives the same three parts to the same adapter. The log reads only its state, and the Thread and the selector read only the runtime. The result for UI stage 5 is that of Requirement 5.7; this design lists no file for it.
+The run of this stage is one call with three parts: the request in; the reports of the run, start, note, steps and end, passed to a listener as they come; the answer returned at the end. A server's stream that sends the same reports and then the answer gives the same three parts to the same adapter. The run's number is the page's, so the stream needs none. The log reads only its state, and the Thread and the selector read only the runtime. The result for UI stage 5 is that of Requirement 5.7; this design lists no file for it.
 
 ### F6. The versions (Requirement 7)
 
@@ -107,37 +115,40 @@ No new package. The shadcn/ui CLI is the project's own `shadcn` dependency, `4.2
 ### Answered with the requirements
 
 - `sample-steps` A: the six processors of a default run (F1).
-- `demo-marking` A: the run carries the line; the log shows what the run reports.
+- `demo-marking` A: the run carries the line; the log shows it in each run.
 - `step-pacing` A: each step's wait is its sample duration.
+- `run-numbering` A, with the engineer's word: the page numbers its runs in the log's state, counting the starts since the page opened, not the runs kept.
+- `end-line` B: "Run *n* ended".
 - Carried over from UI stage 3: `docs-place` A (the rows of `docs/PROJECT_MAP.md` and head comments) and `browser-check` A (the engineer's own browser).
 
-### Open: `log-state-owner`, the owner of the log's state (Requirement 5.4)
+### Answered: `log-state-owner`, the owner of the log's state (Requirement 5.4)
 
-Options:
+**Answered A by the engineer:** React state of `QueryRuntimeProvider`. A module of ours, `runtime/stage-log-state.ts`, holds the types of the log's state, its reducer, which takes the run's reports as its actions and keeps the cap, its context and the hook `useStageLog()`. The provider keeps the state with `useReducer` and creates the adapter once with the reducer's `dispatch` as the listener of the run; it gives the state to the context, and the log's component reads it with `useStageLog()`. Not taken: B, a `StageLogStore` per provider read with `useSyncExternalStore`; C, one `StageLogStore` at module level.
 
-- **A (recommended):** React state of `QueryRuntimeProvider`. A module of ours, `runtime/stage-log-state.ts`, holds the type of the log's state, its reducer, its context and the hook `useStageLog()`. The provider keeps the state with `useReducer`, creates the adapter once with the reducer's `dispatch`, and gives the state to the context; the log's component reads it with `useStageLog()`. The state lives and ends with the provider, beside the runtime, and the module holds no subscription code.
-- **B:** an object of ours, `StageLogStore`, with `subscribe` and `getSnapshot`, created once per provider and given to the adapter and, through a context, to the log's component, which reads it with `useSyncExternalStore`. It holds the list of listeners itself.
-- **C:** one `StageLogStore` at module level, imported by the runtime module and by the log's component; no context. The least code; the state lives as long as the module, not the provider.
+### Answered: `sample-run-form`, the form of the sample run's record (Requirements 3.7, 3.8)
 
-The files below follow A.
+**Answered B by the engineer:** the constant `SAMPLE_RUN` and the function of the answer's first line in `query-stand-in.ts`, declared apart from `answerQuery`, which plays them; no new module. Not taken: A, a module of its own; C, a JSON file. The start takes its access level and question from the request, not from the record.
 
-### Open: `sample-run-form`, the form of the sample run's record (Requirements 3.7, 3.8)
+### Answered: `line-cap-check`, how the build checks the cap (Requirement 11.3)
 
-Options:
+The cap takes 56 sample runs, about 3.5 minutes of runs, to reach; "Done when" has no item for it, and Requirement 7.3 allows no test framework. Options:
 
-- **A:** a module of its own, `query/query-sample-run.ts`: one typed constant, `SAMPLE_RUN` (the note, the six steps with their durations, the answer's body and sources), and the function of the answer's first line. `query-stand-in.ts` keeps only the playing: the waits and the reports.
-- **B (recommended):** the same constant and function in `query-stand-in.ts`, declared apart from `answerQuery`, which plays them. No new module: the stand-in already holds the sample body and sources (UI stage 3), and the record is one constant that UI stage 5 can read on its own.
-- **C:** a JSON file, `query/query-sample-run.json`, data only and readable from any language. The answer's first line becomes a template with two placeholders, which the stand-in fills; the stand-in checks the record against its type when the page is built.
+- **A (recommended):** a script of the build, outside the repository, in the session's scratch folder, run once with Node, which strips the types of the `.ts` module it imports (the installed Node is `v26.0.0`; `tsconfig.app.json`, line 22, sets `erasableSyntaxOnly` for `src/`, so `stage-log-state.ts` holds only syntax that Node can strip). It passes the reports of 60 sample runs (start, note, six steps, end) to `stageLogReducer`, one by one, and checks: after every report, at most 500 lines; at the end, 55 runs of 9 lines, 495 lines, every run whole; their numbers 6 to 60, each once. The script is not kept; its command and output are quoted in the report. Nothing is added to the project.
+- **B:** the engineer checks it in the browser: 56 questions or more, then scrolls to the oldest run kept and reads its number, which must be 2 or more, and counts its rows.
+- **C:** no run of the reducer: its code is quoted and read against 4.9, 4.10 and 5.9.
 
-The files below follow B.
+**Answered A by the engineer.** The verification plan follows it (V18).
 
 ### Settled in this design
 
 - **The run's boundary (F2, F5).** `answerQuery(request, runReportListener)` reports through the listener and returns the answer; one call per question (5.1).
 - **The note's wording (3.6):** "Demonstration run: the steps and their durations are a sample; no pipeline ran." It names no place.
-- **The durations (3.4):** `query-embedding` 400 ms, `subject-planning` 300 ms, `retrieval` 500 ms, `reranking` 900 ms, `answering` 1400 ms, `citation` 300 ms; 3.8 seconds in all. The note is reported at once, and the answer right after the last step, with no wait of its own.
+- **The durations (3.4):** `query-embedding` 400 ms, `subject-planning` 300 ms, `retrieval` 500 ms, `reranking` 900 ms, `answering` 1400 ms, `citation` 300 ms; 3.8 seconds in all. The start and the note are reported at once; the end and the answer right after the last step, with no wait of their own.
+- **The lines (1.11, 1.12):** the start line `Run 1 · employee · How do promotions work?`, the end line `Run 1 ended`.
+- **One run set apart from the next (1.13):** each run is an item of the runs' list, and a rule in the theme's border colour lies between two runs (`divide-y divide-border`); the rows are indented under the start line.
 - **The format of a duration (1.3):** seconds with one decimal and a space, `0.4 s`, as in the sketch of `docs/UI_BRIEF.md`, section 4.1.
-- **The height (1.5):** one third of the page's height, `h-1/3`, at least 8 rem (`min-h-32`). At a window of 900 pixels the six rows fit; at about 600 pixels they do not, and the log scrolls.
+- **The height (1.5):** one third of the page's height, `h-1/3`, at least 8 rem (`min-h-32`). At a window of 900 pixels the first run fits; the second does not, and the log scrolls.
+- **The cap (4.9, 4.10):** `STAGE_LOG_MAX_LINES = 500` in `runtime/stage-log-state.ts`, applied by the reducer after every report.
 - **The component (1.10):** shadcn/ui `scroll-area` (F3) and Lucide's `CircleCheck`.
 - **`vite.config.ts` (8.4):** `__dirname` becomes `import.meta.dirname` (F4); nothing else changes.
 
@@ -160,27 +171,31 @@ export type QueryStep = {
   readonly durationMs: number
 }
 
-/** What a run reports before its answer: a note on the run, or a step that has ended. */
+/** What a run reports before its answer, in this order: its start, a note, its steps, its end. */
 export type QueryRunReport =
+  | { readonly kind: 'start'; readonly accessLevel: AccessLevel; readonly question: string }
   | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'step'; readonly step: QueryStep }
+  | { readonly kind: 'end' }
 
 /** Receives each report of a run, in the order of the run. */
 export type QueryRunReportListener = (report: QueryRunReport) => void
 ```
 
-The head comment gains: "A run reports a note and its steps to a listener, then returns the answer."
+The head comment gains: "A run reports its start, a note, its steps and its end to a listener, then returns the answer."
 
 ### `query/query-stand-in.ts` (changed; decision `sample-run-form` B)
 
 ```ts
 /**
  * The stand-in: plays the sample run of a query in the browser, with no
- * backend, no network and no model. It reports the run's note, then each
- * step after a wait as long as the step's sample duration, then returns the
- * sample cited answer. SAMPLE_RUN is the one record of the sample run; UI
- * stage 5 reproduces it. Only runtime/query-runtime-provider.tsx imports
- * this module. From UI stage 5, the server's HTTP/SSE stream takes its place.
+ * backend, no network and no model. It reports the run's start with the
+ * access level and the question it received, the run's note, then each step
+ * after a wait as long as the step's sample duration, then the run's end, and
+ * returns the sample cited answer. SAMPLE_RUN is the one record of the sample
+ * run; UI stage 5 reproduces it. Only runtime/query-runtime-provider.tsx
+ * imports this module. From UI stage 5, the server's HTTP/SSE stream takes
+ * its place.
  */
 import type { QueryAnswer, QueryRequest, QueryRunReportListener, QueryStep } from './query-contract'
 
@@ -218,11 +233,13 @@ export async function answerQuery(
   request: QueryRequest,
   runReportListener: QueryRunReportListener,
 ): Promise<QueryAnswer> {
+  runReportListener({ kind: 'start', accessLevel: request.accessLevel, question: request.question })
   runReportListener({ kind: 'note', text: SAMPLE_RUN.note })
   for (const step of SAMPLE_RUN.steps) {
     await waitFor(step.durationMs)
     runReportListener({ kind: 'step', step })
   }
+  runReportListener({ kind: 'end' })
   return { text: `${demonstrationLine(request)}\n\n${SAMPLE_RUN.answerBody}`, sources: SAMPLE_RUN.answerSources }
 }
 
@@ -237,40 +254,94 @@ function waitFor(durationMs: number): Promise<void> {
 
 ```ts
 /**
- * The state of the stage log: the note and the steps of one run, held apart
- * from the chat's messages. QueryRuntimeProvider owns it with useReducer: its
- * chat model adapter dispatches run-started when a question is submitted,
- * then each report of the run. The stage log reads it with useStageLog().
- * From UI stage 5, the reports come from the server's stream; this state
- * does not change.
+ * The state of the stage log: the runs of the page, held apart from the
+ * chat's messages, at most STAGE_LOG_MAX_LINES lines, the oldest runs dropped
+ * whole past that. QueryRuntimeProvider owns it with useReducer, whose
+ * dispatch is the listener of each run: a start opens the next run, numbered
+ * by the count of starts since the page opened; a note, a step or an end
+ * goes to the last run. The stage log reads it with useStageLog(). From UI
+ * stage 5, the reports come from the server's stream; this state does not
+ * change.
  */
 import { createContext, use } from 'react'
-import type { QueryRunReport, QueryStep } from '@/query/query-contract'
+import type { AccessLevel, QueryRunReport, QueryStep } from '@/query/query-contract'
 
-export type StageLog = {
+/** The most lines the stage log keeps: start lines, notes, rows and end lines. */
+export const STAGE_LOG_MAX_LINES = 500
+
+export type StageLogRun = {
+  /** The count of the starts since the page opened, this run's included. */
+  readonly number: number
+  readonly accessLevel: AccessLevel
+  readonly question: string
   /** The run's note, or null when the run gave none. */
   readonly note: string | null
   /** The steps of the run, in the order they were reported. */
   readonly steps: readonly QueryStep[]
+  readonly ended: boolean
 }
 
-export type StageLogAction =
-  | { readonly kind: 'run-started' }
-  | { readonly kind: 'run-reported'; readonly report: QueryRunReport }
+export type StageLog = {
+  /** The starts since the page opened, the dropped runs' included. */
+  readonly startCount: number
+  /** The runs kept, in the order they started. */
+  readonly runs: readonly StageLogRun[]
+}
 
-export const EMPTY_STAGE_LOG: StageLog = { note: null, steps: [] }
+export const EMPTY_STAGE_LOG: StageLog = { startCount: 0, runs: [] }
 
-export function stageLogReducer(stageLog: StageLog, action: StageLogAction): StageLog {
-  if (action.kind === 'run-started') return EMPTY_STAGE_LOG
-  const { report } = action
-  return report.kind === 'note'
-    ? { ...stageLog, note: report.text }
-    : { ...stageLog, steps: [...stageLog.steps, report.step] }
+export function stageLogReducer(stageLog: StageLog, report: QueryRunReport): StageLog {
+  return withinLineCap(withReport(stageLog, report))
+}
+
+function withReport(stageLog: StageLog, report: QueryRunReport): StageLog {
+  if (report.kind === 'start') {
+    const run: StageLogRun = {
+      number: stageLog.startCount + 1,
+      accessLevel: report.accessLevel,
+      question: report.question,
+      note: null,
+      steps: [],
+      ended: false,
+    }
+    return { startCount: run.number, runs: [...stageLog.runs, run] }
+  }
+  const lastRun = stageLog.runs.at(-1)
+  if (lastRun === undefined) return stageLog // a report before any start belongs to no run
+  return { ...stageLog, runs: [...stageLog.runs.slice(0, -1), runWithReport(lastRun, report)] }
+}
+
+/** The log with its oldest runs dropped whole until it holds at most STAGE_LOG_MAX_LINES lines; the last run stays. */
+function withinLineCap(stageLog: StageLog): StageLog {
+  let lineCount = stageLog.runs.reduce((count, run) => count + runLineCount(run), 0)
+  let droppedRunCount = 0
+  for (const run of stageLog.runs.slice(0, -1)) {
+    if (lineCount <= STAGE_LOG_MAX_LINES) break
+    lineCount -= runLineCount(run)
+    droppedRunCount += 1
+  }
+  return droppedRunCount === 0 ? stageLog : { ...stageLog, runs: stageLog.runs.slice(droppedRunCount) }
+}
+
+/** The lines of a run: its start line, its note when it has one, its rows, its end line when it has ended. */
+function runLineCount(run: StageLogRun): number {
+  return 1 + (run.note === null ? 0 : 1) + run.steps.length + (run.ended ? 1 : 0)
+}
+
+function runWithReport(run: StageLogRun, report: Exclude<QueryRunReport, { kind: 'start' }>): StageLogRun {
+  switch (report.kind) {
+    case 'note':
+      return { ...run, note: report.text }
+    case 'step':
+      return { ...run, steps: [...run.steps, report.step] }
+    case 'end':
+      return { ...run, ended: true }
+  }
 }
 
 export const StageLogContext = createContext<StageLog>(EMPTY_STAGE_LOG)
 
-/** The stage log of the current run, or of the last one between runs. */
+/** The runs of the page, for the stage log. */
 export function useStageLog(): StageLog {
   return use(StageLogContext)
 }
@@ -281,27 +352,26 @@ export function useStageLog(): StageLog {
 ```tsx
 /**
  * The runtime of the chat: assistant-ui's LocalRuntime, which owns the
- * messages, and the state of the stage log, which holds the steps of one run
- * apart from them. Its chat model adapter empties the stage log, passes the
- * newest question and the access level of its run configuration
- * (RunConfig.custom.accessLevel, set by the access-level selector) to the
- * stand-in with a listener that passes each report of the run to the stage
- * log, and returns the answer as one message: the text, then one document
- * source per cited file.
+ * messages, and the state of the stage log, which holds the runs of the page
+ * apart from them. Its chat model adapter passes the newest question and the
+ * access level of its run configuration (RunConfig.custom.accessLevel, set
+ * by the access-level selector) to the stand-in, with the stage log's
+ * dispatch as the listener of the run's reports, and returns the answer as
+ * one message: the text, then one document source per cited file.
  * From UI stage 5, the server's HTTP/SSE stream takes the stand-in's place;
  * the chat's and the stage log's components do not change.
  */
-import { useMemo, useReducer, type Dispatch, type ReactNode } from 'react'
+import { useMemo, useReducer, type ReactNode } from 'react'
 // … the imports of UI stage 3 …
-import { EMPTY_STAGE_LOG, StageLogContext, stageLogReducer, type StageLogAction } from './stage-log-state'
+import type { QueryAnswer, QueryRunReportListener } from '@/query/query-contract'
+import { EMPTY_STAGE_LOG, StageLogContext, stageLogReducer } from './stage-log-state'
 
-function createQueryChatModelAdapter(stageLogDispatch: Dispatch<StageLogAction>): ChatModelAdapter {
+function createQueryChatModelAdapter(runReportListener: QueryRunReportListener): ChatModelAdapter {
   return {
     async run({ messages, runConfig }) {
-      stageLogDispatch({ kind: 'run-started' })
       const answer = await answerQuery(
         { question: newestQuestion(messages), accessLevel: accessLevelOfRunConfig(runConfig) },
-        (report) => stageLogDispatch({ kind: 'run-reported', report }),
+        runReportListener,
       )
       return { content: answerParts(answer) }
     },
@@ -328,17 +398,17 @@ export function QueryRuntimeProvider({ children }: { readonly children: ReactNod
 import { useEffect, useId, useRef } from 'react'
 import { CircleCheck } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { useStageLog } from '@/runtime/stage-log-state'
+import { useStageLog, type StageLogRun } from '@/runtime/stage-log-state'
 
-/** The stage log: the run's note and one row per reported step, below the chat. */
+/** The stage log: every run of the page, with its start line, note, rows and end line, below the chat. */
 export function StageLog() {
-  const { note, steps } = useStageLog()
+  const { runs } = useStageLog()
   const headingId = useId()
-  const newestRowRef = useRef<HTMLLIElement>(null)
+  const logEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    newestRowRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [steps.length])
+    logEndRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [runs])
 
   return (
     <section
@@ -348,24 +418,37 @@ export function StageLog() {
       <h2 id={headingId} className="text-foreground px-4 pt-2 text-sm font-semibold">
         Stage log
       </h2>
-      {note === null ? null : <p className="text-muted-foreground px-4 text-xs">{note}</p>}
       <ScrollArea className="min-h-0 flex-1">
-        <ol className="flex flex-col gap-1 px-4 py-2 text-sm">
-          {steps.map((step, index) => (
-            <li
-              key={index}
-              ref={index === steps.length - 1 ? newestRowRef : undefined}
-              className="flex items-center gap-2"
-            >
-              <CircleCheck aria-hidden="true" className="text-primary size-4 shrink-0" />
-              <span className="sr-only">completed:</span>
-              <span className="text-foreground font-mono">{step.name}</span>
-              <span className="text-muted-foreground ms-auto tabular-nums">{durationText(step.durationMs)}</span>
-            </li>
+        <ol aria-label="Runs" className="divide-border flex flex-col divide-y px-4 text-sm">
+          {runs.map((run) => (
+            <StageLogRunItem key={run.number} run={run} />
           ))}
         </ol>
+        <div ref={logEndRef} />
       </ScrollArea>
     </section>
+  )
+}
+
+function StageLogRunItem({ run }: { readonly run: StageLogRun }) {
+  return (
+    <li className="flex flex-col gap-1 py-2">
+      <p className="text-foreground font-medium wrap-break-word">
+        Run {run.number} · {run.accessLevel} · {run.question}
+      </p>
+      {run.note === null ? null : <p className="text-muted-foreground text-xs">{run.note}</p>}
+      <ol aria-label={`Steps of run ${run.number}`} className="flex flex-col gap-1 ps-3">
+        {run.steps.map((step, index) => (
+          <li key={index} className="flex items-center gap-2">
+            <CircleCheck aria-hidden="true" className="text-primary size-4 shrink-0" />
+            <span className="sr-only">completed:</span>
+            <span className="text-foreground font-mono">{step.name}</span>
+            <span className="text-muted-foreground ms-auto tabular-nums">{durationText(step.durationMs)}</span>
+          </li>
+        ))}
+      </ol>
+      {run.ended ? <p className="text-muted-foreground">Run {run.number} ended</p> : null}
+    </li>
   )
 }
 
@@ -375,7 +458,7 @@ function durationText(durationMs: number): string {
 }
 ```
 
-It holds no sample value, no text about samples and no timer (5.3). Its colours are the theme's: `border`, `background`, `foreground`, `muted-foreground`, `primary`.
+It holds no sample value, no text about samples and no timer (5.3), and shows the number it is given (5.9). The question is React text: no Markdown is applied, no HTML drawn, and its line breaks show as spaces (1.11). Its colours are the theme's: `border`, `background`, `foreground`, `muted-foreground`, `primary`.
 
 ### `App.tsx` (changed)
 
@@ -398,18 +481,18 @@ Line 11 only: `'@': path.resolve(import.meta.dirname, './src'),` (F4).
 ### `docs/PROJECT_MAP.md` (decision `docs-place` A, carried over)
 
 - **The tree:** `components/stage-log.tsx`, `components/ui/scroll-area.tsx`, `runtime/stage-log-state.ts`, and `docs/ui-stages/ui-stage-4-stage-log-on-a-stand-in.md`.
-- **The rows:** `src/ui/` names the stage log ("the chat on a stand-in with the stage log below it: … the steps of the sample run one by one, then a sample cited answer"); `main.tsx`, `App.tsx` ("the heading, the chat and the stage log"); `src/ui/src/query/` (the step and run-report types of the contract; the stand-in plays `SAMPLE_RUN`, the note and six steps of a default run with their waits, then the answer); `src/ui/src/runtime/` (`stage-log-state.ts`, the state of the stage log, owned by the provider; the adapter empties it and passes each report of the run to it); `src/ui/src/components/` (`stage-log.tsx`, the stage log; `ui/scroll-area`).
+- **The rows:** `src/ui/` names the stage log ("the chat on a stand-in with the stage log below it: a question with its access level, the running indicator, the numbered run of the question in the log, its steps one by one, then a sample cited answer; the log keeps every run of the page"); `main.tsx`, `App.tsx` ("the heading, the chat and the stage log"); `src/ui/src/query/` (the step and run-report types of the contract; the stand-in plays `SAMPLE_RUN`: the start, the note and six steps of a default run with their waits, the end, then the answer); `src/ui/src/runtime/` (`stage-log-state.ts`, the runs of the page, numbered by the starts since the page opened, at most 500 lines with the oldest runs dropped whole, owned by the provider; the adapter passes the run's reports to it); `src/ui/src/components/` (`stage-log.tsx`, the stage log; `ui/scroll-area`).
 - Nothing of a later stage (9.4).
 
 ## The order of the build
 
-1. Record the starting point: `uv run pytest` counts; `git status --porcelain` (the files outside this stage); the SHA-256 of the theme file, `index.css`, `components.json`, `package.json` and `package-lock.json`; the output of `make build`, with its two warnings.
+1. Record the starting point: the commit (`git rev-parse HEAD`), the base of the change set; `uv run pytest` counts; `git status --porcelain` (the files outside this stage); the SHA-256 of the theme file, `index.css`, `components.json`, `package.json` and `package-lock.json`; the output of `make build`, with its two warnings.
 2. Change `vite.config.ts` (F4); `make build` prints no warning about `vite.config.ts`.
 3. Run `shadcn add scroll-area` ("What `shadcn add` writes"); record its output and the new files.
-4. Extend the contract; rewrite the stand-in's sample into `SAMPLE_RUN` and give `answerQuery` its listener.
+4. Extend the contract; rewrite the stand-in's sample into `SAMPLE_RUN` and give `answerQuery` its listener and reports.
 5. Add `runtime/stage-log-state.ts`; change the runtime module.
 6. Add `components/stage-log.tsx`; change `App.tsx`.
-7. `make build`, `npm ls --all`, and the searches of the verification plan.
+7. `make build`, `npm ls --all`, the searches of the verification plan, and the check of the cap (V18).
 8. Update `docs/PROJECT_MAP.md`.
 9. The change set and `uv run pytest`.
 10. `make dev`; the address and the title; the engineer's browser check.
@@ -428,32 +511,34 @@ Line 11 only: `'@': path.resolve(import.meta.dirname, './src'),` (F4).
 | V7 | a search of `src/ui/src/` for `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie` | none | 4.8 |
 | V8 | a search of `src/ui/src/` for imports of `query-stand-in` and of `createQueryChatModelAdapter` | `runtime/query-runtime-provider.tsx` only | 5.5 |
 | V9 | a search of `components/stage-log.tsx` and `runtime/stage-log-state.ts` for `setTimeout`, `setInterval`, `requestAnimationFrame`; of `src/ui/src/` for the three | none in the two; in `src/ui/src/`, `query/query-stand-in.ts` and the supplied `hooks/use-copy-to-clipboard.ts` only | 5.3 |
-| V10 | the runtime module quoted | one `answerQuery` call in `run`; `run-started` before it; the content parts text and `source` only | 5.1, 5.2, 4.1 |
-| V11 | `SAMPLE_RUN.steps` against F1 | the six names in F1's order; each duration at least 300 ms; their sum 3,800 ms, between 2 and 5 seconds | 3.1 to 3.4 |
+| V10 | the runtime module and `stage-log-state.ts` quoted | one `answerQuery` call in `run`, with the log's `dispatch` as its listener; the content parts text and `source` only; the run's number taken in the reducer from `startCount`; the cap applied in the reducer, not in the log's component | 4.10, 5.1, 5.2, 5.9 |
+| V11 | `SAMPLE_RUN.steps` against F1; the order of the reports in `answerQuery` | the six names in F1's order; each duration at least 300 ms; their sum 3,800 ms, between 2 and 5 seconds; start, note, steps, end, then the answer | 3.1 to 3.4, 3.11 |
 | V12 | `SAMPLE_RUN.answerBody` and `answerSources` against UI stage 3's `SAMPLE_BODY` and `SAMPLE_SOURCES` (`git show 5b9e67a:src/ui/src/query/query-stand-in.ts`) | equal | 3.5 |
-| V13 | `git status --porcelain`; `git check-ignore src/ui/node_modules src/ui/dist` | the change set of Requirement 10.1 and the files of step 1, apart; no generated file | 8.5, 10.1, 10.2, 10.5 |
+| V13 | `git status --porcelain`; `git check-ignore src/ui/node_modules src/ui/dist` | the change set of Requirement 10.1, and apart from it the files of step 1; no generated file | 8.5, 10.1, 10.2, 10.5 |
 | V14 | `uv run pytest` | the counts of step 1 | 10.4 |
 | V15 | `docs/PROJECT_MAP.md` and the head comments of `stage-log-state.ts`, `query-stand-in.ts` and `query-runtime-provider.tsx` quoted | as "The files" give them | 9 |
 | V16 | `make dev` in the background: its output; `lsof -nP -iTCP:5173 -sTCP:LISTEN`; `curl -s http://127.0.0.1:5173/` | no line naming `vite.config.ts`; `127.0.0.1:5173`; `<title>NovaOps RAG</title>` | 8.2, 8.4 |
 | V17 | the engineer's browser check, below | each line as the engineer reports it | 11.2 |
+| V18 | the check of the cap (decision `line-cap-check` A): a script in the session's scratch folder, outside the repository, run once with `node`, which imports `src/ui/src/runtime/stage-log-state.ts` by its absolute path and passes it the reports of 60 sample runs, one by one | after every report, at most 500 lines; at the end, 55 runs, each of 9 lines, 495 lines; their numbers 6 to 60, each once; `startCount` 60 | 4.9, 4.10, 5.9, 11.3 |
 
 ### The engineer's browser check (V17)
 
 The build sends these lines as they are and records the engineer's words for each.
 
-1. The page shows the heading "NovaOps RAG", the chat with the composer, and below the composer a band headed "Stage log" with no row, in the theme's light grey and blue (Done when 2; 1.8).
-2. A question sent with Enter appears in the chat, and the running indicator stays in the answer's place while the rows appear (Done when 3, 4).
-3. Above the rows, the line "Demonstration run: the steps and their durations are a sample; no pipeline ran." (3.6).
+1. The page shows the heading "NovaOps RAG", the chat with the composer, and below the composer a band headed "Stage log" with no run, in the theme's light grey and blue (Done when 2; 1.8).
+2. A question sent with Enter appears in the chat, and the running indicator stays in the answer's place while the run's lines appear in the log (Done when 3, 4).
+3. The log shows the start line `Run 1 · employee · ` followed by the question, and below it the line "Demonstration run: the steps and their durations are a sample; no pipeline ran." (1.11, 3.6).
 4. The rows appear one after another, not at once: `query-embedding` 0.4 s, `subject-planning` 0.3 s, `retrieval` 0.5 s, `reranking` 0.9 s, `answering` 1.4 s, `citation` 0.3 s, each with a check icon (Done when 5, 6, 7).
-5. The answer appears whole after the `citation` row, with its sources list; the rows and the line stay (Done when 8, 10).
-6. With the window about 600 pixels high, so that the rows do not fit: each new row comes into view as it appears; the wheel over the log scrolls the log and the message list does not move, and the wheel over the messages scrolls them and the log does not move (Done when 9; 1.7).
-7. Tab reaches the log, which shows a focus ring, and the arrow keys scroll it (non-functional requirement 4).
-8. A second question empties the log before its first row appears (Done when 11).
-9. Three questions, with both access levels: each is answered once, in order, and stays; during a run, the send button and Enter do nothing (Done when 12).
-10. With the access level changed during a run: that answer names the level it was sent with, and its rows are the same six (4.7).
-11. A reload empties the conversation and the log (Done when 13).
-12. The network panel shows every request going to `127.0.0.1:5173` (Done when 15).
-13. The console shows no error.
+5. After the `citation` row, the end line `Run 1 ended`; the answer appears whole, with its sources list; run 1 stays (Done when 8, 10; 1.12).
+6. A second question, with the access level `manager`: `Run 2 · manager · ` and the question appear below `Run 1 ended`, set apart by a rule; run 2 gets its line, its six rows and `Run 2 ended`; run 1 does not change (Done when 11; 1.13).
+7. With more lines than the log can show: each new line comes into view as it appears; the log scrolls back to run 1, so that the two runs can be compared; the wheel over the log scrolls the log and the message list does not move, and the wheel over the messages scrolls them and the log does not move (Done when 9; 1.7; the stage's user experience, item 7).
+8. Tab reaches the log, which shows a focus ring, and the arrow keys scroll it (non-functional requirement 4).
+9. The question `What is **bold** and <b>this</b>?` reads in its start line with its asterisks and its tags, as typed (1.11).
+10. Three questions, with both access levels: each is answered once, in order, and stays; each start line names the level it was sent with; during a run, the send button and Enter do nothing (Done when 12).
+11. With the access level changed during a run: that run's start line and its answer name the level it was sent with, and its rows are the same six (4.7).
+12. A reload empties the conversation and the log; the next question's run is `Run 1` (Done when 13; 5.9).
+13. The network panel shows every request going to `127.0.0.1:5173` (Done when 15).
+14. The console shows no error.
 
 ## Error handling: where the build stops
 
@@ -464,7 +549,8 @@ The build stops, reports and waits for the engineer when:
 3. The scroll area uses a CSS variable that the theme file does not define (2.1).
 4. A search of the verification plan finds what it must not, and the cause lies outside this stage's files.
 5. `uv run pytest` gives other counts than step 1.
-6. The engineer reports a line of V17 as failed; the build reports the line and its cause and changes nothing until the engineer decides.
+6. Node cannot run the script of V18 (it cannot strip the module's types or load `react` from `src/ui/node_modules/`), or the script finds a result other than V18's; the build reports the output and does not replace the check with another.
+7. The engineer reports a line of V17 as failed; the build reports the line and its cause and changes nothing until the engineer decides.
 
 The stand-in has no failure path; a refused or failed run is UI stage 5's (3.10).
 

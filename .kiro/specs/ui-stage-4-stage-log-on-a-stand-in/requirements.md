@@ -10,7 +10,7 @@ The previous stage is accepted (rule 5): UI stage 3 is commit `1a45b34`; commit 
 
 The stage asks for research findings, requirements, a design, tasks and a verification plan. The research findings, with every version, and the verification plan are in `design.md`; these requirements name no version.
 
-After the first approval of these requirements (commit `4ee0f9a`), the engineer changed the stage document: the stage log keeps every run of the page instead of emptying itself for the next one; the runs are numbered; each run opens with a start line, naming the access level and the question, and closes with an end line, both reported by the run. These requirements follow the changed document.
+After the first approval of these requirements (commit `4ee0f9a`), the engineer changed the stage document (commit `51ea8b7`): the stage log keeps every run of the page instead of emptying itself for the next one, at most 500 lines, the oldest runs dropped whole past that; the runs are numbered; each run opens with a start line, naming the access level and the question, and closes with an end line, both reported by the run. These requirements follow the changed document.
 
 ### What the repository holds today
 
@@ -29,11 +29,11 @@ Read on 2026-12-07, at commit `5b9e67a`:
 - **`docs/PROJECT_MAP.md`** shows `src/ui/` as UI stage 3 left it, and `docs/ui-stages/` with the documents of UI stages 1 to 3. The stage 4 document, added in commit `5b9e67a`, is not in the tree.
 - **Files outside this stage.** The working tree holds untracked files: a `STOP` file in eight homework spec folders (`stage-1`, `stage-4`, `stage-6` to `stage-11`) and in `.kiro/specs/ui-stage-2-frontend-foundation/` and `.kiro/specs/ui-stage-3-chat-on-a-stand-in/`, and `.kiro/specs/store-in-each-chunk-the/`.
 - **Python tests.** UI stage 3 recorded `709 passed, 32 deselected` for `uv run pytest` on 2026-12-07; the build records its own count before it changes anything.
-- **The stage document** in the working tree differs from commit `5b9e67a` by the engineer's change, not yet committed: user experience item 7 and the paragraph after it, a paragraph of its Requirement 1, the list and the paragraphs of its Requirement 3 on what a submission does, the first paragraph of its Requirement 4, the out-of-scope item "Browsing the logs of previous query runs" (removed), and "Done when" item 11 (Requirement 10.6).
+- **The stage document** changed in commit `51ea8b7`, after commit `5b9e67a`: user experience item 7 and the paragraph after it, a paragraph of its Requirement 1, the list and the paragraphs of its Requirement 3 on what a submission does, with the cap of 500 lines, the first paragraph of its Requirement 4, the out-of-scope item "Browsing the logs of previous query runs" (removed), and "Done when" item 11. "Done when" has no item for the cap.
 
 ### Decisions
 
-The stage asks to present unresolved decisions to the engineer. Five change these requirements. The engineer answered the first three. The last two come from the change of the stage document and are open; this draft follows their recommended answers.
+The stage asks to present unresolved decisions to the engineer. Five change these requirements; the last two come from the change of the stage document. The engineer answered all five; the requirements below follow the answers.
 
 1. **`sample-steps`: which steps the sample run shows.** The stage asks for "the existing query pipeline's processor names and execution order". `create_query_pipeline` adds `query-rewriting` only when `rewriting` is on, and `settings.toml` sets it off. Options:
    - **A (recommended):** the six processors of a run at the defaults of `settings.toml`, in the order `create_query_pipeline` adds them: `query-embedding`, `subject-planning`, `retrieval`, `reranking`, `answering`, `citation`. It is the run that `uv run query` makes without `parameters` (Requirement 3.1).
@@ -54,12 +54,12 @@ The stage asks to present unresolved decisions to the engineer. Five change thes
    - **A (recommended):** the page numbers its runs, 1, 2, 3 and on, in the order they start. The number is held by the log's state and starts again at 1 after a reload, as the log does. The run reports no number, so the server of UI stage 5 needs none (Requirements 1.11, 5.9).
    - **B:** the run reports its number in its start: the stand-in counts its runs; from UI stage 5 the server counts them, and its count does not start again when the page is reloaded.
 
-   **Open; this draft follows A.**
+   **Answered A by the engineer, who adds:** "A run's number counts the starts since the page opened, not the runs kept." A run dropped by the cap of 500 lines keeps its number from being given again (Requirement 5.9).
 5. **`end-line`: what the end line says.** The stage asks for an end line reported by the run and says nothing of its content. Options:
    - **A:** that the run ended, with its total time as the run reports it, such as "Run 2 ended · 3.8 s"; the sample's total is the sum of its step durations.
    - **B (recommended):** that the run ended, with its number only, such as "Run 2 ended". The run reports its end and nothing more; the stage asks for no figure beyond the durations of the steps (Requirement 1.12).
 
-   **Open; this draft follows B.**
+   **Answered B by the engineer.**
 
 Two answers of UI stage 3 are carried over as the reading of this stage; the engineer may reopen either:
 
@@ -75,7 +75,8 @@ Two answers of UI stage 3 are carried over as the reading of this stage; the eng
 - **"Execution duration"** is the sample value the run reports, in seconds. The log measures nothing.
 - **"Deterministic demonstration data"**: every run gives the same steps, in the same order, with the same durations, and the same answer for the same question and access level; no random value, clock or counter goes into the sample. The question and the access level change only the answer's first line, as in UI stage 3.
 - **"The ownership and lifecycle of Stage Log state independently of chat message state."** The runs are held apart from the chat messages: the runtime's messages hold the questions and the answers, as in UI stage 3, and no step; the stage log's state holds the runs of the page. Its owner and the mechanism that fills it are the design's, from assistant-ui's documentation.
-- **"The Stage Log keeps every run of the page."** The log keeps the runs from the opening of the page to its reload, in the order they started; nothing is kept across a reload ("Persistent Stage Log history" stays out of scope). "Compare them" is done by scrolling back to an earlier run; the log adds no other way to compare (no runs side by side, no differences drawn).
+- **"The Stage Log keeps every run of the page."** The log keeps the runs from the opening of the page to its reload, in the order they started, within the cap of 500 lines; nothing is kept across a reload ("Persistent Stage Log history" stays out of scope). "Compare them" is done by scrolling back to an earlier run; the log adds no other way to compare (no runs side by side, no differences drawn).
+- **"It keeps at most 500 lines; past that, the oldest runs are dropped whole."** A line is a start line, a run's line of decision `demo-marking`, a row or an end line, each counted once however the screen wraps it; the heading is not a line. WHEN a line is added and the log holds more than 500, the oldest runs go, whole and oldest first, until it holds 500 or fewer. The run that is being reported is never dropped; a sample run has 9 lines, so it never fills the log alone.
 - **"Each run opens with a start line … and closes with an end line."** The start line is added when the run starts, before its first step; the end line when the run ends, after its last step. The run's line of decision `demo-marking` stands in each run, below its start line and above its rows.
 - **The question in the start line** reads as the visitor typed it: no Markdown is applied, and its line breaks show as spaces.
 - **"The query execution mechanism"** is, in this stage, the stand-in's run of one question: it reports its start, its line, its steps and its end, then returns the answer. From UI stage 5 it is the server's stream.
@@ -131,8 +132,9 @@ Out of scope:
 - **Stage log**, or **log**: the band below the chat that shows the runs of the page.
 - **Step**: one processor of the query pipeline, as the run reports it when it ends: its name and its duration.
 - **Row**: the line of one step in the log.
+- **Line of the log**: a start line, a run's line of decision `demo-marking`, a row or an end line; what the cap of 500 counts.
 - **Run**: what one submitted question starts: its start, its steps, reported one by one, and its end, then the answer.
-- **Run number**: the place of a run among the runs of the page, from 1 (decision `run-numbering`).
+- **Run number**: the count of the starts since the page opened, this run's included, from 1 (decision `run-numbering`).
 - **Start line**: the line that opens a run in the log: its number, and the access level and the question that the run reports.
 - **End line**: the line that closes a run in the log, when the run reports its end (decision `end-line`).
 - **Sample run**: the record of the run the stand-in plays: the steps with their durations, the line of decision `demo-marking`, and the sample answer; its start takes the access level and the question from the request.
@@ -144,7 +146,7 @@ Out of scope:
 - **Presentation components**: the components that draw the page: the installed assistant-ui and shadcn/ui components, the access-level selector, the sources list, the log's component and `App.tsx`.
 - **Theme file**: `src/ui/src/intellij-light-theme.css`.
 - **Ordinary Python tests**: `uv run pytest`, which leaves out the `integration` and `weaviate` markers.
-- **Change set**: every file this stage adds, changes or deletes against commit `5b9e67a`, apart from `src/ui/node_modules/` and `src/ui/dist/`.
+- **Change set**: every file the build adds, changes or deletes against the commit it starts from, which it records, apart from `src/ui/node_modules/` and `src/ui/dist/`.
 
 ## Requirement 1: The stage log
 
@@ -155,15 +157,15 @@ Out of scope:
 1. THE page SHALL show the stage log below the chat's composer, headed "Stage log". THE heading "NovaOps RAG", the chat and the document title SHALL stay as UI stage 3 left them.
 2. THE log SHALL show the runs of the page in the order they started. EACH run SHALL show its start line, its line of 3.6, one row for each step it has reported, in the order of the reports, and, once it has ended, its end line; no row for a step that has not been reported.
 3. EACH row SHALL show the step's name as reported, its duration as reported, in seconds in the format the design names, and a completion indicator with a text alternative.
-4. THE log SHALL draw what the run reports and SHALL measure, compute or invent nothing: no line, row, name, duration, access level or question that the run did not report. The run's number is the page's (decision `run-numbering`, answer A, open).
+4. THE log SHALL draw what the run reports and SHALL measure, compute or invent nothing: no line, row, name, duration, access level or question that the run did not report. The run's number is the page's (decision `run-numbering`, answer A).
 5. THE log SHALL have a bounded height, named by the design. THE message list SHALL keep the rest of the window, and THE composer SHALL stay in view and work.
 6. WHEN the lines and rows are taller than the log, THE log SHALL scroll on its own, apart from the message list, and the message list SHALL scroll apart from the log.
-7. WHEN a line or a row is added, IT SHALL be scrolled into view in the log. THE visitor SHALL be able to scroll back through the runs, to the first run of the page, during a run and after it.
+7. WHEN a line or a row is added, IT SHALL be scrolled into view in the log. THE visitor SHALL be able to scroll back through the runs, to the oldest run the log keeps, during a run and after it.
 8. WHEN no question has been submitted since the page opened, THE log SHALL show its heading and no run.
 9. THE log SHALL be a region labelled "Stage log"; its runs SHALL be a list, and the rows of each run a list.
 10. THE log SHALL be built on an established component from the registries of `components.json` or shadcn/ui, installed through the shadcn/ui CLI, and on the icon set of the stack. No standard UI component SHALL be written by hand. THE design SHALL list each installed item with the files it adds; a file an installer adds that nothing imports SHALL be removed.
 11. THE start line SHALL show the run's number and the access level and the question that the run reports. THE question SHALL read as the visitor typed it: no Markdown SHALL be applied and no HTML drawn; its line breaks show as spaces.
-12. THE end line SHALL show the run's number and that the run ended, and nothing more (decision `end-line`, answer B, open).
+12. THE end line SHALL show the run's number and that the run ended, and nothing more (decision `end-line`, answer B).
 13. EACH run SHALL be set apart from the next, so that the visitor sees where one run ends and the next begins; the design names how.
 
 ## Requirement 2: The look
@@ -205,10 +207,12 @@ Out of scope:
 2. WHILE the run lasts, THE chat SHALL show the running indicator of UI stage 3 in the place of the answer, from the submission until the answer arrives.
 3. WHEN the run reports a step, THE log SHALL add its row at once, in that run, after the rows already shown.
 4. THE answer SHALL arrive only after the run has reported its last step and its end. IT SHALL take the indicator's place whole, at once, as in UI stage 3; no part of it SHALL be shown before the rest.
-5. WHEN the run ends, THE log SHALL add the run's end line, and SHALL keep the run, with its lines and rows, until the page is reloaded.
-6. THE log SHALL hold every run of the page, in the order the runs started, each with its own lines and rows only.
+5. WHEN the run ends, THE log SHALL add the run's end line, and SHALL keep the run, with its lines and rows, until the page is reloaded or 4.9 drops it.
+6. THE log SHALL hold every run of the page that 4.9 has not dropped, in the order the runs started, each with its own lines and rows only.
 7. WHEN the access level changes while a run lasts, THE run SHALL keep the access level it was submitted with, and its steps and answer SHALL NOT change.
 8. WHEN the page is reloaded, THE conversation and THE log SHALL be empty. THE page SHALL store nothing in the browser: no `localStorage`, `sessionStorage`, IndexedDB or cookie.
+9. THE log SHALL hold at most 500 lines. WHEN a line is added and the log then holds more than 500, THE log SHALL drop its oldest runs, whole and oldest first, until it holds 500 lines or fewer. No part of a run SHALL be dropped while the rest of it stays, and the run being reported SHALL NOT be dropped.
+10. A line of the log SHALL be counted as the glossary says: a start line, a run's line of 3.6, a row or an end line, each once, however the screen wraps it; the heading is not counted. THE cap and the count SHALL belong to the owner of the log's state; THE log's component SHALL drop nothing.
 
 ## Requirement 5: The boundary of the run
 
@@ -224,7 +228,7 @@ Out of scope:
 6. THE types of a step and of the run's reports SHALL be TypeScript types in the contract, beside `QueryRequest` and `QueryAnswer`, named by the design.
 7. THE design SHALL state the result for UI stage 5 only, and SHALL list no file for it: the server's HTTP/SSE stream takes the stand-in's place; the chat's and the log's presentation components do not change; existing modules are extended rather than rewritten wherever that is possible.
 8. THE stage SHALL add no layer of UI stage 5: no HTTP client, no API module, no type of the server's events, no proxy.
-9. THE runs SHALL be numbered by the owner of the log's state, in the order their starts are reported, from 1 after each opening of the page; THE log's component SHALL show the number it is given (decision `run-numbering`, answer A, open).
+9. THE runs SHALL be numbered by the owner of the log's state, in the order their starts are reported, from 1 after each opening of the page. A run's number SHALL count the starts since the page opened, not the runs kept: WHEN 4.9 has dropped runs, the next run still takes the next number, and no number is given twice. THE log's component SHALL show the number it is given (decision `run-numbering`, answer A, with the engineer's word).
 
 ## Requirement 6: The chat of UI stage 3
 
@@ -283,7 +287,6 @@ Out of scope:
 3. THE build SHALL call no model, run no command against Weaviate or Docker, read no `.env`, and make no commit or push. IT SHALL install packages only into `src/ui/node_modules/`.
 4. `uv run pytest` SHALL pass as before the build, with the same count of passed tests.
 5. THE files that were untracked before the build ("Files outside this stage") SHALL stay as they are, and the check of the change set SHALL list them apart.
-6. THE stage document, changed by the engineer before the build ("What the repository holds today"), SHALL NOT be changed by the build. THE build SHALL record its SHA-256 before it changes anything and SHALL find it equal at its end; the check of the change set SHALL list it apart, as changed by the engineer.
 
 ## Requirement 11: Acceptance
 
@@ -314,15 +317,16 @@ Out of scope:
    | 17. The Python regression tests pass | 10.4 | `uv run pytest` before and after, the counts compared |
    | 18. The log, the sample run and their connection documented | 9 | the new rows of `docs/PROJECT_MAP.md` and the head comments of 9.3 quoted |
 
-2. THE browser checks SHALL be made by the engineer in their own browser (carried over from UI stage 3's decision `browser-check`, answer A). THE build SHALL first pass every check of 11.1 that needs no browser; THEN it SHALL start `make dev`, and SHALL stop and ask the engineer to open `http://127.0.0.1:5173` and go through a checklist that the tasks give, one line per check marked "browser" in 11.1, together with: the line of 3.6 above the rows; the empty log when the page opens (1.8); the newest row scrolled into view (1.7); the access level changed during a run (4.7); and a console with no error. THE report SHALL record the engineer's answer for each line, and SHALL NOT claim a check that the engineer did not report. THE build SHALL use no browser of its own and add no browser tool.
-3. THE final report SHALL follow "Required report" of the Implementation Agent Rules, SHALL give the full path of every file written, changed or removed, and SHALL list any problem outside this stage that the build finds, the chunk-size warning of `make build` among them, without fixing it.
+2. THE browser checks SHALL be made by the engineer in their own browser (carried over from UI stage 3's decision `browser-check`, answer A). THE build SHALL first pass every check of 11.1 that needs no browser; THEN it SHALL start `make dev`, and SHALL stop and ask the engineer to open `http://127.0.0.1:5173` and go through a checklist that the tasks give, one line per check marked "browser" in 11.1, together with: the line of 3.6 below each start line; the empty log when the page opens (1.8); the newest line or row scrolled into view (1.7); scrolling back to the first run and comparing the runs (the stage's user experience, item 7); a question holding Markdown characters, which reads as typed in its start line (1.11); the access level changed during a run (4.7); and a console with no error. THE report SHALL record the engineer's answer for each line, and SHALL NOT claim a check that the engineer did not report. THE build SHALL use no browser of its own and add no browser tool.
+3. THE cap of 4.9 and 4.10 and the numbers of 5.9 after a drop, which no item of "Done when" names, SHALL be checked as the design names, with the runs it takes to pass 500 lines; THE report SHALL quote the result.
+4. THE final report SHALL follow "Required report" of the Implementation Agent Rules, SHALL give the full path of every file written, changed or removed, and SHALL list any problem outside this stage that the build finds, the chunk-size warning of `make build` among them, without fixing it.
 
 ## Non-functional requirements
 
 1. **Cost.** No model call and no paid service. The npm packages and the registry items come from the public npm registry and the public registries of `components.json`, at no charge; the size of `src/ui/node_modules/` is reported.
 2. **Reproducibility.** Exact versions in `package.json`, the resolution in `package-lock.json`, and an exact version of each command-line tool the build runs.
-3. **One owner per concept.** The messages in the runtime; the log's state in the one owner the design names; the sample run in one record; the waits in the stand-in; the step and report types in the contract; the colour values in the theme file; the places in `docs/PROJECT_MAP.md`.
-4. **Accessibility.** The log is a labelled region and its rows a list; the completion indicator has a text alternative; the log can be scrolled with the keyboard.
+3. **One owner per concept.** The messages in the runtime; the runs of the log, their numbers, the count of lines and the cap of 500 in the one owner of the log's state that the design names; the sample run in one record; the waits in the stand-in; the step and report types in the contract; the colour values in the theme file; the places in `docs/PROJECT_MAP.md`.
+4. **Accessibility.** The log is a labelled region, its runs a list and the rows of each run a list; the completion indicator has a text alternative; the log can be scrolled with the keyboard.
 5. **Local only.** The dev server listens on `127.0.0.1` only; the page requests nothing outside its own origin.
 6. **Secrets.** The build reads no `.env` and prints no secret; the frontend holds no key.
 7. **Style.** The new and changed texts are in English, in the plain style of the existing documents: short sentences, names in backticks.

@@ -31,15 +31,35 @@
       "answer": "A: each step's wait is its sample duration; each at least 0.3 s, the whole run 2 to 5 s"
     },
     {
-      "id": "log-state-owner",
-      "title": "Who owns the stage log's state (Requirement 5.4)?",
+      "id": "run-numbering",
+      "title": "Who numbers the runs of the stage log? The changed stage says they are numbered in order, and names no owner of the number.",
       "options": [
-        "A: React state of QueryRuntimeProvider (useReducer); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()",
+        "A: the page numbers its runs 1, 2, 3 in the log's state; back to 1 after a reload; the run reports no number",
+        "B: the run reports its number: the stand-in counts its runs, later the server, whose count survives a page reload"
+      ],
+      "recommended": "A: the page numbers its runs 1, 2, 3 in the log's state; back to 1 after a reload; the run reports no number",
+      "answer": "A, with the engineer's word: a run's number counts the starts since the page opened, not the runs kept"
+    },
+    {
+      "id": "end-line",
+      "title": "What does a run's end line say? The changed stage asks for an end line reported by the run, and gives no content.",
+      "options": [
+        "A: that the run ended, with its total time as the run reports it: 'Run 2 ended · 3.8 s'",
+        "B: that the run ended, with its number only: 'Run 2 ended'"
+      ],
+      "recommended": "B: that the run ended, with its number only: 'Run 2 ended'",
+      "answer": "B: that the run ended, with its number only: 'Run 2 ended'"
+    },
+    {
+      "id": "log-state-owner",
+      "title": "Who owns the stage log's state, the runs of the page (Requirement 5.4)?",
+      "options": [
+        "A: React state of QueryRuntimeProvider (useReducer over the run's reports; dispatch is the run's listener); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()",
         "B: a StageLogStore object of ours per provider, read with useSyncExternalStore through a context",
         "C: one StageLogStore at module level, imported by the runtime module and the log; no context"
       ],
-      "recommended": "A: React state of QueryRuntimeProvider (useReducer); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()",
-      "answer": null
+      "recommended": "A: React state of QueryRuntimeProvider (useReducer over the run's reports; dispatch is the run's listener); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()",
+      "answer": "A: React state of QueryRuntimeProvider (useReducer over the run's reports; dispatch is the run's listener); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()"
     },
     {
       "id": "sample-run-form",
@@ -50,10 +70,21 @@
         "C: a JSON file, query/query-sample-run.json, with a first-line template the stand-in fills"
       ],
       "recommended": "B: SAMPLE_RUN and the first-line rule in query-stand-in.ts, declared apart from answerQuery; no new module",
-      "answer": null
+      "answer": "B: SAMPLE_RUN and the first-line rule in query-stand-in.ts, declared apart from answerQuery; no new module"
+    },
+    {
+      "id": "line-cap-check",
+      "title": "How does the build check the cap of 500 lines, which no Done-when item names and which takes 56 sample runs to reach?",
+      "options": [
+        "A: a one-off Node script in the session's scratch folder feeds 60 sample runs to stageLogReducer and checks lines, whole runs and numbers; nothing added to the project",
+        "B: the engineer checks it in the browser with 56 or more questions",
+        "C: no run: the reducer's code is quoted and read against the requirements"
+      ],
+      "recommended": "A: a one-off Node script in the session's scratch folder feeds 60 sample runs to stageLogReducer and checks lines, whole runs and numbers; nothing added to the project",
+      "answer": "A: a one-off Node script in the session's scratch folder feeds 60 sample runs to stageLogReducer and checks lines, whole runs and numbers; nothing added to the project"
     }
   ],
-  "blocking": "Waiting for the engineer's review of design.md and the answers to log-state-owner and sample-run-form.",
+  "blocking": "Waiting for the engineer's approval of requirements.md and design.md before the tasks.",
   "context": {
     "template": ".kiro/specs/ui-stage-3-chat-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts and src/ui/src/runtime/query-runtime-provider.tsx (the run of a question)"
   }
