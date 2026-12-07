@@ -18,6 +18,9 @@ dependencies = [
     "yapypl",
 ]
 
+[project.optional-dependencies]
+server = ["fastapi[standard-no-fastapi-cloud-cli]>=0.165.2"]
+
 [project.scripts]
 migrate = "rag_advanced.migrate.main:main"
 doctor = "rag_advanced.doctor.main:main"
@@ -31,6 +34,9 @@ build-backend = "uv_build"
 [tool.uv.sources]
 yapypl = { git = "https://github.com/lissdx/yapypl", tag = "v0.1.0" }
 
+[tool.fastapi]
+entrypoint = "rag_advanced.server.main:app"
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
@@ -43,4 +49,4 @@ markers = [
     "integration: calls the real OpenAI API; runs only on Yuri's word",
     "weaviate: needs the local Weaviate of make setup; runs with uv run pytest -m weaviate",
 ]
-addopts = '-m "not integration and not weaviate"'
+addopts = '-m "not integration and not weaviate" --ignore=tests/server'

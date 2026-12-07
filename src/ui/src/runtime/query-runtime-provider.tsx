@@ -3,11 +3,12 @@
  * messages, and the state of the stage log, which holds the runs of the page
  * apart from them. Its chat model adapter passes the newest question and the
  * access level of its run configuration (RunConfig.custom.accessLevel, set
- * by the access-level selector) to the stand-in, with the stage log's
- * dispatch as the listener of the run's reports, and returns the answer as
- * one message: the text, then one document source per cited file.
- * From UI stage 5, the server's HTTP/SSE stream takes the stand-in's place;
- * the chat's and the stage log's components do not change.
+ * by the access-level selector) to the server client, with the stage log's
+ * dispatch as the listener of the run's reports, so the server's events reach
+ * the stage log; it returns the answer as one message: the text, then one
+ * document source per cited file. A failure reaches the chat as the error of
+ * the message. In UI stage 6 the query pipeline takes the sample run's place
+ * behind QueryExecution, and the events and the page do not change.
  */
 import { useMemo, useReducer, type ReactNode } from 'react'
 import {
@@ -18,7 +19,7 @@ import {
   type ThreadMessage,
 } from '@assistant-ui/react'
 import type { QueryAnswer, QueryRunReportListener } from '@/query/query-contract'
-import { answerQuery } from '@/query/query-stand-in'
+import { answerQuery } from '@/query/query-server-client'
 import { accessLevelOfRunConfig } from './access-level-run-config'
 import { EMPTY_STAGE_LOG, StageLogContext, stageLogReducer } from './stage-log-state'
 

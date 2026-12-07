@@ -75,7 +75,7 @@ The eval checks every rule of the test set before any model call.
 
 ## Development
 
-Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running. The web page in `src/ui/` needs Node.js 22.13 or later, with the npm it ships; it was checked with Node.js 26.0.0 and npm 11.12.1.
+Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running. The web page in `src/ui/` needs Node.js 22.13 or later, with the npm it ships; it was checked with Node.js 26.0.0 and npm 11.12.1. Its server, in `src/rag_advanced/server/`, needs the optional extra `server` of `pyproject.toml`, and in this stage no Weaviate and no key.
 
 The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; before the first `make setup`, copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
 
@@ -87,8 +87,11 @@ Run the commands from the repository root.
 | Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` (`uv run doctor chunks`) |
 | Stop the local Weaviate; its data stays | `make weaviate-down` |
 | Install the web page's packages from `src/ui/package-lock.json`; run it again when the lockfile changes | `make ui-setup` |
-| Start the web page at `http://127.0.0.1:5173`; it needs no Python, no Weaviate and no key, and stops when the port is taken | `make dev` |
+| Start the web page at `http://127.0.0.1:5173`; it answers through the server of `make dev-backend`, started in a terminal of its own, and stops when the port is taken | `make dev` |
 | Type-check the web page and build it into `src/ui/dist/` | `make build` |
+| Install the server's packages, the extra `server` (FastAPI, Uvicorn, HTTPX); a later `uv sync` without the extra, such as the one of `make setup`, removes them | `make backend-setup` |
+| Start the server at `http://127.0.0.1:9300`, reloading on a change of its code, with Swagger UI at `http://127.0.0.1:9300/docs`; it stops when the port is taken or the extra is missing | `make dev-backend` |
+| Run the server's tests, which `uv run pytest` leaves out; no model call | `make test-backend` |
 | Set up the environment | `uv sync` |
 | Fill an empty chunk collection from `data/`: chunk and embed every document, take each chunk's subjects by vector from the subject collection, then insert all chunks into the empty collection; calls OpenAI (cost below) | `uv run ingest chunks --weaviate-collection <name>` |
 | Ingest with the other chunking strategy, other values of its keys, or other levers of the vector tagging; `uv run ingest chunks --help` lists the parameters | `uv run ingest chunks --weaviate-collection <name> --strategy sentence_packing`, `... --chunk-size 300`, `... --tagging-sector 0.06` |
@@ -103,6 +106,8 @@ Run the commands from the repository root.
 | Run the tests | `uv run pytest` |
 | Run the tests against the local Weaviate, on a collection of their own; no model call | `uv run pytest -m weaviate` |
 | Run the integration tests, which call OpenAI | `uv run pytest -m integration` |
+
+The web page needs two terminals: `make dev-backend` in one, `make dev` in the other, then `http://127.0.0.1:5173` in the browser. The page sends each question to `POST /api/query`, which the Vite dev server forwards to the server, and reads the run as Server-Sent Events; the contract is documented in `src/rag_advanced/server/query/schemas.py`, its one owner. In this stage the server plays a sample run and calls no model.
 
 The production collections are named in `[weaviate.collections]` of `settings.toml`, one per kind: `NovaOpsChunk` under `chunks`, which query, the eval and the doctor read and nothing else changes, and `NovaOpsSubject` under `subjects`, the collection of the subject vocabulary. `migrate`, `ingest` and `doctor` take the kind as a required subcommand, `chunks` or `subjects`; `uv run migrate`, `uv run ingest` and `uv run doctor` without one are refused. `migrate`, `ingest`, `doctor` and the eval take the collection with `--weaviate-collection <name>`; without it, `migrate subjects` and `doctor subjects` use the production subject collection, and `migrate chunks`, `doctor chunks` and the eval the production chunk collection. `ingest chunks`, `ingest subjects` and `migrate <kind> --recreate` require it, so that nothing writes or deletes a collection that nobody named; when they name a production collection of either kind, they first ask "This is the production collection <name>. Are you sure? (yes/no)" and go on only after `yes`. Every ingest fills only an empty collection; to fill a collection again, `uv run migrate <kind> --recreate --weaviate-collection <name>` empties it first. An experiment, such as another chunking, gets a collection of its own: `uv run migrate chunks --weaviate-collection <name>` creates it, `uv run ingest chunks --weaviate-collection <name> ...` fills it, and it is kept, so later eval runs measure it with `--weaviate-collection <name>` without a new ingest.
 

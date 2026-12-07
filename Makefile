@@ -6,6 +6,12 @@
 #   make ui-setup        install the web page's packages from src/ui/package-lock.json
 #   make dev             start the web page at http://127.0.0.1:5173
 #   make build           type-check the web page and build it into src/ui/dist/
+#   make backend-setup   install the server's packages, the extra server of pyproject.toml
+#   make dev-backend     start the server at http://127.0.0.1:9300, reloading on a change
+#   make test-backend    run the server's tests, which uv run pytest leaves out
+#
+# A later uv sync without --extra server, such as the one of make setup, removes the
+# server's packages; run make backend-setup again.
 #
 # make migrate and make doctor work on the production chunk collection
 # (migrate chunks, doctor chunks); the subject collection is prepared and
@@ -58,3 +64,23 @@ dev: ui-installed
 
 build: ui-installed
 	npm --prefix $(UI_DIR) run build
+
+# The server in src/rag_advanced/server/. Only backend-setup installs the extra server;
+# dev-backend and test-backend install nothing and stop when it is missing.
+# The address is also the proxy target of src/ui/vite.config.ts (decision server-address A).
+BACKEND_HOST := 127.0.0.1
+BACKEND_PORT := 9300
+
+.PHONY: backend-setup backend-installed dev-backend test-backend
+
+backend-setup:
+	uv sync --extra server
+
+backend-installed:
+	@uv run --no-sync python -c 'import fastapi, uvicorn, httpx' 2>/dev/null || { echo "The server's packages are not installed: run make backend-setup." >&2; exit 1; }
+
+dev-backend: backend-installed
+	uv run --no-sync fastapi dev --host $(BACKEND_HOST) --port $(BACKEND_PORT)
+
+test-backend: backend-installed
+	uv run --no-sync pytest tests/server

@@ -50,7 +50,8 @@ function StageLogRunItem({ run }: { readonly run: StageLogRun }) {
           </li>
         ))}
       </ol>
-      {run.ended ? <p className="text-muted-foreground">Run {run.number} ended</p> : null}
+      {run.end === 'ended' ? <p className="text-muted-foreground">Run {run.number} ended</p> : null}
+      {run.end === 'failed' ? <p className="text-destructive">Run {run.number} failed</p> : null}
     </li>
   )
 }

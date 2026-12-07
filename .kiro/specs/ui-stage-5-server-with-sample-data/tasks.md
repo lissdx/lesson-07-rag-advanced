@@ -1,6 +1,6 @@
 # Tasks: UI stage 5, Server with sample data
 
-Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then changed with the engineer's answers and rules, and [`design.md`](design.md), approved on 2026-12-07.
+Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then changed with the engineer's answers and rules, and [`design.md`](design.md), approved on 2026-12-07. Built on 2026-12-07 from commit `2b56aa0`; the engineer's browser check holds; acceptance is the engineer's; nothing committed by the build.
 
 **Rulings that hold for every task.**
 
@@ -176,14 +176,18 @@ Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then
     _Requirements: non-functional 1_
     Note, 2026-12-07: `.venv` 145M → 173M; `node_modules` 269M → 269M.
 
-- [ ] 12. The engineer's browser check (design, V20)
-  - [ ] 12.1 With `make dev-backend` and `make dev` running in the background, send the engineer the design's lines 1 to 8 of V20 as they are, and ask them to open `http://127.0.0.1:5173`. Record the engineer's answer for each line.
+- [x] 12. The engineer's browser check (design, V20)
+  - [x] 12.1 With `make dev-backend` and `make dev` running in the background, send the engineer the design's lines 1 to 8 of V20 as they are, and ask them to open `http://127.0.0.1:5173`. Record the engineer's answer for each line.
     _Requirements: 14.2_
-  - [ ] 12.2 Stop the background `make dev-backend`; check with `lsof -nP -iTCP:9300 -sTCP:LISTEN` that nothing listens. Send lines 9 to 12 as they are; for line 10 the engineer runs `make dev-backend` in a terminal of their own. Record each answer.
+    Note, 2026-12-07: the engineer's report: "Browser check, 2026-12-07, Chrome, http://127.0.0.1:5173: lines 1 to 8 of the design's browser check (V20) hold." Lines 1 to 8 hold, as reported by the engineer; the build saw none of them itself.
+  - [x] 12.2 Stop the background `make dev-backend`; check with `lsof -nP -iTCP:9300 -sTCP:LISTEN` that nothing listens. Send lines 9 to 12 as they are; for line 10 the engineer runs `make dev-backend` in a terminal of their own. Record each answer.
     _Requirements: 8.1 to 8.6, 14.2_
-  - [ ] 12.3 When the engineer reports a line as failed, report the line and its cause and change nothing until the engineer decides (design, "Error handling" 8). The report claims no line that the engineer did not report.
+    Note, 2026-12-07: the background `make dev-backend` stopped; `lsof` on port 9300 found nothing (exit 1), and `make dev` still listened on `127.0.0.1:5173`. The engineer's report: "Browser check, 2026-12-07, Chrome, http://127.0.0.1:5173: lines 9 to 12 of the design's browser check (V20) hold." Lines 9 to 12 hold, as reported by the engineer. The engineer did not say which of line 10's two messages the chat showed, or what the console showed for lines 9 and 10; the report claims neither.
+  - [x] 12.3 When the engineer reports a line as failed, report the line and its cause and change nothing until the engineer decides (design, "Error handling" 8). The report claims no line that the engineer did not report.
     _Requirements: 14.2_
+    Note, 2026-12-07: no line was reported as failed.
 
-- [ ] 13. The report
-  - [ ] 13.1 Write the final report by "Required report" of the Implementation Agent Rules: the outcome; one line per new owner (`schemas.py`, `QueryExecution`, `SampleQueryExecution`, the router, `main.py`, the server client); the verification commands and results of tasks 1 to 12; every file written, changed or removed by its full path, with the scratch scripts listed apart; and the problems outside this stage, without fixing them: in `docs/UI_BRIEF.md`, section 4.3 (the two modules of the boundary), section 4.4 (`fastapi[standard]`), section 9 ("UI stage 5 is next") and OQ-2 (resolved), each with its line and a proposed wording; the stage document's item "Invalid response data or an invalid event sequence", which the engineer's rule answers; the chunk-size warning of `make build`; the limit of a hung server; and what the console showed in V20.
+- [x] 13. The report
+  - [x] 13.1 Write the final report by "Required report" of the Implementation Agent Rules: the outcome; one line per new owner (`schemas.py`, `QueryExecution`, `SampleQueryExecution`, the router, `main.py`, the server client); the verification commands and results of tasks 1 to 12; every file written, changed or removed by its full path, with the scratch scripts listed apart; and the problems outside this stage, without fixing them: in `docs/UI_BRIEF.md`, section 4.3 (the two modules of the boundary), section 4.4 (`fastapi[standard]`), section 9 ("UI stage 5 is next") and OQ-2 (resolved), each with its line and a proposed wording; the stage document's item "Invalid response data or an invalid event sequence", which the engineer's rule answers; the chunk-size warning of `make build`; the limit of a hung server; and what the console showed in V20.
     _Requirements: 12.5, 14.3_
+    Note, 2026-12-07: the report was given to the engineer in the chat. The stage document's item on invalid data no longer needs a report: the engineer's commit `3b2b9b8` changed it to the rule. The console's messages were not reported by the engineer, so the report quotes none.

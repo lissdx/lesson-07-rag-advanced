@@ -3,10 +3,10 @@
  * chat's messages, at most STAGE_LOG_MAX_LINES lines, the oldest runs dropped
  * whole past that. QueryRuntimeProvider owns it with useReducer, whose
  * dispatch is the listener of each run: a start opens the next run, numbered
- * by the count of starts since the page opened; a note, a step or an end
- * goes to the last run. The stage log reads it with useStageLog(). From UI
- * stage 5, the reports come from the server's stream; this state does not
- * change.
+ * by the count of starts since the page opened; a note, a step, an end or a
+ * failure goes to the last run, and an end or a failure closes it. The stage
+ * log reads it with useStageLog(). The reports come from the server client,
+ * from the server's stream.
  */
 import { createContext, use } from 'react'
 import type { AccessLevel, QueryRunReport, QueryStep } from '@/query/query-contract'
@@ -23,8 +23,12 @@ export type StageLogRun = {
   readonly note: string | null
   /** The steps of the run, in the order they were reported. */
   readonly steps: readonly QueryStep[]
-  readonly ended: boolean
+  /** How the run closed, or null while it lasts. */
+  readonly end: StageLogRunEnd | null
 }
+
+/** A run that ended with its answer, or failed after its start. */
+export type StageLogRunEnd = 'ended' | 'failed'
 
 export type StageLog = {
   /** The starts since the page opened, the dropped runs' included. */
@@ -47,7 +51,7 @@ function withReport(stageLog: StageLog, report: QueryRunReport): StageLog {
       question: report.question,
       note: null,
       steps: [],
-      ended: false,
+      end: null,
     }
     return { startCount: run.number, runs: [...stageLog.runs, run] }
   }
@@ -68,9 +72,9 @@ function withinLineCap(stageLog: StageLog): StageLog {
   return droppedRunCount === 0 ? stageLog : { ...stageLog, runs: stageLog.runs.slice(droppedRunCount) }
 }
 
-/** The lines of a run: its start line, its note when it has one, its rows, its end line when it has ended. */
+/** The lines of a run: its start line, its note when it has one, its rows, its end or failure line when it has closed. */
 function runLineCount(run: StageLogRun): number {
-  return 1 + (run.note === null ? 0 : 1) + run.steps.length + (run.ended ? 1 : 0)
+  return 1 + (run.note === null ? 0 : 1) + run.steps.length + (run.end === null ? 0 : 1)
 }
 
 function runWithReport(run: StageLogRun, report: Exclude<QueryRunReport, { kind: 'start' }>): StageLogRun {
@@ -80,7 +84,9 @@ function runWithReport(run: StageLogRun, report: Exclude<QueryRunReport, { kind:
     case 'step':
       return { ...run, steps: [...run.steps, report.step] }
     case 'end':
-      return { ...run, ended: true }
+      return { ...run, end: 'ended' }
+    case 'failure':
+      return { ...run, end: 'failed' }
   }
 }
 

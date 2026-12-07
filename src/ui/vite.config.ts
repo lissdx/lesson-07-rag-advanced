@@ -15,5 +15,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    // The server of make dev-backend (Makefile, BACKEND_HOST and BACKEND_PORT; decision server-address A).
+    proxy: { '/api': 'http://127.0.0.1:9300' },
   },
 })

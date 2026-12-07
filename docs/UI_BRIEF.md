@@ -59,7 +59,8 @@ src/
 │   ├── query/            the query pipeline and the command query
 │   └── server/           the HTTP interface, laid out as backend/server/ of the lab
 │       ├── main.py       the FastAPI app, GET /health
-│       └── query/        router.py (POST /api/query, the SSE stream), schemas.py (the request, the events)
+│       └── query/        router.py (POST /api/query, the SSE stream), schemas.py (the request, the events),
+│                         query_execution.py (the boundary), sample_query_execution.py (the sample run)
 └── ui/                   the frontend, a project of its own (package.json), with its own CLAUDE.md
 ```
 
@@ -82,7 +83,7 @@ FastAPI is an optional extra of the package, `server`, so the commands and the e
 | shadcn/ui (`components.json`, `class-variance-authority`, the `cn` helper) | The component infrastructure that assistant-ui's installer builds on: it copies the components into our code and combines their Tailwind classes |
 | `eventsource-parser` | Reads the server's SSE stream (from stage 5) |
 | FastAPI | The server's HTTP interface: `GET /health`, `POST /api/query`; OpenAPI and Swagger UI |
-| Uvicorn (in `fastapi[standard]`) | The ASGI server under FastAPI; `fastapi dev` runs it with reload |
+| Uvicorn (in `fastapi[standard-no-fastapi-cloud-cli]`) | The ASGI server under FastAPI; `fastapi dev` runs it with reload |
 | Pydantic v2 | The request and the events at the HTTP boundary: validation and JSON |
 | pytest + `TestClient` | The contract tests: they read the stream and compare every event |
 
@@ -126,10 +127,10 @@ A question asked on the page shows the running indicator, the stage rows as the 
 
 ## 9. Current Status
 
-2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is done; UI stage 3 is done; UI stage 4 is done; UI stage 5 is next.
+2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is done; UI stage 3 is done; UI stage 4 is done; UI stage 5 is done; UI stage 6 is next.
 
 ## 10. Open Questions
 
 - **OQ-1. Where a step's "took → gave" comes from (stage 7).** The handler records it, a span attribute carries it, or a wrapper around each handler call takes it; yapypl v0.1.0 has no middleware.
-- **OQ-2. A refused request or a failed run (stage 5).** Proposed: an `error` event, so that the indicator stops and the page says what happened.
+- **OQ-2. A refused request or a failed run (stage 5).** Resolved in UI stage 5: a refused request gets a 422 before any event; a run that fails after its start ends with an `error` event; the page stops the indicator, shows the error in the chat and closes the run in the log with "Run N failed".
 - **OQ-3. Two questions at the same time** share the Weaviate and OpenAI clients; whether the Weaviate client allows it is not checked. A known limit while the page serves one user.

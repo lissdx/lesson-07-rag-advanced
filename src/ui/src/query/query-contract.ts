@@ -1,9 +1,9 @@
 /**
  * The contract of one query, as the query pipeline takes and answers it:
- * the access levels, the request and the answer. The stand-in answers it in
- * UI stage 3; the server answers it from UI stage 5.
+ * the access levels, the request and the answer. The server answers it from
+ * UI stage 5, through query/query-server-client.ts.
  * A run reports its start, a note, its steps and its end to a listener,
- * then returns the answer.
+ * then returns the answer; a run that fails after its start reports a failure.
  */
 
 /** The access levels: the keys of [access] in settings.toml, which the server checks from UI stage 5. */
@@ -40,6 +40,8 @@ export type QueryRunReport =
   | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'step'; readonly step: QueryStep }
   | { readonly kind: 'end' }
+  /** The run failed after its start; it reports no end and returns no answer. */
+  | { readonly kind: 'failure' }
 
 /** Receives each report of a run, in the order of the run. */
 export type QueryRunReportListener = (report: QueryRunReport) => void
