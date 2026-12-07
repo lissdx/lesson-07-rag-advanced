@@ -16,7 +16,9 @@ The lower half is the pipeline as it is now:
 
 ## The web page
 
-<img src="docs/images/web-page.png" width="500" alt="The web page: a manager's question, the cited answer with its sources, and the stage log of the runs">
+<p align="center">
+  <img src="docs/images/web-page.png" width="500" alt="The web page: a manager's question, the cited answer with its sources, and the stage log of the runs">
+</p>
 
 The page asks the same query pipeline as `uv run query`: a question at an access level, then the cited answer with its sources, and below it the stage log, one row per step of the run as it ends, with its time. How to start it: [Development](#development).
 
