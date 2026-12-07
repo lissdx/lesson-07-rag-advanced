@@ -77,7 +77,8 @@ lesson-07-rag-advanced/
 │   ├── ENGINEERING_CASE_STUDY.md
 │   └── ui-stages/
 │       ├── ui-stage-1-repository-preparation.md
-│       └── ui-stage-2-frontend-foundation.md
+│       ├── ui-stage-2-frontend-foundation.md
+│       └── ui-stage-3-chat-on-a-stand-in.md
 ├── src/
 │   ├── CLAUDE.md
 │   ├── ui/
@@ -96,6 +97,28 @@ lesson-07-rag-advanced/
 │   │       ├── App.tsx
 │   │       ├── index.css
 │   │       ├── intellij-light-theme.css
+│   │       ├── query/
+│   │       │   ├── query-contract.ts
+│   │       │   └── query-stand-in.ts
+│   │       ├── runtime/
+│   │       │   ├── query-runtime-provider.tsx
+│   │       │   └── access-level-run-config.ts
+│   │       ├── components/
+│   │       │   ├── access-level-select.tsx
+│   │       │   ├── assistant-ui/
+│   │       │   │   └── elements/
+│   │       │   │       ├── thread.aui.tsx
+│   │       │   │       ├── markdown-text.tsx
+│   │       │   │       ├── sources.aui.tsx
+│   │       │   │       └── tooltip-icon-button.tsx
+│   │       │   └── ui/
+│   │       │       ├── badge.tsx
+│   │       │       ├── button.tsx
+│   │       │       ├── label.tsx
+│   │       │       ├── select.tsx
+│   │       │       └── tooltip.tsx
+│   │       ├── hooks/
+│   │       │   └── use-copy-to-clipboard.ts
 │   │       └── lib/
 │   │           └── utils.ts
 │   └── rag_advanced/
@@ -215,15 +238,19 @@ lesson-07-rag-advanced/
 | `docs/ui-stages/` | One stage document per UI stage, `ui-stage-<N>-<name>.md`, numbered in the order of the roadmap in `docs/UI_BRIEF.md` | The one source of a UI spec's requirements; its "Done when" is the spec's acceptance |
 | `docs/ENGINEERING_CASE_STUDY.md` | The story of the work: the first release, the two root causes, the vector planner and its results | For readers outside the project, such as course mates |
 | `src/CLAUDE.md` | The project rules of the Python code and the Implementation Agent Rules, which hold for all code | Loaded when an agent works on a file under `src/`; imported by `tests/CLAUDE.md` and `evals/CLAUDE.md` |
-| `src/ui/` | The frontend, an npm project of its own: Vite, React, TypeScript, Tailwind CSS 4, the shadcn/ui infrastructure and `@assistant-ui/react`; today an empty page titled "NovaOps RAG" | The web page over the query pipeline, built in the UI stages; `make ui-setup`, `make dev` and `make build` work on it |
+| `src/ui/` | The frontend, an npm project of its own: Vite, React, TypeScript, Tailwind CSS 4, the shadcn/ui infrastructure and assistant-ui; today the chat on a stand-in: a question with its access level, the running indicator, then a sample cited answer, all in the browser | The web page over the query pipeline, built in the UI stages; `make ui-setup`, `make dev` and `make build` work on it |
 | `src/ui/CLAUDE.md` | The rules of the frontend: TypeScript and React, reuse, boundaries, pinned dependencies, the current stage only | Loaded by Claude Code when an agent works on a file under `src/ui/` |
 | `src/ui/package.json`, `package-lock.json`, `.npmrc` | The page's packages at exact versions, their resolution, and `save-exact=true`, which keeps every install exact | `make ui-setup` installs from the lockfile with `npm ci` |
 | `src/ui/index.html`, `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` | The page's HTML with its title; the Vite configuration with Tailwind's plugin, the `@` alias and the dev server's address, `127.0.0.1:5173`, strict port; the TypeScript configuration | From Vite's `react-ts` template; the one place of the dev server's address |
 | `src/ui/components.json` | The shadcn/ui configuration: style, CSS file, aliases, and the `@assistant-ui` registry | Read by the shadcn/ui CLI when a stage adds a component |
-| `src/ui/src/main.tsx`, `App.tsx` | The entry module and the page | What the browser runs |
+| `src/ui/src/main.tsx`, `App.tsx` | The entry module and the page: the heading and the chat, inside the runtime's provider | What the browser runs |
 | `src/ui/src/index.css` | The CSS entry point: Tailwind CSS, the animations, shadcn/ui's CSS, the theme, the mapping of the variables to Tailwind's colours | Imported by `main.tsx` |
 | `src/ui/src/intellij-light-theme.css` | The page's colours: values of the `intellij-light` palette of Kiro Crew at revision `d8aee993243489b4cbfb5fa4b91151dfbf39d7d3` (Apache-2.0), mapped to shadcn/ui's variables | The one owner of the page's colour values |
-| `src/ui/src/lib/utils.ts` | `cn`, the class-merging helper of shadcn/ui | Used by the components that later stages add |
+| `src/ui/src/query/` | `query-contract.ts`, the contract of one query: the two access levels and the default, `employee`, the request and the answer; `query-stand-in.ts`, the stand-in, which answers every request in the browser after 1.5 seconds with one fixed sample cited answer whose first line names the access level and repeats the question, with no backend and no model | The answer of a question; from UI stage 5, the server's HTTP/SSE answer takes the stand-in's place |
+| `src/ui/src/runtime/` | `query-runtime-provider.tsx`, the runtime: assistant-ui's `LocalRuntime`, which owns the messages, with a `ChatModelAdapter` that passes the newest question and its access level to the stand-in and returns the answer as text and document sources; `access-level-run-config.ts`, how the access level travels with a run, in `RunConfig.custom` | The one module that imports the stand-in; its head comment says what takes the stand-in's place in UI stage 5 |
+| `src/ui/src/components/` | `access-level-select.tsx`, the access-level selector, in the composer's action row; `assistant-ui/elements/`, assistant-ui's components from its registry: `thread.aui.tsx`, the Thread, trimmed to this page's chat, with the sources list below each answer, `markdown-text.tsx`, `sources.aui.tsx` and `tooltip-icon-button.tsx`; `ui/`, the shadcn/ui components they use: `badge`, `button`, `label`, `select`, `tooltip` | The chat; installed with the shadcn/ui CLI from the registries of `components.json`, then trimmed |
+| `src/ui/src/hooks/` | `use-copy-to-clipboard.ts`, from assistant-ui's registry | The copy button of a code block in the Markdown text |
+| `src/ui/src/lib/utils.ts` | `cn`, the class-merging helper of shadcn/ui | Used by the installed components |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
 | `src/rag_advanced/db/` | `collection_definition.py`, the kinds of collection (`chunks`, `subjects`) with the definition of each, its properties and what each holds, and the collection state; `weaviate_database.py`, `WeaviateDatabase`, the one Weaviate client, opened with the connection from the settings, the check, creation and deletion of a collection of either kind, and the insert and the count that both kinds use; `chunk_database.py`, `ChunkDatabase`, built on it, which inserts, counts and searches chunks and never deletes or replaces one; `subject_database.py`, `SubjectDatabase`, built on it, which inserts and counts subjects, each with the id derived from its name, searches them by vector for the vector tagging of ingest and the vector planner of query, and never deletes or replaces one; `collection_guard.py`, the required `--weaviate-collection` and the question asked before a production collection is changed, and `collection_hints.py`, what the commands say to run for a missing, differing, empty, already filled or incomplete collection | The one place that knows the database; ingest, query, the eval, the setup and the doctor take it from here |

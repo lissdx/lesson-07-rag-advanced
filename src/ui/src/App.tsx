@@ -1,8 +1,19 @@
+import { AccessLevelSelect } from '@/components/access-level-select'
+import { Thread, type ThreadComponents } from '@/components/assistant-ui/elements/thread.aui'
+import { QueryRuntimeProvider } from '@/runtime/query-runtime-provider'
+
+const THREAD_COMPONENTS: ThreadComponents = { ComposerExtra: AccessLevelSelect }
+
 function App() {
   return (
-    <main className="flex min-h-svh items-center justify-center">
-      <h1 className="text-3xl font-semibold text-foreground">NovaOps RAG</h1>
-    </main>
+    <QueryRuntimeProvider>
+      <main className="flex h-svh flex-col">
+        <h1 className="border-border text-foreground border-b px-4 py-3 text-lg font-semibold">NovaOps RAG</h1>
+        <div className="min-h-0 flex-1">
+          <Thread components={THREAD_COMPONENTS} />
+        </div>
+      </main>
+    </QueryRuntimeProvider>
   )
 }
 

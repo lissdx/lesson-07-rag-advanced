@@ -83,9 +83,19 @@
       ],
       "recommended": "A: remove it, with any index.css line written for it; any other unused package stops the build",
       "answer": "A: remove it, with any index.css line written for it; any other unused package stops the build"
+    },
+    {
+      "id": "zustand-package",
+      "title": "Build step 2.3: shadcn add also added zustand 5.1.0 as a direct dependency, used only by the attachment display that the trim removes. Remove it?",
+      "options": [
+        "A: remove it from package.json with npm uninstall, as tw-shimmer; it stays installed as a dependency of @assistant-ui/react",
+        "B: keep it as a direct dependency"
+      ],
+      "recommended": "A: remove it from package.json with npm uninstall, as tw-shimmer; it stays installed as a dependency of @assistant-ui/react",
+      "answer": "A: remove it from package.json with npm uninstall, as tw-shimmer; it stays installed as a dependency of @assistant-ui/react"
     }
   ],
-  "blocking": "The engineer's review of tasks.md; the build starts only on the engineer's approval.",
+  "blocking": "All tasks done; waiting for the engineer's acceptance of UI stage 3.",
   "context": {
     "template": ".kiro/specs/ui-stage-2-frontend-foundation (spec format); assistant-ui registry item thread, style radix-nova (chat components)"
   }
