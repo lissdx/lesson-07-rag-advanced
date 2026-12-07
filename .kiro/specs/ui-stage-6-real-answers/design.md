@@ -474,7 +474,7 @@ The final report lists each (Requirement 17.3).
 9. The checks without a browser (V1 to V10).
 10. The browser run (V11), on the engineer's word.
 
-`uv run pytest` syncs the environment without the extra and so removes it (UI stage 5, F8); the build runs it at the start and at the end, and runs `make backend-setup` again after it before any check of the server.
+`uv run pytest` syncs without removing extra packages, so the extra `server` stays installed (UI stage 5, tasks 2.5 and 5.4); only `uv sync`, such as the one of `make setup`, removes it. The build runs no `uv sync`.
 
 ## Verification plan
 
