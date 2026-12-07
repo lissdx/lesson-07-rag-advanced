@@ -2,6 +2,8 @@
  * The contract of one query, as the query pipeline takes and answers it:
  * the access levels, the request and the answer. The stand-in answers it in
  * UI stage 3; the server answers it from UI stage 5.
+ * A run reports its start, a note, its steps and its end to a listener,
+ * then returns the answer.
  */
 
 /** The access levels: the keys of [access] in settings.toml, which the server checks from UI stage 5. */
@@ -23,3 +25,21 @@ export type QueryAnswer = {
   /** Each cited source name once, in the order of its first citation, as Citations.sources of the pipeline. */
   readonly sources: readonly string[]
 }
+
+/** One step of a run, reported when it ends. */
+export type QueryStep = {
+  /** The name of the pipeline's processor, as its handler gives it to yapypl. */
+  readonly name: string
+  /** How long the step took, in milliseconds. */
+  readonly durationMs: number
+}
+
+/** What a run reports before its answer, in this order: its start, a note, its steps, its end. */
+export type QueryRunReport =
+  | { readonly kind: 'start'; readonly accessLevel: AccessLevel; readonly question: string }
+  | { readonly kind: 'note'; readonly text: string }
+  | { readonly kind: 'step'; readonly step: QueryStep }
+  | { readonly kind: 'end' }
+
+/** Receives each report of a run, in the order of the run. */
+export type QueryRunReportListener = (report: QueryRunReport) => void

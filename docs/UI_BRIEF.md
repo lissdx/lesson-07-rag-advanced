@@ -126,7 +126,7 @@ A question asked on the page shows the running indicator, the stage rows as the 
 
 ## 9. Current Status
 
-2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is done; UI stage 3 is done; UI stage 4 is next.
+2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is done; UI stage 3 is done; UI stage 4 is done; UI stage 5 is next.
 
 ## 10. Open Questions
 
