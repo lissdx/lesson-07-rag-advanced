@@ -1,0 +1,99 @@
+{
+  "decisions": [
+    {
+      "id": "docs-place",
+      "title": "Where are the frontend's Node.js/npm versions and make ui-setup, make dev, make build documented?",
+      "options": [
+        "A: README.md, Development: prerequisites and three rows in the commands table",
+        "B: a src/ui/README.md of the frontend's own; README.md unchanged until UI stage 8"
+      ],
+      "recommended": "A: README.md, Development: prerequisites and three rows in the commands table",
+      "answer": "A: README.md, Development: prerequisites and three rows in the commands table"
+    },
+    {
+      "id": "linter",
+      "title": "The official Vite react-ts template ships oxlint and a lint script. Keep it?",
+      "options": [
+        "A: remove it; not in the stack, no check of the stage needs it",
+        "B: keep it and add npm run lint to the verification"
+      ],
+      "recommended": "A: remove it; not in the stack, no check of the stage needs it",
+      "answer": "A: remove it; not in the stack, no check of the stage needs it"
+    },
+    {
+      "id": "browser-check",
+      "title": "Who checks the drawn page (title, heading, colours, console, requests) in a browser?",
+      "options": [
+        "A: the build checks what needs no browser; then the engineer checks in their own browser",
+        "B: the agent checks through the dashboard browser after the engineer allows 127.0.0.1:5173",
+        "C: the build drives a headless browser (Playwright via npx, pinned, outside package.json)"
+      ],
+      "recommended": "A: the build checks what needs no browser; then the engineer checks in their own browser",
+      "answer": "A: the build checks what needs no browser; then the engineer checks in their own browser"
+    },
+    {
+      "id": "component-base",
+      "title": "shadcn init --base fixes the component library and the components.json style, which cannot change later. Radix or Base UI?",
+      "options": [
+        "A: Radix (--base radix); @assistant-ui/react already depends on radix-ui",
+        "B: Base UI (--base base), shadcn's current default; stage 3 adds @base-ui/react"
+      ],
+      "recommended": "A: Radix (--base radix); @assistant-ui/react already depends on radix-ui",
+      "answer": "A: Radix (--base radix); @assistant-ui/react already depends on radix-ui"
+    },
+    {
+      "id": "init-extras",
+      "title": "shadcn init installs packages the empty page does not use (class-variance-authority, lucide-react, clsx, tailwind-merge). Keep them?",
+      "options": [
+        "A: keep what init installs, except a font package (removed by R4.8)",
+        "B: keep only what the page's build uses; stage 3 adds the rest again"
+      ],
+      "recommended": "A: keep what init installs, except a font package (removed by R4.8)",
+      "answer": "A: keep what init installs, except a font package (removed by R4.8)"
+    },
+    {
+      "id": "unmapped-variables",
+      "title": "shadcn's chart-1..5 and sidebar-* variables have no palette counterpart and no user yet. Leave out or map?",
+      "options": [
+        "A: leave them out, with their @theme inline lines; a later stage maps them when needed",
+        "B: map now: sidebar to the palette's panel family, charts to accent, ok, warn, danger, aim"
+      ],
+      "recommended": "A: leave them out, with their @theme inline lines; a later stage maps them when needed",
+      "answer": "A: leave them out, with their @theme inline lines; a later stage maps them when needed"
+    },
+    {
+      "id": "init-unlisted",
+      "title": "Build step 5.5: shadcn init installed cn 0.5.2 (shadcn's replacement for clsx + tailwind-merge) and radix-ui 1.8.3 directly; neither is in design F1. Keep them?",
+      "options": [
+        "A: keep both; same roles as F1 expected (the cn helper; the chosen Radix library)",
+        "B: remove both; install clsx and tailwind-merge by hand for cn"
+      ],
+      "recommended": "A: keep both; same roles as F1 expected (the cn helper; the chosen Radix library)",
+      "answer": "A: keep both; same roles as F1 expected (the cn helper; the chosen Radix library)"
+    },
+    {
+      "id": "init-button",
+      "title": "Build step 5.5: shadcn init created src/components/ui/button.tsx, a component that Requirement 3.3 forbids in this stage. Remove it?",
+      "options": [
+        "A: remove src/ui/src/components/ as R3.3 requires; stage 3 adds button with the thread",
+        "B: keep it, as init wrote it, against R3.3"
+      ],
+      "recommended": "A: remove src/ui/src/components/ as R3.3 requires; stage 3 adds button with the thread",
+      "answer": "A: remove src/ui/src/components/ as R3.3 requires; stage 3 adds button with the thread"
+    },
+    {
+      "id": "node-minimum",
+      "title": "Check 9.2: three optional WebAssembly fallbacks in the lockfile need Node.js ^20.19.0 || ^22.13.0 || >=23.5.0; the README says 22.12 or later. Which minimum?",
+      "options": [
+        "A: README says Node.js 22.13 or later; every engine in the lockfile then holds",
+        "B: keep 22.12; the three packages are optional fallbacks used only where no native binary exists"
+      ],
+      "recommended": "A: README says Node.js 22.13 or later; every engine in the lockfile then holds",
+      "answer": "A: README says Node.js 22.13 or later; every engine in the lockfile then holds"
+    }
+  ],
+  "blocking": null,
+  "context": {
+    "template": ".kiro/specs/ui-stage-1-repository-preparation (spec format); create-vite 9.4.0 template-react-ts (project structure)"
+  }
+}

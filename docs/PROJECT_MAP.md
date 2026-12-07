@@ -76,11 +76,28 @@ lesson-07-rag-advanced/
 │   ├── UI_BRIEF.md
 │   ├── ENGINEERING_CASE_STUDY.md
 │   └── ui-stages/
-│       └── ui-stage-1-repository-preparation.md
+│       ├── ui-stage-1-repository-preparation.md
+│       └── ui-stage-2-frontend-foundation.md
 ├── src/
 │   ├── CLAUDE.md
 │   ├── ui/
-│   │   └── CLAUDE.md
+│   │   ├── CLAUDE.md
+│   │   ├── .npmrc
+│   │   ├── package.json
+│   │   ├── package-lock.json
+│   │   ├── components.json
+│   │   ├── index.html
+│   │   ├── vite.config.ts
+│   │   ├── tsconfig.json
+│   │   ├── tsconfig.app.json
+│   │   ├── tsconfig.node.json
+│   │   └── src/
+│   │       ├── main.tsx
+│   │       ├── App.tsx
+│   │       ├── index.css
+│   │       ├── intellij-light-theme.css
+│   │       └── lib/
+│   │           └── utils.ts
 │   └── rag_advanced/
 │       ├── __init__.py
 │       ├── settings.py
@@ -165,7 +182,7 @@ lesson-07-rag-advanced/
 | --- | --- | --- |
 | `README.md` | What the project is, the four exercises, where the data comes from and the development commands | Entry point for a person or an agent |
 | `CLAUDE.md` | How an agent works here: names, which hold for every language except those marked as the Python code's; uv, no model calls, secrets, git | Loaded by Claude Code in a session started here |
-| `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down`; `migrate` and `doctor` run with the subcommand `chunks`, on the production chunk collection | Prepare the project and check that it is ready, before ingest |
+| `Makefile` | The developer's commands: `setup`, which brings the project into working order, its steps `bootstrap`, `weaviate-up`, `weaviate-ready`, `migrate` and `doctor`, and `weaviate-down`; `migrate` and `doctor` run with the subcommand `chunks`, on the production chunk collection; and the frontend's `ui-setup`, `dev` and `build`, which work on the npm project in `src/ui/` | Prepare the project and check that it is ready, before ingest; install, run and build the web page |
 | `pyproject.toml` | The Python package, its dependencies and the pytest settings, whose `pythonpath` lets the tests import `evals` | Install and run everything with `uv` |
 | `settings.toml` | The non-secret settings of ingest (with `subjects_source` of `[ingest.defaults]`, the subject file of `ingest subjects`, and `tagging_sector` and `tagging_min_subjects`, the levers of the vector tagging of `ingest chunks`), query (with `planner_sector` and `planner_min_subjects` of `[query.defaults]`, the levers of the vector planner) and the eval (with the models of its judges), the empty `[migrate.defaults]` and `[doctor.defaults]`, and the shared access groups, embedding model, Weaviate connection and `[weaviate.collections]`, the names of the production collections keyed by the kind | The only list of settings and values; the settings module is built from it |
 | `uv.lock` | The exact versions of the dependencies | Written by `uv`; keeps every install the same |
@@ -198,8 +215,15 @@ lesson-07-rag-advanced/
 | `docs/ui-stages/` | One stage document per UI stage, `ui-stage-<N>-<name>.md`, numbered in the order of the roadmap in `docs/UI_BRIEF.md` | The one source of a UI spec's requirements; its "Done when" is the spec's acceptance |
 | `docs/ENGINEERING_CASE_STUDY.md` | The story of the work: the first release, the two root causes, the vector planner and its results | For readers outside the project, such as course mates |
 | `src/CLAUDE.md` | The project rules of the Python code and the Implementation Agent Rules, which hold for all code | Loaded when an agent works on a file under `src/`; imported by `tests/CLAUDE.md` and `evals/CLAUDE.md` |
-| `src/ui/` | The frontend workspace: from UI stage 2 an npm project of its own; today only its rules | The web page over the query pipeline, built in the UI stages |
+| `src/ui/` | The frontend, an npm project of its own: Vite, React, TypeScript, Tailwind CSS 4, the shadcn/ui infrastructure and `@assistant-ui/react`; today an empty page titled "NovaOps RAG" | The web page over the query pipeline, built in the UI stages; `make ui-setup`, `make dev` and `make build` work on it |
 | `src/ui/CLAUDE.md` | The rules of the frontend: TypeScript and React, reuse, boundaries, pinned dependencies, the current stage only | Loaded by Claude Code when an agent works on a file under `src/ui/` |
+| `src/ui/package.json`, `package-lock.json`, `.npmrc` | The page's packages at exact versions, their resolution, and `save-exact=true`, which keeps every install exact | `make ui-setup` installs from the lockfile with `npm ci` |
+| `src/ui/index.html`, `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` | The page's HTML with its title; the Vite configuration with Tailwind's plugin, the `@` alias and the dev server's address, `127.0.0.1:5173`, strict port; the TypeScript configuration | From Vite's `react-ts` template; the one place of the dev server's address |
+| `src/ui/components.json` | The shadcn/ui configuration: style, CSS file, aliases, and the `@assistant-ui` registry | Read by the shadcn/ui CLI when a stage adds a component |
+| `src/ui/src/main.tsx`, `App.tsx` | The entry module and the page | What the browser runs |
+| `src/ui/src/index.css` | The CSS entry point: Tailwind CSS, the animations, shadcn/ui's CSS, the theme, the mapping of the variables to Tailwind's colours | Imported by `main.tsx` |
+| `src/ui/src/intellij-light-theme.css` | The page's colours: values of the `intellij-light` palette of Kiro Crew at revision `d8aee993243489b4cbfb5fa4b91151dfbf39d7d3` (Apache-2.0), mapped to shadcn/ui's variables | The one owner of the page's colour values |
+| `src/ui/src/lib/utils.ts` | `cn`, the class-merging helper of shadcn/ui | Used by the components that later stages add |
 | `src/rag_advanced/` | The application package: the settings, the database, the commands `migrate` and `doctor`, and two applications, ingest and query; the pipeline mechanism is yapypl | The code of the four exercises |
 | `src/rag_advanced/settings.py` | The settings models and their loader | Built from `settings.toml` by the `settings-from-toml` skill; shared by both applications |
 | `src/rag_advanced/db/` | `collection_definition.py`, the kinds of collection (`chunks`, `subjects`) with the definition of each, its properties and what each holds, and the collection state; `weaviate_database.py`, `WeaviateDatabase`, the one Weaviate client, opened with the connection from the settings, the check, creation and deletion of a collection of either kind, and the insert and the count that both kinds use; `chunk_database.py`, `ChunkDatabase`, built on it, which inserts, counts and searches chunks and never deletes or replaces one; `subject_database.py`, `SubjectDatabase`, built on it, which inserts and counts subjects, each with the id derived from its name, searches them by vector for the vector tagging of ingest and the vector planner of query, and never deletes or replaces one; `collection_guard.py`, the required `--weaviate-collection` and the question asked before a production collection is changed, and `collection_hints.py`, what the commands say to run for a missing, differing, empty, already filled or incomplete collection | The one place that knows the database; ingest, query, the eval, the setup and the doctor take it from here |

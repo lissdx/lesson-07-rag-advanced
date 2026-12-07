@@ -3,6 +3,9 @@
 #   make setup           bring the project into working order; ends with the doctor's report
 #   make doctor          say whether the project is ready to run; changes nothing
 #   make weaviate-down   stop the local Weaviate; its data volume stays
+#   make ui-setup        install the web page's packages from src/ui/package-lock.json
+#   make dev             start the web page at http://127.0.0.1:5173
+#   make build           type-check the web page and build it into src/ui/dist/
 #
 # make migrate and make doctor work on the production chunk collection
 # (migrate chunks, doctor chunks); the subject collection is prepared and
@@ -38,3 +41,20 @@ doctor:
 
 weaviate-down:
 	$(COMPOSE) down
+
+# The web page in src/ui/. Only ui-setup installs packages; dev and build stop when they are missing.
+UI_DIR := src/ui
+
+.PHONY: ui-setup ui-installed dev build
+
+ui-setup:
+	npm --prefix $(UI_DIR) ci
+
+ui-installed:
+	@test -d $(UI_DIR)/node_modules || { echo "The web page's packages are not installed: run make ui-setup." >&2; exit 1; }
+
+dev: ui-installed
+	npm --prefix $(UI_DIR) run dev
+
+build: ui-installed
+	npm --prefix $(UI_DIR) run build

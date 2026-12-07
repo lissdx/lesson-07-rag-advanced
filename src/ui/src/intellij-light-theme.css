@@ -1,0 +1,30 @@
+/*
+ * IntelliJ Light: the colours of the page.
+ *
+ * Source: the intellij-light palette of Kiro Crew,
+ * https://github.com/kirodotdev/KiroCrew/blob/d8aee993243489b4cbfb5fa4b91151dfbf39d7d3/website/src/styles/theme-palettes.css#L627-L651
+ * Licence: Apache-2.0. Copyright Amazon.com, Inc. or its affiliates.
+ * Only colour values were taken. The variables are those of shadcn/ui, which
+ * assistant-ui's components use; each line names the palette property its value comes from.
+ */
+:root {
+  color-scheme: light;              /* color-scheme */
+  --background: #eff0f2;            /* --bg */
+  --foreground: #2b2d30;            /* --text-strong */
+  --card: #f7f8fa;                  /* --card */
+  --card-foreground: #2b2d30;       /* --card-fg */
+  --popover: #f7f8fa;               /* --bg-elevated */
+  --popover-foreground: #2b2d30;    /* --text-strong */
+  --primary: #5a8fd4;               /* --accent */
+  --primary-foreground: #000;       /* --accent-fg */
+  --secondary: #e5e7ea;             /* --bg-accent */
+  --secondary-foreground: #2b2d30;  /* --text-strong */
+  --muted: #e5e7ea;                 /* --bg-accent */
+  --muted-foreground: #5e626b;      /* --muted */
+  --accent: #dcdee2;                /* --bg-hover */
+  --accent-foreground: #2b2d30;     /* --text-strong */
+  --destructive: #db3b3b;           /* --danger */
+  --border: #c8cad0;                /* --border */
+  --input: #c8cad0;                 /* --border */
+  --ring: #5a8fd4;                  /* --ring */
+}

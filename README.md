@@ -75,7 +75,7 @@ The eval checks every rule of the test set before any model call.
 
 ## Development
 
-Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running.
+Prerequisites: uv, make, curl, and Docker with Compose v2, its daemon running. The web page in `src/ui/` needs Node.js 22.13 or later, with the npm it ships; it was checked with Node.js 26.0.0 and npm 11.12.1.
 
 The OpenAI API key comes from the environment variable `OPENAI_API_KEY`; before the first `make setup`, copy [`.env.example`](.env.example) to `.env` and fill it in. `.env` is never committed.
 
@@ -86,6 +86,9 @@ Run the commands from the repository root.
 | Bring the project into working order: install, start Weaviate, wait until it is ready, create the chunk collection, run the doctor on it | `make setup` |
 | Say whether the project is ready to run, and what to run when it is not; changes nothing | `make doctor` (`uv run doctor chunks`) |
 | Stop the local Weaviate; its data stays | `make weaviate-down` |
+| Install the web page's packages from `src/ui/package-lock.json`; run it again when the lockfile changes | `make ui-setup` |
+| Start the web page at `http://127.0.0.1:5173`; it needs no Python, no Weaviate and no key, and stops when the port is taken | `make dev` |
+| Type-check the web page and build it into `src/ui/dist/` | `make build` |
 | Set up the environment | `uv sync` |
 | Fill an empty chunk collection from `data/`: chunk and embed every document, take each chunk's subjects by vector from the subject collection, then insert all chunks into the empty collection; calls OpenAI (cost below) | `uv run ingest chunks --weaviate-collection <name>` |
 | Ingest with the other chunking strategy, other values of its keys, or other levers of the vector tagging; `uv run ingest chunks --help` lists the parameters | `uv run ingest chunks --weaviate-collection <name> --strategy sentence_packing`, `... --chunk-size 300`, `... --tagging-sector 0.06` |
