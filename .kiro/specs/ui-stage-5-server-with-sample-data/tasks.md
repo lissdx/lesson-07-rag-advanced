@@ -1,6 +1,6 @@
 # Tasks: UI stage 5, Server with sample data
 
-Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then changed with the engineer's answers and rules, and [`design.md`](design.md), approved on 2026-12-07. Built on 2026-12-07 from commit `2b56aa0`; the engineer's browser check holds; acceptance is the engineer's; nothing committed by the build.
+Built from [`requirements.md`](requirements.md), approved on 2026-12-07 and then changed with the engineer's answers and rules, and [`design.md`](design.md), approved on 2026-12-07. Built on 2026-12-07 from commit `2b56aa0`, and accepted by the engineer on 2026-12-07; committed and pushed by the engineer as `b4b91a8` on `main`; nothing committed by the build.
 
 **Rulings that hold for every task.**
 

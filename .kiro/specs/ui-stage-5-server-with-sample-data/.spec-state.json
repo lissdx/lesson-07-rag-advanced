@@ -103,7 +103,7 @@
       "answer": "90 runs (690 lines): runs 26 to 90 kept, 22 failed, 497 lines"
     }
   ],
-  "blocking": "All tasks are checked; the stage waits for the engineer's acceptance.",
+  "blocking": null,
   "context": {
     "template": ".kiro/specs/ui-stage-4-stage-log-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts (the sample run the server takes over); src/rag_advanced/query/query_pipeline/shared/query_request.py (the request check); assistant-ui examples/with-react-router (the reading of the stream)"
   }
