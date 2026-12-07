@@ -1,0 +1,38 @@
+{
+  "decisions": [
+    {
+      "id": "sample-steps",
+      "title": "Which steps does the sample run show? create_query_pipeline adds query-rewriting only when rewriting is on, and settings.toml sets it off.",
+      "options": [
+        "A: the six processors of a run at the settings.toml defaults: query-embedding, subject-planning, retrieval, reranking, answering, citation",
+        "B: all seven processors, query-rewriting first: the run with rewriting on"
+      ],
+      "recommended": "A: the six processors of a run at the settings.toml defaults: query-embedding, subject-planning, retrieval, reranking, answering, citation",
+      "answer": "A: the six processors of a run at the settings.toml defaults: query-embedding, subject-planning, retrieval, reranking, answering, citation"
+    },
+    {
+      "id": "demo-marking",
+      "title": "How is the stage log identifiable as demonstration data?",
+      "options": [
+        "A: the sample run carries one line (sample steps and durations, no pipeline ran), shown above the rows; the log component holds no sample text",
+        "B: the log component shows a fixed line with the same words above the rows, whatever the run reports"
+      ],
+      "recommended": "A: the sample run carries one line (sample steps and durations, no pipeline ran), shown above the rows; the log component holds no sample text",
+      "answer": "A: the sample run carries one line (sample steps and durations, no pipeline ran), shown above the rows; the log component holds no sample text"
+    },
+    {
+      "id": "step-pacing",
+      "title": "How long does the stand-in wait before it reports each step?",
+      "options": [
+        "A: each step's wait is its sample duration; each at least 0.3 s, the whole run 2 to 5 s",
+        "B: one fixed wait between rows (0.3 to 1 s), apart from the shown durations"
+      ],
+      "recommended": "A: each step's wait is its sample duration; each at least 0.3 s, the whole run 2 to 5 s",
+      "answer": "A: each step's wait is its sample duration; each at least 0.3 s, the whole run 2 to 5 s"
+    }
+  ],
+  "blocking": "Waiting for the engineer's approval of requirements.md before the design.",
+  "context": {
+    "template": ".kiro/specs/ui-stage-3-chat-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts and src/ui/src/runtime/query-runtime-provider.tsx (the run of a question)"
+  }
+}
