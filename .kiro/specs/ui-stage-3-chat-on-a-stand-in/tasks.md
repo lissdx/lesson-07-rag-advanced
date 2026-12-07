@@ -1,6 +1,6 @@
 # Tasks: UI stage 3, Chat on a stand-in
 
-Built from [`requirements.md`](requirements.md) and [`design.md`](design.md), both approved on 2026-12-07. Built on 2026-12-07; the engineer's browser check passed; not yet accepted; nothing committed by the build.
+Built from [`requirements.md`](requirements.md) and [`design.md`](design.md), both approved on 2026-12-07. Built and accepted by the engineer on 2026-12-07; committed and pushed by the engineer as `1a45b34` on `main`; nothing committed by the build.
 
 **Rulings that hold for every task.**
 
@@ -33,7 +33,7 @@ Built from [`requirements.md`](requirements.md) and [`design.md`](design.md), bo
     _Requirements: 10.1; non-functional 1_
     Note, 2026-12-07: `dependencies`: `@assistant-ui/react` `0.15.38`, `@tailwindcss/vite` `4.3.5`, `class-variance-authority` `0.7.1`, `cn` `0.5.2`, `lucide-react` `1.88.0`, `radix-ui` `1.8.3`, `react` and `react-dom` `19.3.1`, `shadcn` `4.24.1`, `tailwindcss` `4.3.5`, `tw-animate-css` `1.4.0`; `devDependencies`: `@types/node` `26.6.11`, `@types/react` `19.3.3`, `@types/react-dom` `19.3.0`, `@vitejs/plugin-react` `6.3.1`, `typescript` `7.0.2`, `vite` `8.4.1`. Node.js `v26.0.0`, npm `11.12.1`; `node_modules` `249M`.
 
-- [ ] 2. Install the components (design, "What `shadcn add` writes")
+- [x] 2. Install the components (design, "What `shadcn add` writes")
   - [x] 2.1 Run `<repo>/src/ui/node_modules/.bin/shadcn --version`, which prints `4.24.1`, and `<repo>/src/ui/node_modules/.bin/shadcn add --help`; record the flags for the working folder and for skipping the confirmation. When the help names other flags than `-c` and `--yes`, use its own and note it; when no flag lets `add` run without a question, stop.
     _Requirements: 10.4_
     Note, 2026-12-07: `4.24.1`. The help names `-c, --cwd <cwd>` ("the working directory") and `-y, --yes` ("skip confirmation prompt"), as the design expects; also `-o, --overwrite` (default `false`), which is not used.

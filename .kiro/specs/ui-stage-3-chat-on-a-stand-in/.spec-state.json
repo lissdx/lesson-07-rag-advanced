@@ -95,7 +95,7 @@
       "answer": "A: remove it from package.json with npm uninstall, as tw-shimmer; it stays installed as a dependency of @assistant-ui/react"
     }
   ],
-  "blocking": "All tasks done; waiting for the engineer's acceptance of UI stage 3.",
+  "blocking": null,
   "context": {
     "template": ".kiro/specs/ui-stage-2-frontend-foundation (spec format); assistant-ui registry item thread, style radix-nova (chat components)"
   }

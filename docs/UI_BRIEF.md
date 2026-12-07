@@ -122,7 +122,7 @@ A question asked on the page shows the running indicator, the stage rows as the 
 - The RAG: [`HOMEWORK_BRIEF.md`](HOMEWORK_BRIEF.md), [`PROJECT_MAP.md`](PROJECT_MAP.md); `create_query_pipeline` and the request in `src/rag_advanced/query/main.py`; what the eval records per step in `evals/results_file.py`.
 - The lab, `crew-sdk-chat-lab` (https://github.com/lissdx/crew-sdk-chat-lab; local copy `/Users/lissdx/dev/ai-engineering/CrewApps/crew-sdk-chat-lab`): a reference for the repository's organization and the stage-by-stage work, read, not copied: `docs/BRIEF.md`, `docs/stages/`, `docs/backend.md`, `Makefile`, `ui/vite.standalone.config.ts`.
 - Kiro Crew: https://github.com/kirodotdev/KiroCrew, at revision `d8aee993243489b4cbfb5fa4b91151dfbf39d7d3`; the source of the IntelliJ Light palette, `website/src/styles/theme-palettes.css`, lines 627 to 651.
-- assistant-ui: https://www.assistant-ui.com/docs; `examples/with-react-router` in https://github.com/assistant-ui/assistant-ui (Vite; a backend's SSE stream read through `useExternalStoreRuntime` and `eventsource-parser`).
+- assistant-ui: https://www.assistant-ui.com/docs; `examples/with-react-router` in https://github.com/assistant-ui/assistant-ui (Vite; a backend's SSE stream read through `useExternalStoreRuntime` and `eventsource-parser`). The page takes from it the reading of the stream; its messages live in `LocalRuntime` (UI stage 3).
 
 ## 9. Current Status
 
