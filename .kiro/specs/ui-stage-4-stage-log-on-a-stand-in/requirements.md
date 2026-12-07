@@ -10,6 +10,8 @@ The previous stage is accepted (rule 5): UI stage 3 is commit `1a45b34`; commit 
 
 The stage asks for research findings, requirements, a design, tasks and a verification plan. The research findings, with every version, and the verification plan are in `design.md`; these requirements name no version.
 
+After the first approval of these requirements (commit `4ee0f9a`), the engineer changed the stage document: the stage log keeps every run of the page instead of emptying itself for the next one; the runs are numbered; each run opens with a start line, naming the access level and the question, and closes with an end line, both reported by the run. These requirements follow the changed document.
+
 ### What the repository holds today
 
 Read on 2026-12-07, at commit `5b9e67a`:
@@ -27,10 +29,11 @@ Read on 2026-12-07, at commit `5b9e67a`:
 - **`docs/PROJECT_MAP.md`** shows `src/ui/` as UI stage 3 left it, and `docs/ui-stages/` with the documents of UI stages 1 to 3. The stage 4 document, added in commit `5b9e67a`, is not in the tree.
 - **Files outside this stage.** The working tree holds untracked files: a `STOP` file in eight homework spec folders (`stage-1`, `stage-4`, `stage-6` to `stage-11`) and in `.kiro/specs/ui-stage-2-frontend-foundation/` and `.kiro/specs/ui-stage-3-chat-on-a-stand-in/`, and `.kiro/specs/store-in-each-chunk-the/`.
 - **Python tests.** UI stage 3 recorded `709 passed, 32 deselected` for `uv run pytest` on 2026-12-07; the build records its own count before it changes anything.
+- **The stage document** in the working tree differs from commit `5b9e67a` by the engineer's change, not yet committed: user experience item 7 and the paragraph after it, a paragraph of its Requirement 1, the list and the paragraphs of its Requirement 3 on what a submission does, the first paragraph of its Requirement 4, the out-of-scope item "Browsing the logs of previous query runs" (removed), and "Done when" item 11 (Requirement 10.6).
 
 ### Decisions
 
-The stage asks to present unresolved decisions to the engineer. Three change these requirements. The engineer answered all three; the requirements below follow the answers.
+The stage asks to present unresolved decisions to the engineer. Five change these requirements. The engineer answered the first three. The last two come from the change of the stage document and are open; this draft follows their recommended answers.
 
 1. **`sample-steps`: which steps the sample run shows.** The stage asks for "the existing query pipeline's processor names and execution order". `create_query_pipeline` adds `query-rewriting` only when `rewriting` is on, and `settings.toml` sets it off. Options:
    - **A (recommended):** the six processors of a run at the defaults of `settings.toml`, in the order `create_query_pipeline` adds them: `query-embedding`, `subject-planning`, `retrieval`, `reranking`, `answering`, `citation`. It is the run that `uv run query` makes without `parameters` (Requirement 3.1).
@@ -47,6 +50,16 @@ The stage asks to present unresolved decisions to the engineer. Three change the
    - **B:** one fixed wait between rows, from 0.3 to 1 second, named by the design, apart from the shown durations, which can then take any values.
 
    **Answered A by the engineer.**
+4. **`run-numbering`: who numbers the runs.** The stage says "The runs are numbered in order" and "The start line, the steps and the end line are reported by the run"; it names no owner of the number. Options:
+   - **A (recommended):** the page numbers its runs, 1, 2, 3 and on, in the order they start. The number is held by the log's state and starts again at 1 after a reload, as the log does. The run reports no number, so the server of UI stage 5 needs none (Requirements 1.11, 5.9).
+   - **B:** the run reports its number in its start: the stand-in counts its runs; from UI stage 5 the server counts them, and its count does not start again when the page is reloaded.
+
+   **Open; this draft follows A.**
+5. **`end-line`: what the end line says.** The stage asks for an end line reported by the run and says nothing of its content. Options:
+   - **A:** that the run ended, with its total time as the run reports it, such as "Run 2 ended · 3.8 s"; the sample's total is the sum of its step durations.
+   - **B (recommended):** that the run ended, with its number only, such as "Run 2 ended". The run reports its end and nothing more; the stage asks for no figure beyond the durations of the steps (Requirement 1.12).
+
+   **Open; this draft follows B.**
 
 Two answers of UI stage 3 are carried over as the reading of this stage; the engineer may reopen either:
 
@@ -61,10 +74,13 @@ Two answers of UI stage 3 are carried over as the reading of this stage; the eng
 - **"Completion indicator"** is an icon that means done, from the icon set of the stack (Lucide, `docs/UI_BRIEF.md`, section 4.4), with a text alternative.
 - **"Execution duration"** is the sample value the run reports, in seconds. The log measures nothing.
 - **"Deterministic demonstration data"**: every run gives the same steps, in the same order, with the same durations, and the same answer for the same question and access level; no random value, clock or counter goes into the sample. The question and the access level change only the answer's first line, as in UI stage 3.
-- **"The ownership and lifecycle of Stage Log state independently of chat message state."** The steps are held apart from the chat messages: the runtime's messages hold the questions and the answers, as in UI stage 3, and no step; the stage log's state holds the steps of one run. Its owner and the mechanism that fills it are the design's, from assistant-ui's documentation.
-- **"The query execution mechanism"** is, in this stage, the stand-in's run of one question: it reports the steps, then the answer. From UI stage 5 it is the server's stream.
-- **"The sample run data must have one authoritative owner."** One place holds the sample run: the names of the steps, in order, their durations, the line of decision `demo-marking`, the answer's fixed text, the rule of its first line and its sources. The stand-in plays it; nothing else holds a copy.
-- **"UI Stage 5 must be able to reproduce the sample run."** The sample run is a record that can be read apart from the code that plays it, so that UI stage 5 can give the same run: the same steps, durations, order and line, and the same answer with its sources. The form of the record is the design's; this spec names no file of UI stage 5 (steering rule 7).
+- **"The ownership and lifecycle of Stage Log state independently of chat message state."** The runs are held apart from the chat messages: the runtime's messages hold the questions and the answers, as in UI stage 3, and no step; the stage log's state holds the runs of the page. Its owner and the mechanism that fills it are the design's, from assistant-ui's documentation.
+- **"The Stage Log keeps every run of the page."** The log keeps the runs from the opening of the page to its reload, in the order they started; nothing is kept across a reload ("Persistent Stage Log history" stays out of scope). "Compare them" is done by scrolling back to an earlier run; the log adds no other way to compare (no runs side by side, no differences drawn).
+- **"Each run opens with a start line … and closes with an end line."** The start line is added when the run starts, before its first step; the end line when the run ends, after its last step. The run's line of decision `demo-marking` stands in each run, below its start line and above its rows.
+- **The question in the start line** reads as the visitor typed it: no Markdown is applied, and its line breaks show as spaces.
+- **"The query execution mechanism"** is, in this stage, the stand-in's run of one question: it reports its start, its line, its steps and its end, then returns the answer. From UI stage 5 it is the server's stream.
+- **"The sample run data must have one authoritative owner."** One place holds the sample run: the names of the steps, in order, their durations, the line of decision `demo-marking`, the answer's fixed text, the rule of its first line and its sources. The access level and the question of the start come from the request, as those of the answer's first line do. The stand-in plays it; nothing else holds a copy.
+- **"UI Stage 5 must be able to reproduce the sample run."** The sample run is a record that can be read apart from the code that plays it, so that UI stage 5 can give the same run: the same start, steps, durations, order, line and end, and the same answer with its sources. The form of the record is the design's; this spec names no file of UI stage 5 (steering rule 7).
 - **"The chat and its composer must remain usable."** The log has a bounded height, named by the design; the message list keeps the rest, and the composer stays in view.
 - **"Print no warning about `vite.config.ts`"** is the `__dirname` warning. The chunk-size warning is about the bundle; it stays and is reported.
 - **The heading of the log** is "Stage log".
@@ -80,6 +96,7 @@ These are design questions; where one needs the engineer, the design brings it a
 - the form of the sample run's record (Requirement 3.8);
 - the sample durations, under decision `step-pacing`, and the wording of the line of decision `demo-marking`;
 - the height of the log and the format of a duration, such as `0.4 s` in the sketch of `docs/UI_BRIEF.md`, section 4.1;
+- the wording of the start and end lines, within Requirements 1.11 and 1.12, and how one run is set apart from the next;
 - the change to `vite.config.ts` that removes the warning;
 - the version of every new package and of every command-line tool the build runs.
 
@@ -96,7 +113,7 @@ In scope:
 
 Out of scope:
 
-- everything in the stage's "Out of Scope": FastAPI, HTTP and SSE, the server's event schemas and wire format, a real RAG run, yapypl's traces and spans, measured durations, what a step took and gave, rows that open, failed or refused runs, a stored log, the logs of earlier runs, concurrent runs, token streaming, authentication and authorization;
+- everything in the stage's "Out of Scope": FastAPI, HTTP and SSE, the server's event schemas and wire format, a real RAG run, yapypl's traces and spans, measured durations, what a step took and gave, rows that open, failed or refused runs, a log kept across a reload, concurrent runs, token streaming, authentication and authorization;
 - a row for a running step;
 - the chunk-size warning of `make build`;
 - the `/api` proxy, `eventsource-parser`, an HTTP client;
@@ -111,11 +128,14 @@ Out of scope:
 - **Frontend project**: the npm project in `src/ui/`.
 - **Thread**: assistant-ui's chat component, our trimmed copy in `components/assistant-ui/elements/thread.aui.tsx`, with the message list and the composer.
 - **Chat**: the message list and the composer with the access-level selector.
-- **Stage log**, or **log**: the band below the chat that shows the steps of one run.
+- **Stage log**, or **log**: the band below the chat that shows the runs of the page.
 - **Step**: one processor of the query pipeline, as the run reports it when it ends: its name and its duration.
 - **Row**: the line of one step in the log.
-- **Run**: what one submitted question starts: the steps, reported one by one, then the answer.
-- **Sample run**: the record of the run the stand-in plays: the steps with their durations, the line of decision `demo-marking`, and the sample answer.
+- **Run**: what one submitted question starts: its start, its steps, reported one by one, and its end, then the answer.
+- **Run number**: the place of a run among the runs of the page, from 1 (decision `run-numbering`).
+- **Start line**: the line that opens a run in the log: its number, and the access level and the question that the run reports.
+- **End line**: the line that closes a run in the log, when the run reports its end (decision `end-line`).
+- **Sample run**: the record of the run the stand-in plays: the steps with their durations, the line of decision `demo-marking`, and the sample answer; its start takes the access level and the question from the request.
 - **Sample answer**: the answer of UI stage 3: the first line, the fixed body in Markdown, and the sources.
 - **Runtime**: assistant-ui's `LocalRuntime`, which holds the messages and runs a request.
 - **Request**: one submitted question with the access level selected when it was submitted.
@@ -128,20 +148,23 @@ Out of scope:
 
 ## Requirement 1: The stage log
 
-**User story:** As a visitor, I want to see the steps of the pipeline appear below the chat as they end, so that I see how my question is answered.
+**User story:** As a visitor, I want to see the steps of the pipeline appear below the chat as they end, and keep the runs of my questions there, so that I see how each question is answered and can compare the runs.
 
 #### Acceptance criteria
 
 1. THE page SHALL show the stage log below the chat's composer, headed "Stage log". THE heading "NovaOps RAG", the chat and the document title SHALL stay as UI stage 3 left them.
-2. THE log SHALL show one row for each step the run has reported, in the order of the reports, and no row for a step that has not been reported.
+2. THE log SHALL show the runs of the page in the order they started. EACH run SHALL show its start line, its line of 3.6, one row for each step it has reported, in the order of the reports, and, once it has ended, its end line; no row for a step that has not been reported.
 3. EACH row SHALL show the step's name as reported, its duration as reported, in seconds in the format the design names, and a completion indicator with a text alternative.
-4. THE log SHALL draw what the run reports and SHALL measure, compute or invent nothing: no row, name or duration that the run did not report.
+4. THE log SHALL draw what the run reports and SHALL measure, compute or invent nothing: no line, row, name, duration, access level or question that the run did not report. The run's number is the page's (decision `run-numbering`, answer A, open).
 5. THE log SHALL have a bounded height, named by the design. THE message list SHALL keep the rest of the window, and THE composer SHALL stay in view and work.
-6. WHEN the rows are taller than the log, THE log SHALL scroll on its own, apart from the message list, and the message list SHALL scroll apart from the log.
-7. WHEN a row is added, IT SHALL be scrolled into view in the log. THE visitor SHALL be able to scroll back through the rows, during the run and after it.
-8. WHEN no question has been submitted since the page opened, THE log SHALL show its heading and no row.
-9. THE log SHALL be a region labelled "Stage log", and its rows a list.
+6. WHEN the lines and rows are taller than the log, THE log SHALL scroll on its own, apart from the message list, and the message list SHALL scroll apart from the log.
+7. WHEN a line or a row is added, IT SHALL be scrolled into view in the log. THE visitor SHALL be able to scroll back through the runs, to the first run of the page, during a run and after it.
+8. WHEN no question has been submitted since the page opened, THE log SHALL show its heading and no run.
+9. THE log SHALL be a region labelled "Stage log"; its runs SHALL be a list, and the rows of each run a list.
 10. THE log SHALL be built on an established component from the registries of `components.json` or shadcn/ui, installed through the shadcn/ui CLI, and on the icon set of the stack. No standard UI component SHALL be written by hand. THE design SHALL list each installed item with the files it adds; a file an installer adds that nothing imports SHALL be removed.
+11. THE start line SHALL show the run's number and the access level and the question that the run reports. THE question SHALL read as the visitor typed it: no Markdown SHALL be applied and no HTML drawn; its line breaks show as spaces.
+12. THE end line SHALL show the run's number and that the run ended, and nothing more (decision `end-line`, answer B, open).
+13. EACH run SHALL be set apart from the next, so that the visitor sees where one run ends and the next begins; the design names how.
 
 ## Requirement 2: The look
 
@@ -165,24 +188,25 @@ Out of scope:
 3. EACH step SHALL have one sample duration, a demonstration value, not a measurement. THE sample SHALL be deterministic: every run reports the same steps, in the same order, with the same durations; no random value, clock or counter goes into it.
 4. THE stand-in SHALL wait each step's sample duration before it reports that step, so that the rows appear one by one (decision `step-pacing`, answer A). EACH duration SHALL be at least 0.3 seconds, and the run, from the submission to the answer, SHALL take between 2 and 5 seconds. THE design SHALL name each value.
 5. THE answer of the sample run SHALL be the sample answer of UI stage 3, unchanged: its first line, its fixed body and its sources, by Requirements 8 and 9 of [`.kiro/specs/ui-stage-3-chat-on-a-stand-in/requirements.md`](../ui-stage-3-chat-on-a-stand-in/requirements.md).
-6. THE sample run SHALL carry one line that says the steps and their durations are a sample and that no pipeline ran, and SHALL name no place where the run was played; THE log SHALL show it above the rows while the run's rows are shown (decision `demo-marking`, answer A).
+6. THE sample run SHALL carry one line that says the steps and their durations are a sample and that no pipeline ran, and SHALL name no place where the run was played; THE log SHALL show it in each run, below the run's start line and above its rows (decision `demo-marking`, answer A).
 7. THE sample run SHALL have one owner: one place holds the step names, their order, their durations, the line of 3.6, the answer's fixed text, the rule of its first line and its sources. No other module SHALL hold a copy of any of them.
-8. THE sample run SHALL be a record that can be read apart from the code that plays it, so that UI stage 5 can give the same run: the same steps, order, durations and line, and the same answer with its sources. THE design SHALL name its form.
+8. THE sample run SHALL be a record that can be read apart from the code that plays it, so that UI stage 5 can give the same run: the same start, steps, order, durations, line and end, and the same answer with its sources. THE design SHALL name its form.
 9. THE stand-in SHALL call no backend, model or network. THE sources of the frontend SHALL call no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `navigator.sendBeacon`, and SHALL name no URL that the page requests.
 10. THE stand-in SHALL always complete the run. A refused request or a failed run is UI stage 5's (`docs/UI_BRIEF.md`, OQ-2).
+11. THE sample run SHALL report, in this order: its start, with the access level and the question of the request as it received them; its line of 3.6; its steps, by 3.4; and its end. THEN it SHALL return the answer.
 
 ## Requirement 4: The run of a question
 
-**User story:** As a visitor, I want each question to show its own steps, then its answer, so that the log always belongs to the question I just asked.
+**User story:** As a visitor, I want each question to add its own run to the log, then show its answer, so that every run of my questions stays in the log and I can tell them apart.
 
 #### Acceptance criteria
 
-1. WHEN a question is submitted, THE log SHALL be emptied of the previous run's rows and line before the new run reports its first step.
+1. WHEN a question is submitted, THE log SHALL add the new run's start line below the earlier runs, and THE earlier runs SHALL stay as they are.
 2. WHILE the run lasts, THE chat SHALL show the running indicator of UI stage 3 in the place of the answer, from the submission until the answer arrives.
-3. WHEN the run reports a step, THE log SHALL add its row at once, after the rows already shown.
-4. THE answer SHALL arrive only after the run has reported its last step. IT SHALL take the indicator's place whole, at once, as in UI stage 3; no part of it SHALL be shown before the rest.
-5. WHEN the run ends, THE log SHALL keep its rows and line until the next question is submitted or the page is reloaded.
-6. THE log SHALL hold only the steps of the running run or, between runs, of the last one.
+3. WHEN the run reports a step, THE log SHALL add its row at once, in that run, after the rows already shown.
+4. THE answer SHALL arrive only after the run has reported its last step and its end. IT SHALL take the indicator's place whole, at once, as in UI stage 3; no part of it SHALL be shown before the rest.
+5. WHEN the run ends, THE log SHALL add the run's end line, and SHALL keep the run, with its lines and rows, until the page is reloaded.
+6. THE log SHALL hold every run of the page, in the order the runs started, each with its own lines and rows only.
 7. WHEN the access level changes while a run lasts, THE run SHALL keep the access level it was submitted with, and its steps and answer SHALL NOT change.
 8. WHEN the page is reloaded, THE conversation and THE log SHALL be empty. THE page SHALL store nothing in the browser: no `localStorage`, `sessionStorage`, IndexedDB or cookie.
 
@@ -192,14 +216,15 @@ Out of scope:
 
 #### Acceptance criteria
 
-1. EACH submitted question SHALL start exactly one run of the stand-in, and that one run SHALL give both the steps and the answer.
+1. EACH submitted question SHALL start exactly one run of the stand-in, and that one run SHALL give its start, its steps, its end and the answer.
 2. THE runtime SHALL keep owning the messages: no React state, store or module of ours SHALL hold the list of messages. THE messages SHALL hold no step.
 3. THE log's component SHALL hold no sample value and no text about samples, and SHALL start no timer: no `setTimeout`, `setInterval` or `requestAnimationFrame`. THE owner of the log's state SHALL start no timer either. THE stand-in SHALL be the only module of ours that waits.
-4. THE log's state SHALL have one owner, named by the design, which takes the reported steps and from which the log's component reads them. THE design SHALL show, from assistant-ui's documentation, that the run reports its steps while the runtime keeps its running state, and that the answer still arrives as one message.
+4. THE log's state SHALL have one owner, named by the design, which takes the run's reports and from which the log's component reads the runs. THE design SHALL show, from assistant-ui's documentation, that the run reports its steps while the runtime keeps its running state, and that the answer still arrives as one message.
 5. THE runtime module SHALL be the only module that imports the stand-in. No presentation component SHALL import the stand-in or the runtime's adapter to it.
 6. THE types of a step and of the run's reports SHALL be TypeScript types in the contract, beside `QueryRequest` and `QueryAnswer`, named by the design.
 7. THE design SHALL state the result for UI stage 5 only, and SHALL list no file for it: the server's HTTP/SSE stream takes the stand-in's place; the chat's and the log's presentation components do not change; existing modules are extended rather than rewritten wherever that is possible.
 8. THE stage SHALL add no layer of UI stage 5: no HTTP client, no API module, no type of the server's events, no proxy.
+9. THE runs SHALL be numbered by the owner of the log's state, in the order their starts are reported, from 1 after each opening of the page; THE log's component SHALL show the number it is given (decision `run-numbering`, answer A, open).
 
 ## Requirement 6: The chat of UI stage 3
 
@@ -242,7 +267,7 @@ Out of scope:
 #### Acceptance criteria
 
 1. `docs/PROJECT_MAP.md` SHALL show the actual structure of the frontend project in its tree, without `node_modules/` and `dist/`, and `docs/ui-stages/` with the four stage documents.
-2. ITS table SHALL describe each new or changed place with what it holds and its purpose: the log's component, the owner of the log's state, any installed component, the sample run and the stand-in that plays it, and the runtime module's part in passing the steps. THE row of `src/ui/` SHALL name the stage log.
+2. ITS table SHALL describe each new or changed place with what it holds and its purpose: the log's component, the owner of the log's state with the runs it keeps and their numbers, any installed component, the sample run and the stand-in that plays it, and the runtime module's part in passing the run's reports. THE row of `src/ui/` SHALL name the stage log.
 3. THE module that owns the log's state, the module that holds the sample run, and the runtime module SHALL each begin with a comment that says what it owns, who reads it, and, where it applies, what UI stage 5 replaces (carried over from UI stage 3's decision `docs-place`, answer A). No new document SHALL be added for them.
 4. THE map SHALL list no place of a later stage.
 5. `README.md`, `docs/UI_BRIEF.md`, `docs/HOMEWORK_BRIEF.md` and the stage documents SHALL NOT change. A mismatch the build finds in them SHALL be reported with its line and a proposed wording, such as section 9 of `docs/UI_BRIEF.md` ("UI stage 4 is next").
@@ -258,6 +283,7 @@ Out of scope:
 3. THE build SHALL call no model, run no command against Weaviate or Docker, read no `.env`, and make no commit or push. IT SHALL install packages only into `src/ui/node_modules/`.
 4. `uv run pytest` SHALL pass as before the build, with the same count of passed tests.
 5. THE files that were untracked before the build ("Files outside this stage") SHALL stay as they are, and the check of the change set SHALL list them apart.
+6. THE stage document, changed by the engineer before the build ("What the repository holds today"), SHALL NOT be changed by the build. THE build SHALL record its SHA-256 before it changes anything and SHALL find it equal at its end; the check of the change set SHALL list it apart, as changed by the engineer.
 
 ## Requirement 11: Acceptance
 
@@ -271,15 +297,15 @@ Out of scope:
    | --- | --- | --- |
    | 1. Starts with `make dev` at `http://127.0.0.1:5173` | 8.1, 8.2 | the listening address shown by `lsof`; `curl http://127.0.0.1:5173/` returns `index.html` with `<title>NovaOps RAG</title>` |
    | 2. The stage log below the composer, in the IntelliJ Light theme | 1.1, 1.9, 1.10, 2 | the installed items and their files listed; the theme file unchanged; the searches of 2.2; browser: the log below the composer, headed "Stage log", in the theme's colours |
-   | 3. A question starts one sample run | 5.1 | the runtime module's code quoted: one call of the stand-in per question; browser: one set of rows per question |
+   | 3. A question starts one sample run | 5.1 | the runtime module's code quoted: one call of the stand-in per question; browser: one numbered run per question |
    | 4. The running indicator stays during the run | 4.2 | browser: the indicator in the answer's place while the rows appear |
    | 5. Rows appear one by one, not all at once | 1.2, 3.4, 4.3 | the waits quoted from the sample run; browser: the rows appear one after another |
    | 6. Each row shows the name, the sample duration and the completion indicator | 1.3 | browser: each of the six rows |
    | 7. The steps follow the pipeline's order | 3.1, 3.2 | the sample run's names and order compared with the lines of `create_query_pipeline` quoted in the design |
    | 8. The cited answer only after all steps | 4.4 | browser: the answer arrives after the last row, whole |
-   | 9. The log scrolls apart from the chat | 1.5 to 1.7 | browser: with the window made short enough that the rows do not fit, the log scrolls and the message list does not move, and the reverse |
+   | 9. The log scrolls apart from the chat | 1.5 to 1.7 | browser: with more lines than the log can show, the log scrolls and the message list does not move, and the reverse |
    | 10. The log stays after the answer | 4.5 | browser |
-   | 11. Another question empties the log and starts a new run | 4.1, 4.6 | browser: the old rows go before the new ones appear |
+   | 11. Another question adds a new numbered run below the earlier ones, with its start line, steps and end line; the earlier runs stay | 1.2, 1.11 to 1.13, 4.1, 4.5, 4.6, 5.9 | browser: run 2 below run 1, with its start line, its rows and its end line; run 1 unchanged; the access level and the question of each start line as submitted |
    | 12. Earlier messages stay; no second question while one runs | 6.1 | browser: three questions, with both access levels, each answered once, in order; the send button and Enter during a run do nothing |
    | 13. A reload empties the conversation and the log | 4.8 | browser; a search of `src/ui/src/` for `localStorage`, `sessionStorage`, `indexedDB` and `document.cookie` finds nothing |
    | 14. The stand-in can be replaced by HTTP/SSE without changing the chat's or the log's presentation components | 5 | a search of `src/ui/src/` for imports of the stand-in finds the runtime module only; a search of the log's component and its state's owner for timers finds none; the design's note on UI stage 5 |

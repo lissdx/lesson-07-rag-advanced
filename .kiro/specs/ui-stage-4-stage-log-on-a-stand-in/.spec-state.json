@@ -29,9 +29,31 @@
       ],
       "recommended": "A: each step's wait is its sample duration; each at least 0.3 s, the whole run 2 to 5 s",
       "answer": "A: each step's wait is its sample duration; each at least 0.3 s, the whole run 2 to 5 s"
+    },
+    {
+      "id": "log-state-owner",
+      "title": "Who owns the stage log's state (Requirement 5.4)?",
+      "options": [
+        "A: React state of QueryRuntimeProvider (useReducer); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()",
+        "B: a StageLogStore object of ours per provider, read with useSyncExternalStore through a context",
+        "C: one StageLogStore at module level, imported by the runtime module and the log; no context"
+      ],
+      "recommended": "A: React state of QueryRuntimeProvider (useReducer); runtime/stage-log-state.ts holds the reducer, a context and useStageLog()",
+      "answer": null
+    },
+    {
+      "id": "sample-run-form",
+      "title": "Where is the sample run recorded (Requirements 3.7, 3.8)?",
+      "options": [
+        "A: a module of its own, query/query-sample-run.ts, with SAMPLE_RUN and the first-line rule; the stand-in only plays it",
+        "B: SAMPLE_RUN and the first-line rule in query-stand-in.ts, declared apart from answerQuery; no new module",
+        "C: a JSON file, query/query-sample-run.json, with a first-line template the stand-in fills"
+      ],
+      "recommended": "B: SAMPLE_RUN and the first-line rule in query-stand-in.ts, declared apart from answerQuery; no new module",
+      "answer": null
     }
   ],
-  "blocking": "Waiting for the engineer's approval of requirements.md before the design.",
+  "blocking": "Waiting for the engineer's review of design.md and the answers to log-state-owner and sample-run-form.",
   "context": {
     "template": ".kiro/specs/ui-stage-3-chat-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts and src/ui/src/runtime/query-runtime-provider.tsx (the run of a question)"
   }
