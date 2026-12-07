@@ -53,9 +53,39 @@
       ],
       "recommended": "A: the build checks what needs no browser; then the engineer goes through a checklist in their own browser",
       "answer": "A: the build checks what needs no browser; then the engineer goes through a checklist in their own browser"
+    },
+    {
+      "id": "sources-display",
+      "title": "How is the Sources list below each answer drawn (Requirement 9.3)?",
+      "options": [
+        "A: the registry's sources item, one badge per line; our copy keeps the document branch, full names, no URL branch or coloured variants",
+        "B: a plain numbered list of names in the Thread; nothing installed for it"
+      ],
+      "recommended": "A: the registry's sources item, one badge per line; our copy keeps the document branch, full names, no URL branch or coloured variants",
+      "answer": null
+    },
+    {
+      "id": "palette-classes",
+      "title": "The supplied MessageError (amber 'stale' styles, dark:text-red-200) and the sources variants use Tailwind palette classes. Remove or keep?",
+      "options": [
+        "A: remove them from our copies; MessageError keeps root and message with the theme's destructive classes",
+        "B: keep them as supplied; they never show on this page"
+      ],
+      "recommended": "A: remove them from our copies; MessageError keeps root and message with the theme's destructive classes",
+      "answer": null
+    },
+    {
+      "id": "unused-packages",
+      "title": "shadcn add installs tw-shimmer for the tool displays, which the trim removes. Remove it?",
+      "options": [
+        "A: remove it, with any index.css line written for it; any other unused package stops the build",
+        "B: keep it"
+      ],
+      "recommended": "A: remove it, with any index.css line written for it; any other unused package stops the build",
+      "answer": null
     }
   ],
-  "blocking": "The engineer's approval of requirements.md before the design phase starts.",
+  "blocking": "The engineer's review of design.md and answers to sources-display, palette-classes and unused-packages.",
   "context": {
     "template": ".kiro/specs/ui-stage-2-frontend-foundation (spec format); assistant-ui registry item thread, style radix-nova (chat components)"
   }
