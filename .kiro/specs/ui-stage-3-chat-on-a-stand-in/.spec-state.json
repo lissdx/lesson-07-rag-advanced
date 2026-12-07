@@ -62,7 +62,7 @@
         "B: a plain numbered list of names in the Thread; nothing installed for it"
       ],
       "recommended": "A: the registry's sources item, one badge per line; our copy keeps the document branch, full names, no URL branch or coloured variants",
-      "answer": null
+      "answer": "A: the registry's sources item, one badge per line; our copy keeps the document branch, full names, no URL branch or coloured variants"
     },
     {
       "id": "palette-classes",
@@ -72,7 +72,7 @@
         "B: keep them as supplied; they never show on this page"
       ],
       "recommended": "A: remove them from our copies; MessageError keeps root and message with the theme's destructive classes",
-      "answer": null
+      "answer": "A, with the engineer's rule: where the theme has a matching colour, our copies take it (as the error display takes destructive); where it has none, the supplied class stays, is not brought to the engineer and does not stop the build"
     },
     {
       "id": "unused-packages",
@@ -82,10 +82,10 @@
         "B: keep it"
       ],
       "recommended": "A: remove it, with any index.css line written for it; any other unused package stops the build",
-      "answer": null
+      "answer": "A: remove it, with any index.css line written for it; any other unused package stops the build"
     }
   ],
-  "blocking": "The engineer's review of design.md and answers to sources-display, palette-classes and unused-packages.",
+  "blocking": "The engineer's approval of design.md before the tasks phase.",
   "context": {
     "template": ".kiro/specs/ui-stage-2-frontend-foundation (spec format); assistant-ui registry item thread, style radix-nova (chat components)"
   }

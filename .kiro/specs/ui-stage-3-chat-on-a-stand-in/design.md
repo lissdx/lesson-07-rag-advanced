@@ -20,7 +20,7 @@ App.tsx ── heading "NovaOps RAG"
                      AccessLevelSelect writes runConfig { custom: { accessLevel } }
 ```
 
-UI stage 5 changes `query/query-stand-in.ts` and `runtime/query-runtime-provider.tsx` only: the adapter then calls the server and reads its SSE answer; nothing under `components/` and not `App.tsx` changes.
+In UI stage 5, the server's HTTP/SSE answer takes the stand-in's place, the chat presentation components do not change, and existing modules are extended rather than rewritten wherever that is possible (Requirement 7.4).
 
 ## How the approved requirements are read
 
@@ -59,8 +59,8 @@ Read on 2026-12-07. Within the standing allowance of three web reads: (1) the re
 
 ### F3. The HTTP/SSE answer of UI stage 5 (Requirement 7.4)
 
-- The LocalRuntime documentation shows `run` calling `fetch(…, { signal: abortSignal })` ("Quickstart", "Custom REST API"), and "Streaming responses": "Declare `run` as an `async *` generator and yield the full cumulative content on each iteration." A server's SSE stream read inside `run` (with `eventsource-parser`, `docs/UI_BRIEF.md`, section 4.2) fits that shape: UI stage 5 replaces `answerQuery` of the stand-in with a module that posts the request and reads the stream, and the adapter in the runtime module returns, or yields, the same content parts. The Thread and the selector read the runtime only.
-- `examples/with-react-router` was not re-read in this phase (the three web reads went to F1, F2 and F4). `docs/UI_BRIEF.md`, sections 4.2 and 8, and the design of UI stage 2, F7, say it reads a backend's SSE stream "through `useExternalStoreRuntime` and `eventsource-parser`". By the official guide above, that runtime is for messages that already live in a store; this page has none, and the stage asks the runtime to own them. The example's `eventsource-parser` remains the reader for UI stage 5.
+- The LocalRuntime documentation shows `run` calling `fetch(…, { signal: abortSignal })` ("Quickstart", "Custom REST API"), and "Streaming responses": "Declare `run` as an `async *` generator and yield the full cumulative content on each iteration." So a backend's HTTP/SSE answer can reach `LocalRuntime` through the same `run` and the same content parts that the stand-in's answer reaches it through. The Thread and the selector read the runtime only. The result for UI stage 5 is that of Requirement 7.4; this design lists no file for it.
+- `examples/with-react-router` was not re-read in this phase (the three web reads went to F1, F2 and F4). `docs/UI_BRIEF.md`, sections 4.2 and 8, and the design of UI stage 2, F7, say it reads a backend's SSE stream "through `useExternalStoreRuntime` and `eventsource-parser`". By the official guide above, that runtime is for messages that already live in a store; this page has none, and the stage asks the runtime to own them.
 
 ### F4. The registry's Thread and what it holds
 
@@ -100,7 +100,7 @@ shadcn/ui's `select` (Radix Select) and `label` (Radix Label), from the shadcn/u
 
 ### F9. Risks, reported to the engineer
 
-1. The shadcn/ui components of `radix-nova` (`button`, `tooltip`, `badge`, `select`, `label`) were not read: the three web reads went to assistant-ui. The build searches them for colour classes of Tailwind's palette and colour literals after the install, and stops on one (Requirement 2.2).
+1. The shadcn/ui components of `radix-nova` (`button`, `tooltip`, `badge`, `select`, `label`) were not read: the three web reads went to assistant-ui. After the install, the build applies decision `palette-classes` to their colour classes of Tailwind's palette, and stops on a colour literal (Requirement 2.2).
 2. `shadcn add` may add CSS to `src/ui/src/index.css` for an item (such as an import of `tw-shimmer`). The build records the diff of `index.css` and keeps only what a kept item needs.
 3. The supplied files were written for TypeScript before 7; the project's `noUnusedLocals` and `noUnusedParameters` reject an import that the trim leaves unused. The build fixes only such imports; a type error in supplied code that the trim did not cause stops the build.
 
@@ -110,57 +110,63 @@ shadcn/ui's `select` (Radix Select) and `label` (Radix Label), from the shadcn/u
 
 `thread-extras` A, `access-default` A, `docs-place` A, `sample-shape` A (one fixed text; its facts not checked against `data/`), `browser-check` A.
 
-### Open: `sources-display`, how the sources list is drawn
+### Answered: `sources-display`, how the sources list is drawn
 
-Requirement 9.3 asks for a list headed "Sources", one name per line, below the answer. Options:
+**Answered A by the engineer: the registry's `sources` item, one badge per line.** The source parts are grouped under `group-sources`: a "Sources" heading and a numbered list, each item drawn by `Sources`. Our copy of `sources.aui.tsx` keeps its document branch only: the badge, the file icon and the title, without the 150-px truncation, so a full name such as `handbook/benefits-and-perks.md` shows. The URL branch, its favicon lookup and DuckDuckGo's URL, and the variants of `sourceVariants`, which only that branch uses, go; so does `elements-href`. It adds shadcn/ui's `badge`. The other option was a plain numbered list of names in the Thread.
 
-- **A (recommended): the registry's `sources` item, one badge per line.** The source parts are grouped under `group-sources`: a "Sources" heading and a numbered list, each item drawn by `Sources`. Our copy of `sources.aui.tsx` keeps its document branch only: the badge, the file icon and the title, without the 150-px truncation, so a full name such as `handbook/benefits-and-perks.md` shows. The URL branch, its favicon lookup and DuckDuckGo's URL, and the coloured variants go; so does `elements-href`, which only that branch uses. It adds shadcn/ui's `badge`. It reuses assistant-ui's component for a document source, which the real answers of UI stage 6 will use too.
-- **B: a list in the Thread, no new item.** The same group, with each item the source's title as text, `1. handbook/severance.md`, as the command `query` prints it. Nothing is installed for it.
+### Answered: `palette-classes`, colour classes of Tailwind's palette in the supplied code
 
-### Open: `palette-classes`, colour classes of Tailwind's palette in the supplied code
+**Answered A by the engineer, with this rule:** "Where the palette has a matching colour, our copies take it from the theme, as the error display takes destructive. Where it has none, a supplied component keeps its own colour class; such a class is neither brought to the engineer nor a reason to stop the build."
 
-Requirement 2.2 brings each to the engineer. In the files that stay: the Thread's `MessageError` (F4) and the `sources` variants (F6; under `sources-display` A). Options:
+"The palette" is read as the colours the theme file defines: a colour is taken "from the theme" through its variable, and this stage does not change the theme file (Requirement 2.1). The rule applies to every colour class of Tailwind's palette in a supplied file that stays, a `dark:` or state prefix included; the build applies it as follows:
 
-- **A (recommended): remove them from our copies.** `MessageError` keeps `ErrorPrimitive.Root` and `ErrorPrimitive.Message` with the theme's `destructive` classes; its "stale" and "in progress" styles and icons go with Resume and Refresh, the controls whose states they show. The `sources` variants go with `sources-display` A. A class of the palette found in a shadcn/ui component after the install stops the build (F9.1).
-- **B: keep them as supplied.** They never show on this page: the `dark:` ones need a `.dark` class that nothing sets, the "stale" ones a run that another tab writes, the variants a caller that asks for them. The search of 2.2 then lists them as known exceptions.
+| Colour family of the class | Theme variable |
+| --- | --- |
+| `red`, `rose` | `destructive` |
+| `blue`, `sky` | `primary`; in a `ring-` or `outline-` class, `ring` |
+| `slate`, `gray`, `zinc`, `neutral`, `stone` | by the class's role: `bg-` `muted`, `text-` `muted-foreground`, `border-` and `divide-` `border`, `ring-` and `outline-` `ring` |
+| `white` | `background` |
+| `black` | `foreground` |
+| `amber`, `yellow`, `orange`, `lime`, `green`, `emerald`, `teal`, `cyan`, `indigo`, `violet`, `purple`, `fuchsia`, `pink` | none: the class stays |
 
-### Open: `unused-packages`, packages installed for removed parts
+The shade goes and an opacity modifier stays (`bg-red-500/10` becomes `bg-destructive/10`); a light background tint, shades 50 to 200, takes the variable at `/10` (`bg-red-100` becomes `bg-destructive/10`); a prefix stays (`dark:text-red-200` becomes `dark:text-destructive`). The report lists each class taken from the theme and each class that stays, with its file.
 
-Requirement 10.2 brings each to the engineer. `shadcn add` installs `tw-shimmer` for `tool-fallback` and `tool-group`, which `thread-extras` A removes; nothing that stays uses it. Options:
+In the files known now: the Thread's `MessageError` takes `dark:text-destructive` for `dark:text-red-200`, and keeps its amber classes of the "stale" state, which the theme has no colour for; the amber classes of its Resume button go with the button (`thread-extras` A). The `sources` variants go with the URL branch (`sources-display` A). The shadcn/ui components are read after the install (F9.1).
 
-- **A (recommended): remove it** (`npm uninstall`), and remove any `index.css` line `shadcn add` wrote for it. Any other package that the install adds and the page does not use stops the build for the engineer.
-- **B: keep it.**
+### Answered: `unused-packages`, packages installed for removed parts
+
+**Answered A by the engineer:** `tw-shimmer`, which `shadcn add` installs for `tool-fallback` and `tool-group`, is removed (`npm uninstall`), with any `index.css` line `shadcn add` wrote for it. Any other package that the install adds and the page does not use stops the build for the engineer.
 
 ### Settled in this design
 
-1. **S1, the runtime: `LocalRuntime`** (F1): it owns the messages (1.3), and its adapter takes a `fetch` and a stream in UI stage 5 (F3).
+1. **S1, the runtime: `LocalRuntime`** (F1): it owns the messages (1.3), and its adapter can take a backend's HTTP/SSE answer (F3).
 2. **S2, the access level travels in `RunConfig.custom.accessLevel`** (F2): the selector writes it with `setRunConfig`; the adapter reads it from `runConfig`. Both read it through one function, `accessLevelOfRunConfig`, which gives the default, `employee`, when the configuration holds no value or another one. So the page opens on `employee` with an empty configuration, and nothing else sets it. A value that is not an access level falls to the lesser access, as the pipeline fails closed.
 3. **S3, the answer is one message of parts:** a text part, then one `source` part of type `document` per source (`id` and `title` the name, `mediaType` `text/markdown`), in the stand-in's order (F6).
 4. **S4, the selector sits in the Thread's `ComposerExtra` slot**, the extension point the Thread offers for the composer's action row (F4); `App.tsx` passes it. It is shadcn/ui's `select` with a `label` reading "Access level" (F8).
 5. **S5, no cancellation:** the composer input gets `cancelOnEscape={false}`, and the stop button goes (F4). The send button always shows and is disabled while a run is active and while the input is empty, by the supplied rule (4.2, 4.4).
 6. **S6, the wait: 1,500 ms**, the constant `STAND_IN_WAIT_MS` of the stand-in module (6.4).
-7. **S7, no port or interface for the stand-in.** The runtime module imports the stand-in's function; UI stage 5 replaces that import (7.2, 7.4). An interface with one implementation would be a layer with no second user (Implementation Agent Rules, rule 8).
+7. **S7, no port or interface for the stand-in.** The runtime module imports the stand-in's function (7.2). An interface with one implementation would be a layer with no second user (Implementation Agent Rules, rule 8).
 8. **S8, the modules of ours:** `query/` holds the contract of a query and the stand-in; `runtime/` the runtime and the run configuration; `components/` the selector beside the installed `assistant-ui/` and `ui/`. The presentation, the runtime and the source of answers keep apart (`src/ui/CLAUDE.md`, "Boundaries").
 
 ## The files
 
 ### `src/ui/package.json` (expected after the build)
 
-`dependencies` gains `"@assistant-ui/react-markdown": "0.14.26"` and `"remark-gfm": "4.0.1"`, in alphabetical order, and nothing else (with `unused-packages` A; with B also `"tw-shimmer": "0.4.14"`). `devDependencies` and the scripts do not change. Versions newer on the build day are recorded and reported; a changed version of a package already in `package.json` stops the build.
+`dependencies` gains `"@assistant-ui/react-markdown": "0.14.26"` and `"remark-gfm": "4.0.1"`, in alphabetical order, and nothing else (`tw-shimmer` is removed again, decision `unused-packages`). `devDependencies` and the scripts do not change. Versions newer on the build day are recorded and reported; a changed version of a package already in `package.json` stops the build.
 
 ### What `shadcn add` writes, and what stays
 
-The build runs `src/ui/node_modules/.bin/shadcn add` with `-c` naming `src/ui`, `--yes`, and the items `@assistant-ui/thread`, `@assistant-ui/sources` (with `sources-display` A), `select` and `label`. The expected files:
+The build runs `src/ui/node_modules/.bin/shadcn add` with `-c` naming `src/ui`, `--yes`, and the items `@assistant-ui/thread`, `@assistant-ui/sources`, `select` and `label`. The expected files:
 
 | File (under `src/ui/src/`) | From | Stays |
 | --- | --- | --- |
 | `components/assistant-ui/elements/thread.aui.tsx` | `thread` | yes, trimmed (below) |
 | `components/assistant-ui/elements/markdown-text.tsx` | `markdown-text` | yes, as supplied |
 | `components/assistant-ui/elements/tooltip-icon-button.tsx` | `tooltip-icon-button` | yes, as supplied |
-| `components/assistant-ui/elements/sources.aui.tsx` | `sources` | A: yes, trimmed (below); B: not installed |
+| `components/assistant-ui/elements/sources.aui.tsx` | `sources` | yes, trimmed (below) |
 | `hooks/use-copy-to-clipboard.ts` (or the path the item gives) | `use-copy-to-clipboard` | yes, as supplied |
 | `components/ui/button.tsx`, `tooltip.tsx` | shadcn/ui | yes, as supplied |
-| `components/ui/badge.tsx` | shadcn/ui, through `sources` | A: yes; B: not installed |
+| `components/ui/badge.tsx` | shadcn/ui, through `sources` | yes, as supplied |
 | `components/ui/select.tsx`, `label.tsx` | shadcn/ui | yes, as supplied |
 | `components/assistant-ui/elements/attachment.aui.tsx`, `file.tsx`, `follow-up-suggestions.aui.tsx`, `image.tsx`, `reasoning.aui.tsx`, `tool-fallback.aui.tsx`, `tool-group.aui.tsx` | the Thread's items | no |
 | the files of `elements-attachment-state`, `elements-media-player`, `elements-href`, `elements-reasoning`, `elements-collapsible-root` | their items | no |
@@ -184,12 +190,12 @@ What goes, by part (F4); every import, icon and helper that only these use goes 
 | `Composer` | `ComposerPrimitive.AttachmentDropzone` (its inner `div` stays, without the `data-[dragging=true]` classes), `ComposerAttachments` | no attachments |
 | `ComposerPrimitive.Input` | nothing; gains `cancelOnEscape={false}` | S5 |
 | `ComposerAction` | `ComposerAddAttachment`, dictate and stop dictation, the `AuiIf` around the send button, resume, cancel, `isSending` | S5: the send button always shows, disabled by the supplied rule; `ComposerExtra` stays |
-| `MessageError` | Resume, Refresh, the "stale" and "in progress" styles and their icons | 1.4, `palette-classes` A |
+| `MessageError` | Resume and Refresh; `dark:text-red-200` becomes `dark:text-destructive` | 1.4; `palette-classes` A |
 | `AssistantMessage` | the cases `group-chainOfThought`, `group-task`, `group-tool`, `group-reasoning`, `reasoning`, `tool-call`, `data`, `file`, `image`; the `BranchPicker` of the footer | no such parts; no branches |
 | `AssistantActionBar` | feedback, reload, the "more" menu with export | 1.4; copy stays |
 | `UserMessage` | `UserMessageAttachments`, the `File` and `Image` components of its parts, `UserActionBar` with its wrapper, `BranchPicker` | no attachments, no editing, no branches |
 
-What is added, in `AssistantMessage`'s `switch`, with `sources-display` A:
+What is added, in `AssistantMessage`'s `switch` (decision `sources-display`):
 
 ```tsx
 case "group-sources":
@@ -209,9 +215,9 @@ case "source":
   );
 ```
 
-With B, the `source` case returns `<li>{part.title}</li>` and nothing is imported for it. The rest of the Thread (the viewport with `turnAnchor="top"`, the welcome, the messages, scroll to bottom, the composer shell and input, the send button, the text through `MarkdownText`, the indicator, the error display, the copy action, the user message) stays as supplied.
+The rest of the Thread (the viewport with `turnAnchor="top"`, the welcome, the messages, scroll to bottom, the composer shell and input, the send button, the text through `MarkdownText`, the indicator, the error display, the copy action, the user message) stays as supplied.
 
-### `components/assistant-ui/elements/sources.aui.tsx` (with `sources-display` A, trimmed)
+### `components/assistant-ui/elements/sources.aui.tsx` (trimmed)
 
 Stays: `DocumentSourceIcon`; `SourceTitle` without `max-w-37.5 truncate`; `SourcesImpl` with its `document` branch only; `Sources` (memoized, `displayName` "Sources"). Goes: `sourceVariants` and the import of `cva`, `duckDuckGoFaviconUrl`, `SourceIcon`, `Source`, the URL branch, the static members `Root` and `Icon`, the import of `../utils/href`.
 
@@ -251,8 +257,8 @@ export type QueryAnswer = {
 /**
  * The stand-in: answers a query in the browser with one fixed sample cited
  * answer after a fixed wait, with no backend, no network and no model. Only
- * runtime/query-runtime-provider.tsx imports it; UI stage 5 replaces it there
- * with the server's HTTP/SSE answer.
+ * runtime/query-runtime-provider.tsx imports it. From UI stage 5, the
+ * server's HTTP/SSE answer takes its place.
  */
 import type { QueryAnswer, QueryRequest } from './query-contract'
 
@@ -327,8 +333,8 @@ export function accessLevelOfRunConfig(runConfig: RunConfig): AccessLevel {
  * level of its run configuration (RunConfig.custom.accessLevel, set by the
  * access-level selector) to the stand-in, and returns the answer as one
  * message: the text, then one document source per cited file.
- * UI stage 5 replaces the stand-in here with the server's HTTP/SSE answer,
- * read in this adapter; the chat's components do not change.
+ * From UI stage 5, the server's HTTP/SSE answer takes the stand-in's place;
+ * the chat's components do not change.
  */
 import type { ReactNode } from 'react'
 import {
@@ -462,8 +468,8 @@ The table, rows added:
 
 | Path | Holds | Purpose |
 | --- | --- | --- |
-| `src/ui/src/query/` | `query-contract.ts`, the contract of one query: the two access levels and the default, `employee`, the request and the answer; `query-stand-in.ts`, the stand-in, which answers every request in the browser after 1.5 seconds with one fixed sample cited answer whose first line names the access level and repeats the question, with no backend and no model | The answer of a question; the server's HTTP/SSE answer replaces the stand-in in UI stage 5 |
-| `src/ui/src/runtime/` | `query-runtime-provider.tsx`, the runtime: assistant-ui's `LocalRuntime`, which owns the messages, with a `ChatModelAdapter` that passes the newest question and its access level to the stand-in and returns the answer as text and document sources; `access-level-run-config.ts`, how the access level travels with a run, in `RunConfig.custom` | The one module that imports the stand-in; its head comment says what UI stage 5 replaces |
+| `src/ui/src/query/` | `query-contract.ts`, the contract of one query: the two access levels and the default, `employee`, the request and the answer; `query-stand-in.ts`, the stand-in, which answers every request in the browser after 1.5 seconds with one fixed sample cited answer whose first line names the access level and repeats the question, with no backend and no model | The answer of a question; from UI stage 5, the server's HTTP/SSE answer takes the stand-in's place |
+| `src/ui/src/runtime/` | `query-runtime-provider.tsx`, the runtime: assistant-ui's `LocalRuntime`, which owns the messages, with a `ChatModelAdapter` that passes the newest question and its access level to the stand-in and returns the answer as text and document sources; `access-level-run-config.ts`, how the access level travels with a run, in `RunConfig.custom` | The one module that imports the stand-in; its head comment says what takes the stand-in's place in UI stage 5 |
 | `src/ui/src/components/` | `access-level-select.tsx`, the access-level selector, in the composer's action row; `assistant-ui/elements/`, assistant-ui's components from its registry: the Thread, trimmed to this page's chat, with the sources list below each answer, the Markdown text, the sources and the tooltip button; `ui/`, the shadcn/ui components they use | The chat; installed with the shadcn/ui CLI from the registries of `components.json`, then trimmed |
 | `src/ui/src/hooks/` | `use-copy-to-clipboard.ts`, from assistant-ui's registry | The copy button of a code block in the Markdown text |
 
@@ -474,7 +480,7 @@ The runtime module's head comment, above, is the documentation of the runtime an
 1. Record the state: `uv run pytest`; `git status --porcelain`; the SHA-256 of `src/ui/CLAUDE.md`, the theme file, `vite.config.ts`, `index.html`, `components.json`, the three `tsconfig` files, `main.tsx`, `lib/utils.ts` and the `Makefile`; `package.json`'s direct dependencies.
 2. Read `shadcn add --help` of the installed CLI for the flags; run `shadcn add` (F7, "What `shadcn add` writes"). Record the new files, and the diffs of `package.json`, `index.css` and `components.json`.
 3. Trim the Thread (and `sources` with A); write `query/`, `runtime/`, the selector and `App.tsx`.
-4. Remove the files the rule removes; with `unused-packages` A, `npm uninstall tw-shimmer` in `src/ui/`, and the lines of `index.css` written for removed items.
+4. Remove the files the rule removes; `npm uninstall tw-shimmer` in `src/ui/` (decision `unused-packages`), and the lines of `index.css` written for removed items. Apply decision `palette-classes` to the files that stay.
 5. `make build`; then `make ui-setup` and `make build` again; `npm ls --all`.
 6. The checks without a browser (V1 to V12).
 7. `docs/PROJECT_MAP.md`.
@@ -492,7 +498,7 @@ The runtime module's head comment, above, is the documentation of the runtime an
 | V5 | `package.json`: every version exact; the direct dependencies listed | no `^`, `~` or range; F7's list; none of 10.3 or 10.5 | 10.1, 10.3, 10.5 |
 | V6 | `grep -rn query-stand-in src/ui/src` | `runtime/query-runtime-provider.tsx` only | 7.2, 7.3; Done 11 |
 | V7 | `grep -rnE 'fetch\|XMLHttpRequest\|WebSocket\|EventSource\|sendBeacon\|https?://' src/ui/src src/ui/index.html`; `grep -rnE 'localStorage\|sessionStorage\|indexedDB\|document\.cookie' src/ui/src` | the theme file's source URL only; nothing | 4.9, 6.2; Done 12 |
-| V8 | the colour classes of Tailwind's palette (`(text\|bg\|border\|ring\|outline\|fill\|stroke\|from\|via\|to\|decoration\|caret\|divide\|placeholder\|shadow\|marker)-(slate\|gray\|zinc\|neutral\|stone\|red\|orange\|amber\|yellow\|lime\|green\|emerald\|teal\|cyan\|sky\|blue\|indigo\|violet\|purple\|fuchsia\|pink\|rose\|white\|black)`) and colour literals (`#[0-9a-fA-F]{3,8}\b`, `rgba?\(`, `hsla?\(`, `oklch\(`) in `src/ui/src` outside the theme file; the theme file's SHA-256 | nothing (with `palette-classes` A); the SHA-256 of step 1 | 2.1, 2.2 |
+| V8 | the colour classes of Tailwind's palette (`(text\|bg\|border\|ring\|outline\|fill\|stroke\|from\|via\|to\|decoration\|caret\|divide\|placeholder\|shadow\|marker)-(slate\|gray\|zinc\|neutral\|stone\|red\|orange\|amber\|yellow\|lime\|green\|emerald\|teal\|cyan\|sky\|blue\|indigo\|violet\|purple\|fuchsia\|pink\|rose\|white\|black)`) and colour literals (`#[0-9a-fA-F]{3,8}\b`, `rgba?\(`, `hsla?\(`, `oklch\(`) in `src/ui/src` outside the theme file; the theme file's SHA-256 | no class of a family that the table of `palette-classes` maps to a variable; each class that stays listed with its file; no colour literal; the SHA-256 of step 1 | 2.1, 2.2 |
 | V9 | `grep -rnE 'ActionBarPrimitive\.(Edit\|Reload\|RefreshRun\|Resume\|ExportMarkdown\|Feedback)\|ActionBarMorePrimitive\|BranchPicker\|ComposerPrimitive\.(Cancel\|Dictate\|StopDictation\|AttachmentDropzone\|Resume)\|Attachment\|Suggestion\|LoadEarlier' src/ui/src`; `grep -n cancelOnEscape` on the Thread | nothing; `cancelOnEscape={false}` | 1.4, 4.4 |
 | V10 | the stand-in quoted: `STAND_IN_WAIT_MS`, the sample's sources | `1500`; two files of `handbook/` | 6.4, 8.4, 8.5; Done 7, 8 |
 | V11 | `git diff --exit-code` on `src/rag_advanced tests evals scripts data devenv .agents .claude .kiro/steering settings.toml pyproject.toml uv.lock Makefile README.md CLAUDE.md src/CLAUDE.md src/ui/CLAUDE.md docs/UI_BRIEF.md docs/HOMEWORK_BRIEF.md docs/ENGINEERING_CASE_STUDY.md docs/ui-stages`; the SHA-256 of step 1; `git status --porcelain`; `git check-ignore` on `src/ui/node_modules` and `src/ui/dist` | exit 0; equal (`index.css` apart, F9.2); the change set of 13.1 and the untracked files of step 1 apart; both ignored | 1.6, 11.1, 11.2, 11.4, 13.1, 13.2, 13.5 |
@@ -526,7 +532,7 @@ The build stops, reports and waits for the engineer when:
 
 1. `shadcn add` fails, asks a question with no terminal to answer it, writes a file outside `components/`, `hooks/` or `lib/`, changes `components.json`, or changes the version of a package already in `package.json`.
 2. The install adds an npm package other than those of F7 (decision, as in UI stage 2).
-3. A file that stays holds a colour class of Tailwind's palette or a colour literal not settled by `palette-classes`, or uses a CSS variable the theme file does not define (2.1, 2.2).
+3. A file that stays holds a colour literal, or uses a CSS variable the theme file does not define (2.1, 2.2). A colour class of Tailwind's palette is not a stop: it takes the theme's colour or stays, by decision `palette-classes`.
 4. Supplied code fails the type check for a reason the trim did not cause (F9.3).
 5. `make build`, `make ui-setup`, `npm ls --all` or `uv run pytest` fails, or the test counts differ from step 1.
 6. A check of V5 to V11 finds something other than its expected result.

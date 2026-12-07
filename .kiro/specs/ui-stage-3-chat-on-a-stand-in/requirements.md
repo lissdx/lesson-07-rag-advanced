@@ -144,7 +144,7 @@ Out of scope:
 #### Acceptance criteria
 
 1. THE chat SHALL take its colours from the theme's variables. THE theme file SHALL NOT change; WHEN an installed component uses a CSS variable that the theme file does not define, THE design SHALL name it and SHALL bring its mapping to the engineer.
-2. No file of ours outside the theme file SHALL hold a colour literal (hex, `rgb()`, `hsl()`, `oklch()` or a colour name), and the page SHALL use no colour class of Tailwind's own palette (such as `text-red-500`), as in UI stage 2. WHEN a supplied component holds one, THE design SHALL list each place and SHALL bring keeping or changing it to the engineer.
+2. No file of ours outside the theme file SHALL hold a colour literal (hex, `rgb()`, `hsl()`, `oklch()` or a colour name). The modules written in this stage SHALL use no colour class of Tailwind's own palette (such as `text-red-500`). In a supplied component, a colour class of Tailwind's palette SHALL take the theme's colour where the theme has a matching one, as the error display takes `destructive`; where it has none, the supplied class SHALL stay, and is neither brought to the engineer nor a reason to stop the build (decision `palette-classes`).
 3. THE page SHALL keep one light theme: nothing sets a `.dark` class, and there is no theme switcher; the `dark:` classes of supplied components stay inert, as the design of UI stage 2 reads them.
 4. No font file and no font package SHALL be added.
 
@@ -210,7 +210,7 @@ Out of scope:
 1. THE request and the sample answer SHALL be TypeScript types, named by the design: the request holds the question and the access level; the answer holds the text and the sources.
 2. THE runtime module SHALL be the only module that imports the stand-in.
 3. No presentation component SHALL import the stand-in or the runtime's adapter to it.
-4. THE design SHALL show, from assistant-ui's documentation, that the chosen runtime and mechanism can take a backend's HTTP/SSE answer, and that UI stage 5 then changes the stand-in and the runtime module only.
+4. THE design SHALL show, from assistant-ui's documentation, that the chosen runtime and mechanism can take a backend's HTTP/SSE answer. THE design SHALL state the result for UI stage 5 only, and SHALL list no file for it: the server's HTTP/SSE answer takes the stand-in's place, the chat presentation components do not change, and existing modules are extended rather than rewritten wherever that is possible.
 5. THE stage SHALL add no layer of UI stage 5: no HTTP client, no API module, no type of the server's events, no proxy.
 
 ## Requirement 8: The sample answer
