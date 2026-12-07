@@ -1,0 +1,59 @@
+{
+  "decisions": [
+    {
+      "id": "request-check",
+      "title": "How does the server check a request? The stage asks to preserve the existing semantics of question and access-level validation.",
+      "options": [
+        "A: the schema takes question and access_level (texts, no other field); then check_query_request with [access] of settings.toml, unchanged, refuses with its own line",
+        "B: the schema alone checks the values (access_level employee or manager, question not blank); a second copy of the access levels and the question's rule"
+      ],
+      "recommended": "A: the schema takes question and access_level (texts, no other field); then check_query_request with [access] of settings.toml, unchanged, refuses with its own line",
+      "answer": "A: the schema takes question and access_level (texts, no other field); then check_query_request with [access] of settings.toml, unchanged, refuses with its own line"
+    },
+    {
+      "id": "failed-run-line",
+      "title": "How does the stage log close a run that failed after it started?",
+      "options": [
+        "A: a failure line with the number and what happened: 'Run 3 failed: the stream ended before the answer'",
+        "B: a failure line with the number only: 'Run 3 failed'; what happened is said once, in the chat's error"
+      ],
+      "recommended": "B: a failure line with the number only: 'Run 3 failed'; what happened is said once, in the chat's error",
+      "answer": "B: a failure line with the number only: 'Run 3 failed'; what happened is said once, in the chat's error"
+    },
+    {
+      "id": "backend-install",
+      "title": "How is the optional extra 'server' installed?",
+      "options": [
+        "A: one documented command, uv sync --extra server; make dev-backend and make test-backend install nothing and stop with a message naming it",
+        "B: make dev-backend and make test-backend run uv run --extra server, which installs the extra when missing",
+        "C: a third target, make backend-setup (uv sync --extra server), like make ui-setup"
+      ],
+      "recommended": "A: one documented command, uv sync --extra server; make dev-backend and make test-backend install nothing and stop with a message naming it",
+      "answer": "C: a third target, make backend-setup (uv sync --extra server), like make ui-setup"
+    },
+    {
+      "id": "failure-before-start",
+      "title": "A refused request or an unreachable server fails before the server's start event, so no run of the log is open. What does the stage log show?",
+      "options": [
+        "A: no run; the chat shows the short error; run numbers keep counting the server's starts",
+        "B: the page opens a run itself with the submitted question and access level, then closes it 'Run N failed'"
+      ],
+      "recommended": "A: no run; the chat shows the short error; run numbers keep counting the server's starts",
+      "answer": "A: no run; the chat shows the short error; run numbers keep counting the server's starts"
+    },
+    {
+      "id": "lab-research",
+      "title": "crew-sdk-chat-lab is outside this session's readable folders and its GitHub files answer 404. How does the design treat the stage's research of the lab?",
+      "options": [
+        "Add the lab folder with /add-dir; the design reads it",
+        "Design without reading the lab"
+      ],
+      "recommended": "Add the lab folder with /add-dir; the design reads it",
+      "answer": "Design without reading the lab: what the project takes from it, the repository's layout, is in docs/UI_BRIEF.md, sections 4.2 and 4.3"
+    }
+  ],
+  "blocking": "Waiting for the engineer's approval of requirements.md before the design.",
+  "context": {
+    "template": ".kiro/specs/ui-stage-4-stage-log-on-a-stand-in (spec format); src/ui/src/query/query-stand-in.ts (the sample run the server takes over); src/rag_advanced/query/query_pipeline/shared/query_request.py (the request check)"
+  }
+}
