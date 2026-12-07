@@ -102,8 +102,8 @@ The stages live in [`docs/ui-stages/`](ui-stages/), one file per stage, `ui-stag
 4. **Stage log on a stand-in.** The log below the composer; the stand-in plays sample stage rows one by one before its answer.
 5. **Server with sample data.** The FastAPI server: `GET /health`, and `POST /api/query`, which streams the sample run of stage 4 from its fixtures as SSE; the stand-in is removed; `make dev-backend`, `make test-backend`. No model call.
 6. **Real answers.** The server runs the query pipeline once per question; the stream carries a `stage` event as each step ends, with its name and time, from yapypl's spans, and the real `answer`. Checked with model calls on the engineer's word.
-7. **What each step took and gave.** The pipeline adds to each step's event what the step took and what it gave; a log row opens to show them.
-8. **Screenshot.** One run on the engineer's word; a screenshot of the finished page replaces the one of UI stage 6 in the README, and the README says how to start the page.
+7. **What each step took and gave.** The pipeline adds to each step's event what the step took and what it gave; a log row opens to show them. Deferred: it needs changes across the query pipeline, which the engineer does not take now (OQ-1).
+8. **Screenshot.** Done with UI stage 6: the README shows the screenshot of its page and says how to start it.
 
 ## 6. Engineering Principles
 
@@ -128,10 +128,10 @@ A question asked on the page shows the running indicator, the stage rows as the 
 
 ## 9. Current Status
 
-2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is done; UI stage 3 is done; UI stage 4 is done; UI stage 5 is done; UI stage 6 is done, and the README shows a screenshot of its page; UI stage 7 is next.
+2026-12-07: the RAG is done for the homework (`HOMEWORK_BRIEF.md`, stages 1–11). UI stage 1 is done (commit `7f78e96`); UI stage 2 is done; UI stage 3 is done; UI stage 4 is done; UI stage 5 is done; UI stage 6 is done, and the README shows a screenshot of its page, which also completes UI stage 8. UI stage 7 is deferred (OQ-1). The UI work is done for now.
 
 ## 10. Open Questions
 
-- **OQ-1. Where a step's "took → gave" comes from (stage 7).** The handler records it, a span attribute carries it, or a wrapper around each handler call takes it; yapypl v0.1.0 has no middleware.
+- **OQ-1. Where a step's "took → gave" comes from (stage 7).** The handler records it, a span attribute carries it, or a wrapper around each handler call takes it; yapypl v0.1.0 has no middleware. Left open: UI stage 7 is deferred, since each way needs changes across the query pipeline.
 - **OQ-2. A refused request or a failed run (stage 5).** Resolved in UI stage 5: a refused request gets a 422 before any event; a run that fails after its start ends with an `error` event; the page stops the indicator, shows the error in the chat and closes the run in the log with "Run N failed".
 - **OQ-3. Two questions at the same time** share the Weaviate and OpenAI clients; whether the Weaviate client allows it is not checked. From UI stage 6 the steps of two overlapping runs may also mix in their streams, since the trace is observed for the whole server; keeping them apart is an architectural question left open. A known limit while the page serves one chat.
