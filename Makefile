@@ -10,6 +10,9 @@
 #   make dev-backend     run doctor chunks and doctor subjects, then, when both are ready, start the
 #                        server at http://127.0.0.1:9300 with the real pipeline, reloading on a change
 #   make test-backend    run the server's tests, which uv run pytest leaves out
+#   make start           start Weaviate, the server (after doctor chunks and doctor subjects) and the web page
+#                        in this terminal; Ctrl+C, or make stop in another terminal, stops all of them
+#   make stop            stop what make start started, Weaviate included
 #
 # A later uv sync without --extra server, such as the one of make setup, removes the
 # server's packages; run make backend-setup again.
@@ -89,3 +92,13 @@ dev-backend: backend-installed
 
 test-backend: backend-installed
 	uv run --no-sync pytest tests/server
+
+# The whole page in one terminal: scripts/start.sh starts weaviate-up, dev-backend and dev, and when it ends
+# stops all of them, Weaviate included; scripts/stop.sh asks it to end.
+.PHONY: start stop
+
+start: backend-installed ui-installed
+	scripts/start.sh
+
+stop:
+	scripts/stop.sh

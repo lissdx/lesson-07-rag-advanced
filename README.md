@@ -100,6 +100,8 @@ Run the commands from the repository root.
 | Install the server's packages, the extra `server` (FastAPI, Uvicorn, HTTPX, the OpenTelemetry SDK); a later `uv sync` without the extra, such as the one of `make setup`, removes them | `make backend-setup` |
 | Check the project with `doctor chunks` and `doctor subjects`, then, when both are ready, start the server at `http://127.0.0.1:9300` with the real pipeline, reloading on a change of its code, with Swagger UI at `http://127.0.0.1:9300/docs`; it stops when a check of `doctor` fails, the port is taken or the extra is missing | `make dev-backend` |
 | Run the server's tests, which `uv run pytest` leaves out; no model call | `make test-backend` |
+| Start the whole page in one terminal: Weaviate, then the server of `make dev-backend` (after `doctor`) and the page of `make dev`; Ctrl+C stops all of them, Weaviate included | `make start` |
+| Stop what `make start` started, from another terminal, Weaviate included | `make stop` |
 | Set up the environment | `uv sync` |
 | Fill an empty chunk collection from `data/`: chunk and embed every document, take each chunk's subjects by vector from the subject collection, then insert all chunks into the empty collection; calls OpenAI (cost below) | `uv run ingest chunks --weaviate-collection <name>` |
 | Ingest with the other chunking strategy, other values of its keys, or other levers of the vector tagging; `uv run ingest chunks --help` lists the parameters | `uv run ingest chunks --weaviate-collection <name> --strategy sentence_packing`, `... --chunk-size 300`, `... --tagging-sector 0.06` |
